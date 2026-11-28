@@ -7,6 +7,8 @@ set -e
 
 # Default to picopad10 if no argument
 DEVICE="${1:-picopad10}"
+here="$(cd "$(dirname "$0")" && pwd)"
+PYTHON="${PYTHON:-python3}"
 
 # Sanity check: PICO_ROOT_PATH must be set
 if [ -z "$PICO_ROOT_PATH" ]; then
@@ -76,7 +78,7 @@ fi
 # Post-process M1 binary — boot2 now points at the recovery image.
 echo
 echo "=== M1 post-processing ==="
-python ./post_process_boot2.py PICODECK.bin --target "$RECOVERY_BASE_ADDR"
+"$PYTHON" ./post_process_boot2.py PICODECK.bin --target "$RECOVERY_BASE_ADDR"
 
 # Build the standalone recovery image. It lives in its own partition and is
 # what boot2 actually starts; it chain-loads the launcher on a normal boot.
@@ -95,13 +97,18 @@ if [ "$RECOVERY_SIZE" -gt "$RECOVERY_SIZE_LIMIT" ]; then
     exit 1
 fi
 
+# Flash budget guard: fail before producing an image that cannot be flashed.
+echo
+"$here/../scripts/check_flash_budget.sh" launcher PICODECK.siz
+"$here/../scripts/check_flash_budget.sh" recovery recovery/RECOVERY.siz
+
 # "install" UF2 — boot2 + launcher + recovery. For initial install on a blank
 # PicoPad. Reflashing this WILL erase any flashed game.
-python ./merge_install_bin.py PICODECK.bin recovery/RECOVERY.bin \
+"$PYTHON" ./merge_install_bin.py PICODECK.bin recovery/RECOVERY.bin \
     PICODECK_install.bin \
     --base 0x10000000 --recovery-base "$RECOVERY_BASE_ADDR"
 
-python ./bin_to_uf2.py PICODECK_install.bin PICODECK_install.uf2
+"$PYTHON" ./bin_to_uf2.py PICODECK_install.bin PICODECK_install.uf2
 
 # "update" UF2 — launcher + recovery, no boot2. For updating without losing
 # the currently flashed game or boot2. On legacy installs whose boot2 still
@@ -109,7 +116,7 @@ python ./bin_to_uf2.py PICODECK_install.bin PICODECK_install.uf2
 # the launcher keeps its own UP+X fallback menu for that case.
 # Versioned filename so "Upgrade from SD" can show the version; a plain
 # PICODECK_update.uf2 copy is kept for BOOTSEL convenience.
-python ./bin_to_uf2.py PICODECK_install.bin \
+"$PYTHON" ./bin_to_uf2.py PICODECK_install.bin \
     "PICODECK_update_${VERSION}.uf2" \
     --skip-below "$LAUNCHER_BASE_ADDR"
 cp "PICODECK_update_${VERSION}.uf2" PICODECK_update.uf2

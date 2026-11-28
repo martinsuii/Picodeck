@@ -4,7 +4,7 @@
 //
 //   Shared between the launcher (which installs and starts apps) and the
 //   app SDK (apps_sdk/). Keep this file in sync with the launcher flash
-//   layout: APP_SLOT_BASE is the 256 KB strip just below the launcher.
+//   layout: APP_SLOT_BASE is the 252 KB strip just below the launcher.
 //
 // ****************************************************************************
 

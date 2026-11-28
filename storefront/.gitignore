@@ -1,0 +1,5 @@
+# Runtime state: database, uploaded packages and the generated asset tree.
+data/
+*.db
+*.db-wal
+*.db-shm

@@ -1,5 +1,7 @@
 # PicoDeck
 
+[![CI](https://github.com/martinsuii/Picodeck/actions/workflows/ci.yml/badge.svg)](https://github.com/martinsuii/Picodeck/actions/workflows/ci.yml)
+
 PicoDeck is a custom launcher and app platform for the
 [Pajenicko PicoPad](https://picopad.eu), an RP2040 handheld. It runs on the
 PicoPad Arcade (Pico W for native WiFi) and turns the device into a game
@@ -68,7 +70,7 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.2.20). The launcher stays on core 0.
+  (`wifi_module`, currently 1.2.21). The launcher stays on core 0.
 - WiFi menu: Status, Scan, Connect manually, Connect saved, Disconnect.
 - Credentials come from `/wifi.cnf` (two lines: SSID, password).
 - **Auto-install:** open **SETTINGS → WIFI** with no module installed and it
@@ -172,8 +174,8 @@ launcher, tool box and small app computer.
   generate a token.
 - Uploads wait in a moderation queue. Approving publishes the chunks and
   `index.txt` that the device reads.
-- The site and moderation server are deployed separately from this
-  repository.
+- The site and moderation server source lives in `storefront/`; it is built
+  and deployed separately from the firmware.
 
 ### Version note
 
@@ -215,7 +217,8 @@ EXTRA_CFLAGS="-DLAUNCHER_RELEASE" ./c.sh
 Outputs in `launcher/`:
 
 - `PICODECK_install.uf2` — boot2 + launcher + recovery (BOOTSEL install)
-- `PICODECK_update_1.0.0.uf2` — launcher + recovery (SD update)
+- `PICODECK_update_<version>.uf2` — launcher + recovery (SD update; the
+  version comes from `launcher/src/main.h`)
 - `PICODECK_update.uf2` — convenience copy
 - `recovery/RECOVERY.uf2` — recovery image alone
 
@@ -226,7 +229,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.2.20.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.2.21.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps
@@ -253,9 +256,26 @@ Linux AppImage; the config lives in `companion/package.json`.
 
 - ARM GNU Toolchain 12.x or newer (`arm-none-eabi-gcc`)
 - GNU Make and Python 3.8+
-- Node.js 18+ for the companion
+- Node.js 18+ for the companion; Node.js 22.13+ (24 LTS recommended) for the
+  storefront, which uses the built-in `node:sqlite`
 - Android SDK (build-tools 34, platform android-34) for the APK
 - Electron (or electron-builder) for the desktop builds
+
+### CI and tests
+
+`.github/workflows/ci.yml` builds the launcher (release and dev), every
+`apps_sdk` example and the WiFi module, and runs the host tests. The test
+suites cover the `.pap` packer, UF2 tooling, flash-layout invariants, the
+storefront package validator and the companion UF2/theme parsers. They do not
+replace the on-hardware checklist in the
+[contributing guide](https://msuii.dev/Picodeck/contributing.html).
+
+Run the same checks locally:
+
+```bash
+scripts/test.sh          # host tests + docs drift check
+scripts/clean.sh         # remove generated build output
+```
 
 ## Usage
 
@@ -279,10 +299,13 @@ Linux AppImage; the config lives in `companion/package.json`.
 ├── esp32/               legacy ESP32 bridge firmware (no longer built)
 ├── apps_sdk/            app API, linker script, packer and examples
 ├── companion/           desktop/Android companion, server, web UI
+├── storefront/          pico.msuii.dev catalogue and moderation server
 ├── themes/              example themes and theme format docs
 ├── docs/                static HTML docs site
 ├── docs_src/            markdown docs source + build.py
-├── .github/             issue forms and PR template
+├── scripts/             clean, flash-budget and test helpers
+├── tests/               host-side Python tests
+├── .github/             CI workflow and issue/PR templates
 ├── picolibsdk/          vendored, pruned PicoLibSDK (picopad10)
 └── setup_env.sh/.bat    PICO_ROOT_PATH setup
 ```

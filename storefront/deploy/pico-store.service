@@ -1,0 +1,33 @@
+# /etc/systemd/system/pico-store.service
+[Unit]
+Description=PicoDeck store
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pico
+Group=pico
+WorkingDirectory=/opt/picodeck/storefront
+Environment=NODE_ENV=production
+Environment=PICO_PORT=8787
+Environment=PICO_HOST=127.0.0.1
+Environment=PICO_DATA_DIR=/srv/pico
+Environment=PICO_ASSETS_DIR=/srv/pico/assets
+Environment=PICO_BASE_URL=https://pico.msuii.dev
+Environment=PICO_TRUST_PROXY=1
+ExecStart=/opt/node22/bin/node server.js
+Restart=always
+RestartSec=3
+
+# Hardening: the service only needs its own data directory.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/pico
+# The static tree is served by nginx as www-data, so keep it world-readable.
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

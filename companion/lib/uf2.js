@@ -56,6 +56,7 @@ function inspect(buf) {
 
   let first = true;
   let prevEnd = 0;
+  let prelude = 0;
   let verState = 0;
   let verCollect = false;
   let verLen = 0;
@@ -81,9 +82,12 @@ function inspect(buf) {
     }
 
     if (!ok) {
-      // A non-UF2 prelude before the first block is tolerated by the
-      // firmware; anything after that is a corrupt block.
-      if (first) break;
+      // A non-UF2 prelude before the first block is tolerated (the firmware
+      // scans the first 8 blocks too). Anything after that is corruption.
+      if (first) {
+        if (++prelude <= 8) continue;
+        break;
+      }
       report.badBlocks++;
       continue;
     }
@@ -156,7 +160,8 @@ function inspect(buf) {
   const ok =
     report.valid &&
     report.badBlocks === 0 &&
-    report.declared === report.blocks;
+    report.declared === report.blocks &&
+    report.linear;
   report.status = ok ? 'OK' : 'CHECK';
   return report;
 }

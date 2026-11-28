@@ -302,7 +302,7 @@ static void publish_scan_results(void)
 // HTTP GET client (app API)
 // ---------------------------------------------------------------------------
 
-#define HTTP_TIMEOUT_MS   8000u
+#define HTTP_TIMEOUT_MS   10000u
 #define HTTP_DEFAULT_PORT 80
 
 static struct tcp_pcb *http_pcb;
@@ -374,8 +374,10 @@ static err_t http_recv_cb(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t 
         u16_t space = (u16_t)(WIFI_HTTP_BUF_SIZE - len);
         u16_t want = (p->tot_len < space) ? p->tot_len : space;
         u16_t n = pbuf_copy_partial(p, (uint8_t*)WIFI_HTTP_BUF_ADDR + len, want, 0);
-        if (len == 0) http_parse_code((const char*)(WIFI_HTTP_BUF_ADDR + 0), n);
         sh->http_len = len + n;
+        // The status line may arrive split across TCP segments.
+        if (sh->http_code == 0 && sh->http_len >= 12)
+            http_parse_code((const char*)(WIFI_HTTP_BUF_ADDR + 0), sh->http_len);
     }
     pbuf_free(p);
 
@@ -453,10 +455,10 @@ static void http_dns_cb(const char *name, const ip_addr_t *ip, void *arg)
 static void http_start(const char *url)
 {
     if (http_active) {
-        sh->http_err = -1;
-        __dmb();
-        sh->http_state = 3;
-        return;
+        // A previous request may have timed out on the launcher side (or the
+        // reply was lost). Cancel it and serve the retry instead of failing
+        // every subsequent request until the device is rebooted.
+        http_abort(-8);
     }
     if (strncmp(url, "http://", 7) != 0) {
         sh->http_err = -1;
@@ -726,7 +728,7 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
 
     if (!strcmp(line, "INFO")) {
         char buf[64];
-        snprintf(buf, sizeof(buf), "INFO %s WIFI", "1.2.20");
+        snprintf(buf, sizeof(buf), "INFO %s WIFI", "1.2.21");
         reply(pcb, buf);
         reply(pcb, "USB relayed");
         return;
@@ -739,7 +741,7 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         if (pct < 0) pct = 0;
         if (pct > 100) pct = 100;
         snprintf(buf, sizeof(buf), "STATUS %s %d %d 0 0 %d %s",
-                 "1.2.20", mv, pct, wifi_up() ? 1 : 0,
+                 "1.2.21", mv, pct, wifi_up() ? 1 : 0,
                  g_ssid[0] ? g_ssid : "(default)");
         reply(pcb, buf);
         return;
@@ -867,6 +869,16 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         while (*p && *p != ' ') p++;
         while (*p == ' ') p++;
         net_send(s, (uint32_t)atoi(p));
+        return;
+    }
+
+    if (!strcmp(line, "HTTP ABORT")) {
+        if (http_active) http_abort(-8);
+        else {
+            sh->http_err = 0;
+            __dmb();
+            sh->http_state = 0;
+        }
         return;
     }
 
@@ -1157,7 +1169,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010214u;   // 1.2.20
+    WIFI_SHARED->version = 0x010215u;   // 1.2.21
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();

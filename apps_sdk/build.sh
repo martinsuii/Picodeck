@@ -38,6 +38,12 @@ make -C "$here" -j"$(nproc)" elf bin siz \
     EXTRA_CFLAGS="$EXTRA_CFLAGS"
 
 cp "$here/app.bin" "$appdir/app.bin"
+
+# Flash budget guard (252 KB app slot).
+size_file="$here/app.siz"
+[ -f "$size_file" ] || size_file="$here/build/app.elf"
+"$here/../scripts/check_flash_budget.sh" app "$size_file"
+
 echo
 echo "Built: $appdir/app.bin"
 arm-none-eabi-size "$here/build/app.elf" 2>/dev/null || true

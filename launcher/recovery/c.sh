@@ -6,6 +6,8 @@
 set -e
 
 DEVICE="${1:-picopad10}"
+here="$(cd "$(dirname "$0")" && pwd)"
+PYTHON="${PYTHON:-python3}"
 
 if [ -z "$PICO_ROOT_PATH" ]; then
     echo "ERROR: PICO_ROOT_PATH not set. Run: source ../../setup_env.sh"
@@ -42,7 +44,10 @@ if [ ! -f "RECOVERY.bin" ]; then
 fi
 
 # Pack the recovery-only bin into a UF2 with absolute target addresses.
-python ../bin_to_uf2.py RECOVERY.bin RECOVERY.uf2 --base "$RECOVERY_BASE_ADDR"
+"$PYTHON" ../bin_to_uf2.py RECOVERY.bin RECOVERY.uf2 --base "$RECOVERY_BASE_ADDR"
+
+# Flash budget guard (12 KB partition).
+"$here/../../scripts/check_flash_budget.sh" recovery RECOVERY.siz
 
 echo
 echo "=== Recovery build complete ==="

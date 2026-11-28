@@ -7,6 +7,7 @@ Requires: pip install markdown
 """
 
 import datetime
+import os
 import pathlib
 import re
 import markdown
@@ -15,6 +16,18 @@ HERE = pathlib.Path(__file__).resolve().parent
 SITE = HERE.parent / "docs"
 REPO = "https://github.com/martinsuii/Picodeck"
 PAGES_URL = "https://msuii.dev/Picodeck"
+
+
+def docs_date():
+    """Return the "Updated <Month Year>" string.
+
+    PICO_DOCS_DATE lets CI reproduce an existing build exactly, so the
+    "docs are in sync" check does not fail when the month rolls over.
+    """
+    override = os.environ.get("PICO_DOCS_DATE", "").strip()
+    if override:
+        return override
+    return datetime.date.today().strftime("%B %Y")
 
 
 def version():
@@ -248,7 +261,7 @@ def main():
             crumb=page["crumb"],
             slug=page["slug"],
             version=ver,
-            updated=datetime.date.today().strftime("%B %Y"),
+            updated=docs_date(),
             minutes=max(1, round(len(re.findall(r"\b\w+\b", md)) / 220)),
             nav_docs=nav_docs,
             nav_links=NAV_LINKS,

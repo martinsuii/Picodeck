@@ -809,7 +809,7 @@ static void EspWebServer(void)
     if (n > 0 && line[0] == 'O' && line[1] == 'K')
     {
         const char* p = line; while (*p && *p != ' ') p++; while (*p == ' ') p++;
-        char b[48]; strcpy(b, "http://"); strcat(b, p);
+        char b[48]; snprintf(b, sizeof(b), "http://%s", p);
         EspMsg("Web Server", "Serving on", b);
     }
     else EspMsg("Web Server", "Failed.", line);
@@ -989,7 +989,7 @@ static void EspWebGpio(void)
             DrawClear();
             DrawText2("Web GPIO", (WIDTH - 8 * FONTW * 2) / 2, 10, COL_YELLOW);
             char b[48];
-            strcpy(b, "http://"); strcat(b, ip);
+            snprintf(b, sizeof(b), "http://%s", ip);
             DrawText(b, 10, 38, COL_LTGRAY);
             DrawText("Open in a browser.", 10, 52, COL_WHITE);
 

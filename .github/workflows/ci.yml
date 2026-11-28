@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON: python3
+
+jobs:
+  firmware:
+    name: Launcher firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            make python3 python-is-python3 \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib
+
+      - name: Build launcher (release)
+        run: |
+          source setup_env.sh
+          cd launcher
+          EXTRA_CFLAGS="-DLAUNCHER_RELEASE" ./c.sh
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: picodeck-firmware
+          path: |
+            launcher/PICODECK_install.uf2
+            launcher/PICODECK_update.uf2
+            launcher/PICODECK_update_*.uf2
+            launcher/recovery/RECOVERY.uf2
+          if-no-files-found: error
+
+  apps:
+    name: App SDK example (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hello, nettest, wifiscan]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            make python3 python-is-python3 \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib
+
+      - name: Build and pack ${{ matrix.app }}
+        run: |
+          source setup_env.sh
+          cd apps_sdk
+          ./build.sh "examples/${{ matrix.app }}"
+          "$PYTHON" pack.py "examples/${{ matrix.app }}"
+
+  wifi-module:
+    name: WiFi module
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            make cmake ninja-build git python3 \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib
+
+      - name: Cache Pico SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pico-sdk
+          key: pico-sdk-2.3.1-${{ runner.os }}
+
+      - name: Fetch Pico SDK 2.3.1
+        run: |
+          if [ ! -d "$RUNNER_TEMP/pico-sdk/.git" ]; then
+            git clone --depth 1 --branch 2.3.1 --recurse-submodules \
+              --shallow-submodules \
+              https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+          fi
+          echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
+
+      - name: Build WiFi module
+        run: |
+          cd wifi_module
+          ./build.sh
+
+  host-tests:
+    name: Host tests and docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Python and ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3 python3-markdown shellcheck
+
+      - name: Run host checks
+        run: scripts/test.sh
+
+      - name: ShellCheck (advisory)
+        continue-on-error: true
+        run: |
+          shellcheck -x \
+            setup_env.sh launcher/c.sh launcher/recovery/c.sh \
+            apps_sdk/build.sh wifi_module/build.sh scripts/*.sh

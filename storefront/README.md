@@ -1,0 +1,161 @@
+# PicoDeck store
+
+The site behind <https://pico.msuii.dev>: a public catalogue of approved apps
+and themes, developer accounts, uploads and a moderation queue.
+
+No npm dependencies. Node 22.13+ (24 LTS recommended) only, because it uses
+the built-in `node:sqlite` and `node:crypto` modules; `node:sqlite` is
+unflagged from 22.13/23.4. `package.json` records the minimum in `engines`.
+
+## How it fits together
+
+```
+pico.msuii.dev
+  /                         public catalogue (no account needed)
+  /apps  /themes            listings
+  /apps/:slug               details, versions, download
+  /download/...             package download for browsers
+  /login /register          accounts
+  /upload /me               developers
+  /admin /admin/users       reviewers and admins
+  /assets/apps/index.txt    }
+  /assets/apps/.../*.pap.000} served by nginx from disk
+  /assets/themes/...        }
+```
+
+The PicoPad has no TLS and a 4 KB HTTP buffer, so the firmware downloads
+packages over plain HTTP in 3 KB chunks. `lib/publish.js` writes those chunks
+and the `index.txt` files whenever a moderator approves something. nginx
+serves that tree directly; the Node process is never in the download path.
+
+`index.txt` keeps the original format, so the tree can also be exposed at
+`assets.msuii.dev/picopadapps/` for firmware 1.0.0:
+
+```
+# id|version|size|url|name
+hello|1.0|14014|hello/1.0/hello.pap|Hello
+```
+
+## Local run
+
+```sh
+cd storefront
+PICO_DATA_DIR=/tmp/pico-data PICO_PORT=8787 node server.js
+```
+
+Open <http://127.0.0.1:8787>.
+
+Create the first admin:
+
+```sh
+PICO_DATA_DIR=/tmp/pico-data node tools/create-admin.js admin
+```
+
+Seed packages that already exist:
+
+```sh
+PICO_DATA_DIR=/tmp/pico-data node tools/import.js app ../companion/store/hello.pap hello 1.0 Hello "Says hello."
+PICO_DATA_DIR=/tmp/pico-data node tools/import.js theme ../themes/neon.thm neon 1.0 Neon "Cyan on black."
+```
+
+## Registration tokens
+
+A token is created on the device: **FUN → Calculator → 789789**, enable
+developer mode, then **SETTINGS → Credential manager → generate token**.
+
+The device prints a token like `PICO-DEV-4F2A-91C0-7B3E-55D8`. The server
+stores tokens normalized (uppercase, no dashes) and accepts either form. A
+token can be used once.
+
+To issue a token without a device (testing):
+
+```sh
+node -e "require('./lib/db').open().createToken('ABCDEF0123456789')"
+```
+
+## Deployment
+
+0. You need Node **22.5 or newer**; older distributions ship 18. Installing
+   the official build avoids the npm/native-dependency trap entirely:
+
+   ```sh
+   curl -fsSLo /tmp/node.tar.xz https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz
+   mkdir -p /opt/node22
+   tar -xJf /tmp/node.tar.xz -C /opt/node22 --strip-components=1
+   /opt/node22/bin/node -v
+   ```
+
+1. Add the DNS record: `pico` A → the server, AAAA if it has IPv6.
+2. Get a certificate: `certbot certonly --webroot -w /var/www/certbot -d pico.msuii.dev`
+   (the HTTP-only vhost has to be live first: `nginx -t && systemctl reload nginx`).
+3. Create the service user and directories:
+
+   ```sh
+   useradd --system --home /srv/pico --shell /usr/sbin/nologin pico
+   mkdir -p /srv/pico /srv/pico/assets
+   chown -R pico:pico /srv/pico
+   ```
+
+4. Copy the repository to `/opt/picodeck` (or just this folder to
+   `/opt/picodeck/storefront`).
+5. Install the systemd unit and nginx config:
+
+   ```sh
+   cp deploy/pico-store.service /etc/systemd/system/
+   cp deploy/pico-proxy.conf /etc/nginx/
+   cp deploy/nginx-pico.conf /etc/nginx/sites-available/pico.msuii.dev
+   ln -s /etc/nginx/sites-available/pico.msuii.dev /etc/nginx/sites-enabled/
+   systemctl daemon-reload && systemctl enable --now pico-store
+   nginx -t && systemctl reload nginx
+   ```
+
+6. Add the legacy alias to the `assets.msuii.dev` server block so firmware
+   1.0.0 keeps working (see the comment at the bottom of
+   `deploy/nginx-pico.conf`). It must be an `alias`, not a redirect:
+
+   ```nginx
+   location ^~ /picopadapps/ {
+       alias /srv/pico/assets/apps/;
+       autoindex off;
+       default_type application/octet-stream;
+   }
+   ```
+7. `/assets/` must also be served on **port 80 without redirecting to https**,
+   because the PicoPad only speaks plain HTTP. Both server blocks in
+   `deploy/nginx-pico.conf` already do this; keep it that way.
+7. Seed the admin account and the existing packages.
+
+## Moderation
+
+Reviewers and admins see `/admin`. Approving runs `publishAll()`, which is
+also run on boot, so the public tree always matches the database. Rejecting
+keeps the uploaded file but never publishes it; the reason is shown to the
+uploader in `/me`.
+
+Apps are raw ARM code that runs on other people's hardware. Always open a
+package's `/admin/:id/inspect` page and check the file list before approving.
+
+## Rate limits
+
+`lib/ratelimit.js`, configured in `lib/config.js`:
+
+| Action | Limit | Key |
+| --- | --- | --- |
+| Login failures | 5 / 15 min | username |
+| Login failures | 20 / 15 min | IP |
+| Registrations | 3 / hour | IP |
+| Bad tokens | 10 / hour, token dies at 10 fails | IP |
+| Uploads | 10 / day | account |
+| Uploads | 30 / day | IP |
+
+nginx adds a coarse per-IP limit in front (`deploy/nginx-pico.conf`). Counters
+live in SQLite, so restarting the service does not reset a lockout.
+
+## Notes
+
+- `data/` is runtime state and is gitignored: `pico.db`, `uploads/`, `assets/`.
+- Sessions are HttpOnly cookies; only their sha256 is stored. Changing the
+  password at `/password` signs out every other session.
+- Passwords are scrypt with a per-user salt.
+- `PICO_TRUST_PROXY=1` makes the app read `X-Forwarded-For`; only enable it
+  behind nginx.

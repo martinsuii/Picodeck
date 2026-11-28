@@ -15,19 +15,23 @@ launcher/        launcher firmware, recovery image, UF2 tooling
 wifi_module/     native WiFi module (core 1, Pico SDK)
 apps_sdk/        app API, linker script, packer, examples
 companion/       Node server + web UI, desktop Electron, Android
+storefront/      pico.msuii.dev catalogue + moderation server
+scripts/         clean.sh, check_flash_budget.sh, test.sh
+tests/           host-side Python tests (UF2, pack, flash layout)
 themes/          example themes and theme format
 esp32/           legacy ESP32 firmware (not built by the launcher)
 wifi_link/       standalone WiFi test app (not part of the launcher build)
 picolibsdk/      vendored, pruned PicoLibSDK for picopad10
 docs/            user and developer docs
-.github/         issue templates and PR template
+.github/         CI workflow, issue templates and PR template
 ```
 
 ## Prerequisites
 
 - ARM GNU Toolchain **12.x or newer** (`arm-none-eabi-gcc`)
-- GNU Make, Python 3.8+
-- Node.js 18+ for the companion
+- GNU Make, Python 3.8+ (`python3`; set `PYTHON` to override)
+- Node.js 18+ for the companion; Node.js 22.13+ (24 LTS recommended) for the
+  storefront, which uses the built-in `node:sqlite`
 - Android SDK (build-tools 34, platform android-34) for the APK
 - Electron and/or electron-builder for the desktop builds
 
@@ -47,11 +51,14 @@ EXTRA_CFLAGS="-DLAUNCHER_RELEASE" ./c.sh
 Outputs:
 
 - `PICODECK_install.uf2` — boot2 + launcher + recovery
-- `PICODECK_update_1.0.0.uf2` — launcher + recovery (and `PICODECK_update.uf2`)
+- `PICODECK_update_<version>.uf2` — launcher + recovery (and
+  `PICODECK_update.uf2`); `<version>` comes from `launcher/src/main.h`
 - `recovery/RECOVERY.uf2`
 
 Development builds (omit `-DLAUNCHER_RELEASE`) include the USB CDC debug shell
-and USB MSC. Release builds omit them to save flash.
+and USB MSC. Release builds omit them to save flash. The development build
+currently overflows the 108 KB launcher region; see the note in the
+[test checklist](#test-checklist).
 
 ### WiFi module
 
@@ -61,7 +68,7 @@ cd wifi_module
 ```
 
 Uses the Pico SDK (`PICO_SDK_PATH`, default `/usr/share/pico-sdk`) and board
-`pico_w`. Output: `dist/PICODECK_wifimod_1.2.20.uf2`.
+`pico_w`. Output: `dist/PICODECK_wifimod_1.2.21.uf2`.
 
 ### Apps
 
@@ -148,10 +155,43 @@ app SDK currently targets the 1 MB layout.
 - Any flash operation must pause core 1 first and resume after (unless the
   module is being replaced).
 - Never call `RuntimeInit`/`DeviceInit`/`BatInit`/`DispInit` from an app.
-- Keep new launcher code within the flash budget; release builds are close to
-  the 108 KB launcher image.
+- Keep new launcher code within the flash budget. The release image currently
+  uses about 104,880 B of the 110,592 B (108 KB) launcher region — roughly
+  5.7 KB free. Every build runs `scripts/check_flash_budget.sh`, which fails if
+  the launcher, recovery, app slot or WiFi area overflows. Run it directly
+  after a manual build:
+
+  ```bash
+  scripts/check_flash_budget.sh launcher launcher/PICODECK.siz
+  scripts/check_flash_budget.sh recovery launcher/recovery/RECOVERY.siz
+  scripts/check_flash_budget.sh app apps_sdk/app.siz
+  scripts/check_flash_budget.sh wifi wifi_module/build/wifi_module.elf
+  ```
 
 ## Test checklist
+
+CI (`.github/workflows/ci.yml`) builds the launcher release image, all
+`apps_sdk` examples and the WiFi module, then runs the host tests. It cannot
+test hardware, flash writes or USB/WiFi behaviour; use the checklist below on
+a real PicoPad before a release.
+
+Run the host checks locally with:
+
+```bash
+scripts/test.sh        # JS syntax, node:test, unittest, docs drift, shellcheck
+scripts/clean.sh       # remove generated build output
+```
+
+The host suites live in `tests/python/`, `storefront/test/` and
+`companion/test/`. They cover the `.pap` packer, UF2 conversion/merging, the
+flash-layout constants, the storefront package validator and the companion
+UF2/theme parsers. Add a test there when you change those formats.
+
+> **Known constraint:** a development build (USB CDC debug shell + USB MSC)
+> no longer fits the 108 KB launcher region; the linker overflows by about
+> 3.5 KB. CI therefore builds the release image. To work on the launcher
+> itself, build release and test shared code paths; a follow-up should make
+> the debug features opt-in so a 1 MB development build fits again.
 
 Before a release, on real hardware:
 
@@ -176,8 +216,9 @@ Before a release, on real hardware:
 The catalogue is served at <https://pico.msuii.dev>. The package tree lives at
 `http://pico.msuii.dev/assets/apps/` and `.../assets/themes/`.
 
-- The site and moderation server run separately from this repository; they
-  write `index.txt` and the chunk files, and nginx serves that tree directly.
+- The site and moderation server source lives in `storefront/`; it is
+  deployed separately from the firmware. The service writes `index.txt` and
+  the chunk files, and nginx serves that tree directly.
 - `index.txt` format: `id|version|size|url|name`.
 - The PicoPad fetches over **plain HTTP**; package files are split into 3 KB
   chunks (`hello.pap.000`, `.001`, ...) because the module's HTTP buffer is
@@ -189,10 +230,22 @@ The catalogue is served at <https://pico.msuii.dev>. The package tree lives at
 - Apps are native ARM code, so review the package contents before approving.
   Themes cannot execute anything.
 
+## Known memory-safety backlog
+
+The launcher does not have an MPU and predates a full bounds-checking pass.
+There are still many `strcpy`/`strcat` calls (about 300) in `launcher/src/`,
+mostly into fixed-size UI buffers. The two URL-building sites in
+`esp32_bridge.cpp` that concatenate an IP address are bounded with `snprintf`,
+but the rest is a known backlog. When touching a file, prefer
+`snprintf(buf, sizeof(buf), ...)` and keep new code bounded. Do not attempt a
+mechanical rewrite without hardware testing.
+
 ## Git and releases
 
 - Don't commit build outputs. The repo `.gitignore` covers `build/`, UF2/BIN/
-  ELF/MAP, `*.pap`, `node_modules`, `companion/dist`.
+  ELF/MAP, `*.pap`, `node_modules`, `companion/dist`. Use `scripts/clean.sh`
+  (or `scripts/clean.sh --all`) instead of `git clean -Xdf`, which would also
+  remove local runtime data that is intentionally ignored.
 - Commit messages: short imperative summary (`wifi: fix scan completion`,
   `apps: add clear data`).
 - Releases: build launcher/module/apps, run `android/build.js`, build the

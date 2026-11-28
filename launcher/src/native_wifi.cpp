@@ -284,6 +284,15 @@ const char* NativeWifiHttpGet(const char* url, int* outLen)
     strcpy(line, "HTTP GET ");
     strcat(line, url);
 
+    // If a previous request timed out, cancel it before queueing the retry.
+    // The module also does this defensively, but this keeps the shared state
+    // clean even if the command queue was full during the timeout.
+    if (g_sh->http_state == 1)
+    {
+        NativeWifiSend("HTTP ABORT");
+        WaitMs(30);
+    }
+
     g_sh->http_len = 0;
     g_sh->http_err = 0;
     g_sh->http_code = 0;
@@ -303,6 +312,9 @@ const char* NativeWifiHttpGet(const char* url, int* outLen)
         if (g_sh->http_state == 3) return NULL;
         WaitMs(20);
     }
+
+    // Do not leave an active lwIP connection behind: the caller retries.
+    NativeWifiSend("HTTP ABORT");
     return NULL;
 }
 

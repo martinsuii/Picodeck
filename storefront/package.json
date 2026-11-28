@@ -1,0 +1,13 @@
+{
+  "name": "picodeck-store",
+  "version": "1.0.1",
+  "private": true,
+  "description": "PicoDeck app and theme store / moderation server (no runtime dependencies)",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test"
+  }
+}

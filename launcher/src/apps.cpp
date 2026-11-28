@@ -1041,11 +1041,14 @@ static Bool StoreHttpDownload(const StoreItem* it)
     char path[96];
     JoinPath(path, sizeof(path), APPS_DIR, papp);
 
-    if (!StoreDownloadChunks("http://pico.msuii.dev/assets/apps/", it, path,
-                             StoreAppProgress))
-        return False;
-
-    return AppInstallPapp(papp);
+    for (int attempt = 0; attempt < 2; attempt++)
+    {
+        if (StoreDownloadChunks("http://pico.msuii.dev/assets/apps/", it, path,
+                                 StoreAppProgress))
+            return AppInstallPapp(papp);
+        if (attempt == 0) WaitMs(300);
+    }
+    return False;
 }
 
 static void AppsOnlineRun(void)
