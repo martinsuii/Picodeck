@@ -63,14 +63,22 @@ PICO_DATA_DIR=/tmp/pico-data node tools/import.js theme ../themes/neon.thm neon 
 A token is created on the device: **FUN → Calculator → 789789**, enable
 developer mode, then **SETTINGS → Credential manager → generate token**.
 
-The device prints a token like `PICO-DEV-4F2A-91C0-7B3E-55D8`. The server
-stores tokens normalized (uppercase, no dashes) and accepts either form. A
-token can be used once.
+The device prints a token like
+`PICO-DEV-4F2A91C0-7B3E55D8-11223344-55667788` (32 hex digits in four
+groups). The token is an 8-byte random nonce followed by an 8-byte
+HMAC-SHA256 tag over that nonce, keyed with the device key. The server
+recomputes the tag, so random strings are rejected without a lookup; only
+tokens that have already been used are stored. A token can be used once.
 
-To issue a token without a device (testing):
+The server key comes from `PICO_TOKEN_KEY` (32 bytes, hex). It must match
+`g_credKey` in `launcher/src/cred_app.cpp`. Change both when rotating it.
+
+To mint a token without a device (testing):
 
 ```sh
-node -e "require('./lib/db').open().createToken('ABCDEF0123456789')"
+node tools/mint-token.js
+# or with a fixed nonce:
+node tools/mint-token.js 0123456789abcdef
 ```
 
 ## Deployment
@@ -144,7 +152,7 @@ package's `/admin/:id/inspect` page and check the file list before approving.
 | Login failures | 5 / 15 min | username |
 | Login failures | 20 / 15 min | IP |
 | Registrations | 3 / hour | IP |
-| Bad tokens | 10 / hour, token dies at 10 fails | IP |
+| Bad tokens | 10 / hour | IP |
 | Uploads | 10 / day | account |
 | Uploads | 30 / day | IP |
 

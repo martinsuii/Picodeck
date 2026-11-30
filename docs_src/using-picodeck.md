@@ -247,7 +247,9 @@ While `dev.txt` exists, **SETTINGS** shows an extra entry:
 
 1. **SETTINGS → Credential manager**.
 2. Press **A** to generate a token, e.g.
-   `PICO-DEV-4F2A-91C0-7B3E-55D8`.
+   `PICO-DEV-4F2A91C0-7B3E55D8-11223344-55667788`. It contains 8 random bytes
+   plus a keyed checksum, so the server can tell a real device token from a
+   typed random string.
 3. It is saved to `/Conf/cred.txt` and shown as text and as a QR code that
    points at the registration form.
 4. Press **A** again to replace the token (asks first). A token that is

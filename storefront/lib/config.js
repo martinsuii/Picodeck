@@ -26,6 +26,12 @@ module.exports = {
   // nginx sits in front and sets X-Forwarded-For.
   TRUST_PROXY: process.env.PICO_TRUST_PROXY === '1',
 
+  // HMAC key for device tokens (hex). Must match g_credKey in
+  // launcher/src/cred_app.cpp. Override on the server when you rotate the
+  // firmware key.
+  TOKEN_KEY: process.env.PICO_TOKEN_KEY
+    || '1b261ddafd34fc7f05662f6a6a254ddd1cc2dd238a500860750ef829af5a4cd0',
+
   // The PicoPad has a 4 KB HTTP buffer including headers, so public packages
   // are stored as 3 KB chunks and the firmware pulls them one at a time.
   CHUNK_SIZE: 3072,

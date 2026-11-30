@@ -19,6 +19,7 @@ const db = require('./lib/db');
 const auth = require('./lib/auth');
 const rl = require('./lib/ratelimit');
 const validate = require('./lib/validate');
+const devtoken = require('./lib/token');
 const publish = require('./lib/publish');
 const view = require('./lib/html');
 
@@ -345,7 +346,7 @@ function registerPage(req, user) {
        do not post it anywhere.</p>
   </div>
   <form method="post" action="/register" class="form">
-    <label>Token<input name="token" required maxlength="64" placeholder="PICO-DEV-XXXX-XXXX-XXXX-XXXX"></label>
+    <label>Token<input name="token" required maxlength="64" placeholder="PICO-DEV-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label>
     <label>Username<input name="username" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,23}" autocomplete="username"></label>
     <label>Password<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></label>
     <label>Repeat password<input name="password2" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></label>
@@ -580,8 +581,8 @@ function usersPage(req, user) {
     <tbody>${rows}</tbody>
   </table>
   <h2>Registration tokens</h2>
-  <div class="prose"><p>${db.listTokens().length} tokens issued,
-    ${db.listTokens().filter((t) => !t.used_by).length} unused.</p></div>`;
+  <div class="prose"><p>${db.listTokens().length} tokens used,
+    ${db.listTokens().filter((t) => t.used_by).length} linked to accounts.</p></div>`;
 
   return page(req, user, { title: 'Users', body });
 }
@@ -667,10 +668,17 @@ async function handleRegister(req, res) {
     return redirect(res, '/register?err=' + encodeURIComponent('Too many invalid tokens. Try again later.'));
   }
 
-  const t = token ? db.tokenByValue(token) : null;
-  if (!t || t.used_by || t.fails >= 10) {
+  // A token is only accepted if its MAC verifies against the device key.
+  // There is no list of pre-issued tokens: any device can make one, and the
+  // tokens table only records which ones have already been used.
+  const tok = token ? devtoken.verify(token) : { ok: false, reason: 'format' };
+  if (!tok.ok) {
     rl.hit('register_token', ip);
-    if (t) db.tokenFail(t.id);
+    return redirect(res, '/register?err=' + encodeURIComponent('That token is not valid or has already been used.'));
+  }
+
+  if (db.tokenByValue(tok.token)) {
+    rl.hit('register_token', ip);
     return redirect(res, '/register?err=' + encodeURIComponent('That token is not valid or has already been used.'));
   }
 
@@ -679,8 +687,15 @@ async function handleRegister(req, res) {
   }
 
   const hash = await auth.hashPassword(password);
-  const userId = db.createUser(username, hash, 'developer');
-  db.tokenUse(t.id, userId);
+  const created = db.createUserWithToken(username, hash, tok.token);
+  if (!created.ok) {
+    if (created.reason === 'username') {
+      return redirect(res, '/register?err=' + encodeURIComponent('That username is taken.'));
+    }
+    rl.hit('register_token', ip);
+    return redirect(res, '/register?err=' + encodeURIComponent('That token is not valid or has already been used.'));
+  }
+  const userId = created.userId;
   db.audit(userId, 'register', username, ip);
 
   const s = auth.startSession(userId);

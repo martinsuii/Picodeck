@@ -157,9 +157,12 @@ test('slugs, versions and usernames are validated', () => {
 });
 
 test('developer tokens accept the PICO-DEV prefix', () => {
-  assert.equal(validate.validToken('PICO-DEV-ABCD-EFGH-IJKL-MNOP'), true);
+  const t = 'PICO-DEV-01234567-89ABCDEF-6A3C5D1C-207D9D75';
+  assert.equal(validate.validToken(t), true);
+  assert.equal(validate.normalizeToken(t), '0123456789ABCDEF6A3C5D1C207D9D75');
   assert.equal(validate.normalizeToken('PICO-DEV-abcd-efgh'), 'ABCDEFGH');
   assert.equal(validate.validToken('short'), false);
+  assert.equal(validate.validToken(t.replace('207D9D75', '207D9D7')), false);
 });
 
 test('oneLine strips pipes and collapses whitespace', () => {

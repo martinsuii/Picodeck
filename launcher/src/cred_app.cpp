@@ -10,12 +10,46 @@
 #include "qrcode.h"
 
 #define CRED_FILE   "/Conf/cred.txt"
-#define CRED_TOKEN_LEN 40
-#define CRED_URL_LEN   96
+#define CRED_TOKEN_LEN 64
+#define CRED_URL_LEN   128
+#define CRED_KEY_LEN   32
+
+// HMAC key. Keep in sync with PICO_TOKEN_KEY on the storefront.
+static const u8 g_credKey[CRED_KEY_LEN] = {
+    0x1B, 0x26, 0x1D, 0xDA, 0xFD, 0x34, 0xFC, 0x7F,
+    0x05, 0x66, 0x2F, 0x6A, 0x6A, 0x25, 0x4D, 0xDD,
+    0x1C, 0xC2, 0xDD, 0x23, 0x8A, 0x50, 0x08, 0x60,
+    0x75, 0x0E, 0xF8, 0x29, 0xAF, 0x5A, 0x4C, 0xD0,
+};
 
 // ---------------------------------------------------------------------------
 // Token storage
 // ---------------------------------------------------------------------------
+
+// Only the current 44-character format is usable. A token left on the card
+// by older firmware is treated as absent, so the UI offers to generate a new
+// one instead of showing a token the server will reject.
+static Bool CredValidToken(const char* t)
+{
+    if (StrLen(t) != 44) return False;
+
+    const char* prefix = "PICO-DEV-";
+    for (int i = 0; i < 9; i++)
+        if (t[i] != prefix[i]) return False;
+
+    for (int i = 9; i < 44; i++)
+    {
+        if (i == 17 || i == 26 || i == 35)
+        {
+            if (t[i] != '-') return False;
+            continue;
+        }
+        char c = t[i];
+        if (c >= 'a' && c <= 'f') c -= 32;
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'))) return False;
+    }
+    return True;
+}
 
 static Bool CredLoad(char* out, int max)
 {
@@ -50,7 +84,7 @@ static Bool CredLoad(char* out, int max)
             while (i < len && buf[i] != '\r' && buf[i] != '\n' && o < max - 1)
                 out[o++] = buf[i++];
             out[o] = 0;
-            return out[0] != 0;
+            return CredValidToken(out);
         }
         while (i < len && buf[i] != '\n') i++;
         i++;
@@ -75,46 +109,151 @@ static Bool CredSave(const char* token)
 // ---------------------------------------------------------------------------
 // Token generation
 // ---------------------------------------------------------------------------
+//
+// Token layout (32 hex digits, shown in four groups):
+//
+//     PICO-DEV-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX
+//              \______ nonce ____/  \_____ MAC ____/
+//
+// nonce = 8 random bytes, MAC = first 8 bytes of
+// HMAC-SHA256(DEVICE_KEY, "picodev1:" || nonce).
+//
+// The server recomputes the MAC with the same key, so a random string that
+// did not come from a device is rejected outright. The key is embedded in
+// the firmware and is therefore extractable by anyone with the image; this
+// is an authenticity speed bump, not a secret. To rotate it, change the key
+// here and set PICO_TOKEN_KEY on the server to the same bytes.
 
-// xorshift64 seeded from the free-running timer. The server enforces token
-// uniqueness, so a duplicate here is rejected instead of being a security
-// problem.
+#if USE_TRNG && !RP2040
+// Collect one 192-bit block from the RP2350 true random number generator.
+// Falls back to the other entropy sources on timeout or on RP2040.
+static Bool CredTrngBits(u32* out6)
+{
+    TRNG_SrcSel(0);
+    TRNG_SampleCnt(25);
+    TRNG_EhrValidClr();
+    TRNG_SrcEnable();
+    for (int i = 0; i < 200; i++)
+    {
+        if (TRNG_Valid())
+        {
+            for (int j = 0; j < 6; j++) out6[j] = TRNG_Data(j);
+            TRNG_SrcDisable();
+            return True;
+        }
+        WaitMs(5);
+    }
+    TRNG_SrcDisable();
+    return False;
+}
+#endif
+
+static u64 CredSeed(void)
+{
+    u64 v = ((u64)Time() << 32) ^ (u64)Millis();
+
+    // Ring oscillator: cheap entropy even on RP2040.
+#if USE_ROSC
+    v ^= ((u64)RoscRand32() << 32) ^ (u64)RoscRand32();
+#endif
+
+#if USE_TRNG && !RP2040
+    u32 w[6];
+    if (CredTrngBits(w))
+    {
+        v ^= ((u64)w[0] << 32) ^ w[1];
+        v ^= ((u64)w[2] << 16) ^ w[3];
+        v ^= ((u64)w[4] << 48) ^ ((u64)w[5] << 24);
+    }
+#endif
+
+    v ^= 0x9E3779B97F4A7C15ull;
+    if (v == 0) v = 0x123456789ABCDEFull;
+    return v;
+}
+
+// xorshift64 over the mixed seed. Only used to expand the seed; the entropy
+// comes from CredSeed().
 static u32 CredRand(void)
 {
     static u64 s = 0;
-    if (s == 0)
-    {
-        u64 t = (u64)Time();
-        t ^= ((u64)Millis() << 32);
-        s = t ^ 0x9E3779B97F4A7C15ull;
-        if (s == 0) s = 0x123456789ABCDEFull;
-    }
+    if (s == 0) s = CredSeed();
     s ^= s << 13;
     s ^= s >> 7;
     s ^= s << 17;
     return (u32)(s >> 16);
 }
 
-static void CredHex4(char* out)
+static void CredHash(u8 out[32], const u8* data, int len)
+{
+    SHA256_Context ctx;
+    SHA256_Init(&ctx);
+    SHA256_AddBuf(&ctx, data, len);
+    SHA256_Final(&ctx);
+    memcpy(out, ctx.result, 32);
+}
+
+// HMAC-SHA256 with the embedded 32-byte device key (key is shorter than the
+// 64-byte block size, so no pre-hashing is needed).
+static void CredHmac(const u8* msg, int len, u8 out[32])
+{
+    u8 pad[64];
+    u8 buf[96];
+    u8 inner[32];
+
+    memset(pad, 0x36, sizeof(pad));
+    for (int i = 0; i < CRED_KEY_LEN; i++) pad[i] ^= g_credKey[i];
+    memcpy(buf, pad, 64);
+    memcpy(buf + 64, msg, len);
+    CredHash(inner, buf, 64 + len);
+
+    memset(pad, 0x5c, sizeof(pad));
+    for (int i = 0; i < CRED_KEY_LEN; i++) pad[i] ^= g_credKey[i];
+    memcpy(buf, pad, 64);
+    memcpy(buf + 64, inner, 32);
+    CredHash(out, buf, 96);
+}
+
+static void CredHex(const u8* in, int n, char* out)
 {
     static const char* hex = "0123456789ABCDEF";
-    u32 v = CredRand();
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < n; i++)
     {
-        out[i] = hex[(v >> (4 * (3 - i))) & 0xF];
+        out[2 * i]     = hex[in[i] >> 4];
+        out[2 * i + 1] = hex[in[i] & 0xF];
     }
 }
 
 static void CredGenerate(char* out)
 {
+    u8 nonce[8];
+    for (int i = 0; i < 8; i += 4)
+    {
+        u32 v = CredRand();
+        nonce[i]     = (u8)(v >> 24);
+        nonce[i + 1] = (u8)(v >> 16);
+        nonce[i + 2] = (u8)(v >> 8);
+        nonce[i + 3] = (u8)v;
+    }
+
+    u8 msg[17];
+    memcpy(msg, "picodev1:", 9);
+    memcpy(msg + 9, nonce, 8);
+
+    u8 mac[32];
+    CredHmac(msg, sizeof(msg), mac);
+
+    char body[33];
+    CredHex(nonce, 8, body);
+    CredHex(mac, 8, body + 16);
+
     int n = 0;
     const char* prefix = "PICO-DEV-";
     for (int i = 0; prefix[i]; i++) out[n++] = prefix[i];
-
     for (int g = 0; g < 4; g++)
     {
-        CredHex4(out + n);
-        n += 4;
+        memcpy(out + n, body + g * 8, 8);
+        n += 8;
         if (g < 3) out[n++] = '-';
     }
     out[n] = 0;
@@ -151,9 +290,8 @@ static void CredShowToken(const char* token)
     int y0 = 56;
     if (QrEncode(url, &matrix, &size))
     {
-        int scale = 3;
+        int scale = 2;
         int px = size * scale;
-        if (px > 132) { scale = 2; px = size * scale; }
         int x0 = (WIDTH - px) / 2;
         for (int r = 0; r < size; r++)
             for (int c = 0; c < size; c++)
@@ -167,9 +305,18 @@ static void CredShowToken(const char* token)
         y0 += 16;
     }
 
-    DrawText(token, (WIDTH - (int)StrLen(token) * FONTW) / 2, y0,
-             g_theme.ok_color);
-    DrawText("Scan, or type the token in.", 16, y0 + 18, g_theme.menu_dim);
+    // 32 hex digits do not fit on one 320 px line at 8 px per character.
+    // Draw "PICO-DEV-" plus the body split into two 16-digit rows.
+    char body[33];
+    int b = 0;
+    for (int i = 0; token[i] && b < 32; i++)
+        if (token[i] != '-') body[b++] = token[i];
+    body[b] = 0;
+
+    DrawText("PICO-DEV-", (WIDTH - 9 * FONTW) / 2, y0, g_theme.menu_dim);
+    DrawText(body, (WIDTH - 16 * FONTW) / 2, y0 + 12, g_theme.ok_color);
+    DrawText(body + 16, (WIDTH - 16 * FONTW) / 2, y0 + 24, g_theme.ok_color);
+    DrawText("Scan, or type the token in.", 16, y0 + 42, g_theme.menu_dim);
     DrawText("A: new token   X: back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }

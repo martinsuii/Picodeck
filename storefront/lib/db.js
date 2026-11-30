@@ -107,6 +107,37 @@ function createUser(username, passHash, role = 'developer') {
   return Number(r.lastInsertRowid);
 }
 
+// Create the account and record the token as used in one transaction. This
+// closes the check-then-insert race where two requests could both see the
+// token as unused and each create an account with it.
+//   -> { ok: true, userId } | { ok: false, reason: 'used'|'username' }
+function createUserWithToken(username, passHash, token) {
+  const d = open();
+  d.exec('BEGIN IMMEDIATE');
+  try {
+    const seen = d.prepare('SELECT 1 FROM tokens WHERE token = ?').get(token);
+    if (seen) {
+      d.exec('ROLLBACK');
+      return { ok: false, reason: 'used' };
+    }
+    const u = d.prepare(
+      'INSERT INTO users (username, pass_hash, role, created_at) VALUES (?, ?, ?, ?)'
+    ).run(username, passHash, 'developer', now());
+    const userId = Number(u.lastInsertRowid);
+    d.prepare(
+      'INSERT INTO tokens (token, created_at, used_by, used_at) VALUES (?, ?, ?, ?)'
+    ).run(token, now(), userId, now());
+    d.exec('COMMIT');
+    return { ok: true, userId };
+  } catch (e) {
+    try { d.exec('ROLLBACK'); } catch (_) { /* already rolled back */ }
+    if (/UNIQUE constraint failed: users\.username/i.test(String(e && e.message))) {
+      return { ok: false, reason: 'username' };
+    }
+    throw e;
+  }
+}
+
 function userByName(username) {
   return open().prepare('SELECT * FROM users WHERE username = ?').get(username) || null;
 }
@@ -318,7 +349,7 @@ function recentAudit(limit = 50) {
 
 module.exports = {
   open, now,
-  createUser, userByName, userById, setRole, setPassword, listUsers,
+  createUser, createUserWithToken, userByName, userById, setRole, setPassword, listUsers,
   createSession, sessionById, deleteSession, deleteSessionsForUser, pruneSessions,
   createToken, tokenByValue, tokenUse, tokenFail, listTokens,
   createItem, itemById, itemBySlug, versionsOf, approvedLatest,

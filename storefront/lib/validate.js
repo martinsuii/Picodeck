@@ -132,7 +132,8 @@ function validUsername(u) {
 }
 
 function validToken(t) {
-  return /^[A-Za-z0-9-]{8,64}$/.test(String(t || '').replace(/^PICO-DEV-/i, ''));
+  // 32 hex digits: 16-digit nonce + 16-digit HMAC (see lib/token.js).
+  return /^[0-9A-F]{32}$/.test(normalizeToken(t));
 }
 
 function normalizeToken(t) {
