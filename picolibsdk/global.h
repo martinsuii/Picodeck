@@ -155,13 +155,16 @@ typedef u64 uint64_t;
 #define	_UINT64_T_DECLARED
 #endif
 
+// Use the compiler's pointer-width types. Some newlib/GCC combinations
+// (e.g. Ubuntu 24.04 arm-none-eabi-gcc 13) declare intptr_t as int, so a
+// hard-coded "long" here conflicts once <stdint.h> is pulled in.
 #ifndef _UINTPTR_T_DECLARED
-typedef unsigned long uintptr_t;
+typedef __UINTPTR_TYPE__ uintptr_t;
 #define _UINTPTR_T_DECLARED
 #endif
 
 #ifndef _INTPTR_T_DECLARED
-typedef long intptr_t;
+typedef __INTPTR_TYPE__ intptr_t;
 #define _INTPTR_T_DECLARED
 #endif
 
