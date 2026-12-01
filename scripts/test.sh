@@ -24,14 +24,14 @@ done < <(find "$root/companion" "$root/storefront" \
 
 step "Storefront tests"
 if [ -f "$root/storefront/package.json" ]; then
-    ( cd "$root/storefront" && node --test test ) || fail=1
+    ( cd "$root/storefront" && node --test 'test/**/*.test.js' ) || fail=1
 else
     echo "skipped: storefront/package.json not found"
 fi
 
 step "Companion tests"
 if [ -d "$root/companion/test" ]; then
-    ( cd "$root/companion" && node --test test ) || fail=1
+    ( cd "$root/companion" && node --test 'test/**/*.test.js' ) || fail=1
 else
     echo "skipped: companion/test not found"
 fi
