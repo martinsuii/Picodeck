@@ -132,7 +132,7 @@ run(AAPT2, [
   '--java', gen,
   '--min-sdk-version', '23',
   '--target-sdk-version', '34',
-  '--version-code', '3',
+  '--version-code', '4',
   '--version-name', VERSION,
   resZip,
 ]);

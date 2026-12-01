@@ -187,6 +187,10 @@ updater compares versions, so applying 1.0.0 over 1.6.0 shows
 **Themes → Install from internet**, the calculator developer code, and the
 credential manager for developer accounts.
 
+**1.0.2** adds HMAC-signed device tokens (the server now rejects random or
+hand-typed tokens before any lookup) and closes a race that could create two
+accounts from one token.
+
 ## Flash layout (1 MB default)
 
 ```

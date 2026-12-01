@@ -16,7 +16,7 @@ For a new PicoPad or a device whose boot is broken:
 
 1. Hold **BOOTSEL** while plugging the PicoPad into the computer.
 2. A drive called `RPI-RP2` appears.
-3. Drag `PicoDeck-1.0.0-install.uf2` onto it.
+3. Drag `PicoDeck-1.0.2-install.uf2` onto it.
 4. The PicoPad reboots into PicoDeck.
 
 The install image contains boot2, the launcher and the recovery image. It
