@@ -58,15 +58,34 @@ void AppMain(void)
 ```
 
 Everything the built-in tools use is available: `DrawText`, `DrawRect`,
-`DispUpdate`, `KeyGet`, sound, `FileOpen`/`FindOpen`, `WaitMs`, ...
+`DispUpdate`, `KeyGet`, PWM sound, RTC/calendar, random, the USB device stack,
+`FileOpen`/`FindOpen`, `WaitMs`, ...
+
+### Permissions
+
+Some calls ask the user first. The dialog uses **A: allow (remember)**,
+**B: allow once**, **X: deny**. Remembered grants are stored in the app's
+`config.ini` under `permissions=`. The dialog draws over the current screen;
+redraw afterwards.
+
+Flags: `APP_PERM_NETWORK`, `APP_PERM_FLASH`, `APP_PERM_USB`,
+`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`.
+
+```c
+if (AppPermission(APP_PERM_NETWORK, "fetch the weather"))
+    AppHttpGet("http://example.com/", buf, sizeof(buf));
+```
+
+`AppPermission`/`AppHasPermission` are public so an app can ask up front.
+These prompts are **consent UI, not a sandbox** — see the rules below.
 
 ### API
 
 System:
 - `AppExit()` - back to the launcher menu
 - `AppReboot()` - restart
-- `AppRecovery()` - reboot into the recovery menu
-- `AppBootsel()` - reboot to the `RPI-RP2` USB drive
+- `AppRecovery()` - reboot into the recovery menu (requires approval)
+- `AppBootsel()` - reboot to the `RPI-RP2` USB drive (requires approval)
 - `AppBsod(title, line1, line2, code)` - themed crash screen
 - `AppBatteryMv()`, `AppId()`
 
@@ -74,14 +93,23 @@ Config / data:
 - `AppConfigRead(key, buf, max)` / `AppConfigWrite(key, value)`
 - `AppDataPath()` -> `/apps/<id>/data`
 
+USB and flash:
+- `AppUsbInit(setup_desc)` - take over USB (requires approval)
+- `AppFlashErase(addr, size)` - erase game/WiFi flash (requires approval)
+- `AppFlashWrite(addr, data, size)` - program game/WiFi flash (requires approval)
+
 WiFi (native module on core 1):
 - `AppWifiPresent()`, `AppWifiReady()`, `AppWifiLinkUp()`
 - `AppWifiIp()`, `AppWifiRssi()`, `AppWifiSsid()`
 - `AppWifiScan()`, `AppWifiConnect()`, `AppWifiDisconnect()`
-- `AppHttpGet(url, buf, max)` - plain HTTP only (no TLS)
+- `AppHttpGet(url, buf, max)` - plain HTTP only (no TLS; requires approval)
+- `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
 
 ## Rules for apps
 
+- **There is no sandbox.** Apps are normal PicoLibSDK programs. The permission
+  prompts only cover the API wrappers; an app can call the SDK directly. Only
+  install apps you trust.
 - **Do not reset peripherals, change clocks, or touch core 1.** The WiFi
   module owns the radio and its PIO/SPI setup. The SDK runtime in this folder
   already skips `RuntimeInit`/`DeviceInit` for that reason.
@@ -89,7 +117,10 @@ WiFi (native module on core 1):
   `AppBatteryMv()` (last launcher reading).
 - Do not call PicoLibSDK `RuntimeInit()`, `DeviceInit()`, `BatInit()`, or
   `RuntimeTerm()`.
-- Flash is shared with the launcher. Use the API, not raw flash calls.
+- Use `AppFlashErase`/`AppFlashWrite` instead of raw `FlashErase`/`FlashProgram`:
+  the wrappers park core 1, ask the user, and restrict writes to
+  `0x10000100..0x100A0000` (game/WiFi area). Raw calls can corrupt the running
+  WiFi module.
 - A hard fault shows the app BSOD. A hang needs a RESET press.
 
 ## How the flash strip is protected

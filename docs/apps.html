@@ -142,7 +142,7 @@ from it (or call <code>AppExit()</code>) to go back to the launcher.</p>
 <li><code>KeyGet</code>, <code>KeyPressed</code>, <code>KEY_*</code></li>
 <li><code>WaitMs</code>, <code>Time</code></li>
 <li><code>FileOpen/FileRead/FileWrite/FileCreate/FileDelete</code>, <code>FindOpen/FindNext</code></li>
-<li>sound and the other SDK libraries compiled into the app</li>
+<li>PWM sound (<code>PWMSndInit</code>), RTC/calendar, random, and the USB device stack</li>
 </ul>
 <h3 id="runtime-rules-important">Runtime rules (important)<a class="headerlink" href="#runtime-rules-important" title="Permanent link"></a></h3>
 <p>The launcher already initialised the display, keys, SD and the WiFi module.
@@ -158,6 +158,20 @@ The app SDK handles this with a custom runtime. <strong>Do not</strong> call:</p
 Do not touch core 1 or the radio pins (GP23/24/25/29); the module owns them.
 Use <code>AppBatteryMv()</code> instead of reading the battery ADC.</p>
 <h2 id="app-api">App API<a class="headerlink" href="#app-api" title="Permanent link"></a></h2>
+<h3 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link"></a></h3>
+<p>Some API calls ask the user before running. The prompt uses <strong>A: allow
+(remember)</strong>, <strong>B: allow once</strong>, <strong>X: deny</strong>. Remembered grants live in the
+app's <code>config.ini</code> as <code>permissions=</code>. The prompt draws over the current
+screen, so redraw afterwards.</p>
+<pre><code class="language-c">if (AppPermission(APP_PERM_NETWORK, &quot;fetch a page&quot;))
+    AppHttpGet(&quot;http://example.com/&quot;, body, sizeof(body));
+
+if (AppHasPermission(APP_PERM_FLASH)) { /* already approved */ }
+</code></pre>
+<p>Flags: <code>APP_PERM_NETWORK</code>, <code>APP_PERM_FLASH</code>, <code>APP_PERM_USB</code>,
+<code>APP_PERM_BOOTSEL</code>, <code>APP_PERM_RECOVERY</code>.</p>
+<p><strong>This is consent UI, not a sandbox.</strong> Apps are ordinary PicoLibSDK programs
+and can call the SDK directly. Only install apps you trust.</p>
 <h3 id="entry-and-system">Entry and system<a class="headerlink" href="#entry-and-system" title="Permanent link"></a></h3>
 <table>
 <thead>
@@ -181,11 +195,11 @@ Use <code>AppBatteryMv()</code> instead of reading the battery ADC.</p>
 </tr>
 <tr>
 <td><code>AppRecovery()</code></td>
-<td>reboot into the recovery menu</td>
+<td>reboot into recovery (asks first)</td>
 </tr>
 <tr>
 <td><code>AppBootsel()</code></td>
-<td>reboot to the <code>RPI-RP2</code> USB drive</td>
+<td>reboot to the <code>RPI-RP2</code> USB drive (asks first)</td>
 </tr>
 <tr>
 <td><code>AppBsod(title, line1, line2, code)</code></td>
@@ -205,6 +219,14 @@ Use <code>AppBatteryMv()</code> instead of reading the battery ADC.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="usb-and-flash">USB and flash<a class="headerlink" href="#usb-and-flash" title="Permanent link"></a></h3>
+<pre><code class="language-c">AppUsbInit(&amp;my_setup_desc);          // asks before taking over USB
+AppFlashErase(0x10020000, 4096);     // asks; 4 KB aligned
+AppFlashWrite(0x10020000, buf, 256); // asks; 256 B aligned, data in RAM
+</code></pre>
+<p>Flash is restricted to <code>0x10000100..0x100A0000</code> (game/WiFi area). The wrapper
+parks core 1 while erasing/programming so the WiFi module does not execute
+from flash mid-operation. Do not call <code>FlashErase</code>/<code>FlashProgram</code> directly.</p>
 <h3 id="config-and-data">Config and data<a class="headerlink" href="#config-and-data" title="Permanent link"></a></h3>
 <pre><code class="language-c">char value[48];
 if (AppConfigRead(&quot;host&quot;, value, sizeof(value)) &gt; 0) { /* ... */ }
@@ -264,6 +286,7 @@ if (n &gt; 0)
 </code></pre>
 <ul>
 <li>Plain HTTP only. <code>https://</code> is not supported by the module.</li>
+<li>The first use asks for <code>APP_PERM_NETWORK</code> approval.</li>
 <li>The response is capped at the module's 4 KB network buffer.</li>
 <li>Do not use HTTP and raw TCP at the same time; they share the buffer.</li>
 <li>The URL must fit in the module's 160-character command line.</li>
@@ -337,7 +360,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li>252 KB code, 8.3 file names, 640 KB shared game/WiFi area.</li>
 <li>No TLS, no raw sockets beyond 2, 4 KB shared network buffer.</li>
 <li>No MPU/sandbox. A bad app can write flash; recovery and BOOTSEL are the
-  safety net.</li>
+  safety net. Permission prompts only cover the documented API wrappers.</li>
 <li>The launcher snapshot for no-reboot exit writes ~227 KB to flash per launch.</li>
 </ul>
     </article>
@@ -359,7 +382,9 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </ul>
 </li>
 <li><a href="#app-api">App API</a><ul>
+<li><a href="#permissions">Permissions</a></li>
 <li><a href="#entry-and-system">Entry and system</a></li>
+<li><a href="#usb-and-flash">USB and flash</a></li>
 <li><a href="#config-and-data">Config and data</a></li>
 <li><a href="#theme">Theme</a></li>
 <li><a href="#open-with-app">Open with app</a></li>
