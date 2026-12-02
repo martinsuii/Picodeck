@@ -112,6 +112,12 @@ launcher, tool box and small app computer.
   - raw TCP: `AppNetOpen/Send/Recv/Close` (module 1.2.18+)
   - theme: `AppTheme(...)`, `AppThemeName()`
   - files: `AppArgPath()` when opened from the file manager
+  - peripherals: PWM sound, RTC/calendar, random, USB device (CDC/HID)
+  - flash: `AppFlashErase/Write` for the game/WiFi area
+  - permissions: `AppPermission(...)` prompts for network, flash, USB,
+    BOOTSEL and recovery; grants are remembered per app
+- **Permission prompts are consent UI, not a sandbox.** The RP2040 has no MPU;
+  an app can still call the SDK directly. Install only apps you trust.
 - **Leaving an app returns to the menu without rebooting.** The launcher
   snapshots its RAM to a reserved flash area before launching and the app's
   `AppExit()` restores it. The WiFi module keeps running.

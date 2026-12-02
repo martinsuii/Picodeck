@@ -91,7 +91,7 @@ PicoLibSDK's normal API is available, including:
 - `KeyGet`, `KeyPressed`, `KEY_*`
 - `WaitMs`, `Time`
 - `FileOpen/FileRead/FileWrite/FileCreate/FileDelete`, `FindOpen/FindNext`
-- sound and the other SDK libraries compiled into the app
+- PWM sound (`PWMSndInit`), RTC/calendar, random, and the USB device stack
 
 ### Runtime rules (important)
 
@@ -110,6 +110,26 @@ Use `AppBatteryMv()` instead of reading the battery ADC.
 
 ## App API
 
+### Permissions
+
+Some API calls ask the user before running. The prompt uses **A: allow
+(remember)**, **B: allow once**, **X: deny**. Remembered grants live in the
+app's `config.ini` as `permissions=`. The prompt draws over the current
+screen, so redraw afterwards.
+
+```c
+if (AppPermission(APP_PERM_NETWORK, "fetch a page"))
+    AppHttpGet("http://example.com/", body, sizeof(body));
+
+if (AppHasPermission(APP_PERM_FLASH)) { /* already approved */ }
+```
+
+Flags: `APP_PERM_NETWORK`, `APP_PERM_FLASH`, `APP_PERM_USB`,
+`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`.
+
+**This is consent UI, not a sandbox.** Apps are ordinary PicoLibSDK programs
+and can call the SDK directly. Only install apps you trust.
+
 ### Entry and system
 
 | Function | Purpose |
@@ -117,12 +137,25 @@ Use `AppBatteryMv()` instead of reading the battery ADC.
 | `void AppMain(void)` | your app entry point |
 | `AppExit()` | back to the launcher (no reboot) |
 | `AppReboot()` | full restart |
-| `AppRecovery()` | reboot into the recovery menu |
-| `AppBootsel()` | reboot to the `RPI-RP2` USB drive |
+| `AppRecovery()` | reboot into recovery (asks first) |
+| `AppBootsel()` | reboot to the `RPI-RP2` USB drive (asks first) |
 | `AppBsod(title, line1, line2, code)` | themed crash screen |
 | `AppBatteryMv()` | last battery reading from the launcher |
 | `AppId()` | app folder id |
 | `AppApiVersion()` | API version (1) |
+
+### USB and flash
+
+```c
+AppUsbInit(&my_setup_desc);          // asks before taking over USB
+AppFlashErase(0x10020000, 4096);     // asks; 4 KB aligned
+AppFlashWrite(0x10020000, buf, 256); // asks; 256 B aligned, data in RAM
+```
+
+Flash is restricted to `0x10000100..0x100A0000` (game/WiFi area). The wrapper
+parks core 1 while erasing/programming so the WiFi module does not execute
+from flash mid-operation. Do not call `FlashErase`/`FlashProgram` directly.
+
 
 ### Config and data
 
@@ -203,6 +236,7 @@ if (n > 0)
 ```
 
 - Plain HTTP only. `https://` is not supported by the module.
+- The first use asks for `APP_PERM_NETWORK` approval.
 - The response is capped at the module's 4 KB network buffer.
 - Do not use HTTP and raw TCP at the same time; they share the buffer.
 - The URL must fit in the module's 160-character command line.
@@ -288,5 +322,5 @@ catalogue index; see [Contributing → App store](contributing.md#app-store).
 - 252 KB code, 8.3 file names, 640 KB shared game/WiFi area.
 - No TLS, no raw sockets beyond 2, 4 KB shared network buffer.
 - No MPU/sandbox. A bad app can write flash; recovery and BOOTSEL are the
-  safety net.
+  safety net. Permission prompts only cover the documented API wrappers.
 - The launcher snapshot for no-reboot exit writes ~227 KB to flash per launch.

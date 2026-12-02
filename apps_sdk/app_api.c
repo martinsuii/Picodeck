@@ -144,11 +144,13 @@ void AppReboot(void)
 
 void AppRecovery(void)
 {
+    if (!AppPermission(APP_PERM_RECOVERY, "reboot into the recovery menu")) return;
     ResetNow(0, APP_RECOVERY_MAGIC);
 }
 
 void AppBootsel(void)
 {
+    if (!AppPermission(APP_PERM_BOOTSEL, "reboot into the USB bootloader")) return;
     reset_usb_boot(0, 0);
     while (1) {}
 }
@@ -504,6 +506,198 @@ int AppConfigWrite(const char* key, const char* value)
 }
 
 // ---------------------------------------------------------------------------
+// Permissions
+// ---------------------------------------------------------------------------
+
+#define PERM_UNKNOWN 0xFFFFFFFFu
+
+static u32 g_permCache = PERM_UNKNOWN;
+
+static u32 PermLoad(void)
+{
+    if (g_permCache != PERM_UNKNOWN) return g_permCache;
+
+    char buf[24];
+    u32 v = 0;
+    if (AppConfigRead("permissions", buf, sizeof(buf)) > 0)
+    {
+        for (const char* p = buf; *p >= '0' && *p <= '9'; p++)
+            v = v * 10u + (u32)(*p - '0');
+    }
+    g_permCache = v;
+    return v;
+}
+
+static void PermSave(u32 perms)
+{
+    u32 mask = perms;
+    char out[16];
+    int n = 0;
+    if (perms == 0) out[n++] = '0';
+    else
+    {
+        char rev[12];
+        int r = 0;
+        while (perms && r < (int)sizeof(rev)) { rev[r++] = (char)('0' + (perms % 10u)); perms /= 10u; }
+        while (r > 0) out[n++] = rev[--r];
+    }
+    out[n] = 0;
+    if (AppConfigWrite("permissions", out) == 0) g_permCache = mask;
+    else g_permCache = PERM_UNKNOWN;
+}
+
+// Split one wrapped line off text. Returns characters consumed.
+static int PermWrapLine(const char* text, int maxChars, char* out)
+{
+    int n = 0;
+    int lastSpace = -1;
+    while (text[n] && n < maxChars)
+    {
+        if (text[n] == ' ') lastSpace = n;
+        n++;
+    }
+    int take = n;
+    if (text[n] && lastSpace > 0) take = lastSpace;
+    memcpy(out, text, (u32)take);
+    out[take] = 0;
+    while (text[take] == ' ') take++;
+    return take;
+}
+
+// 0 = deny, 1 = allow once, 2 = allow and remember.
+static int PermDialog(const char* reason)
+{
+    u16 panel  = AppTheme(APP_TH_PANEL);
+    u16 border = AppTheme(APP_TH_ACCENT);
+    u16 title  = AppTheme(APP_TH_TITLE);
+    u16 text   = AppTheme(APP_TH_TEXT);
+    u16 dim    = AppTheme(APP_TH_DIM);
+    u16 ok     = AppTheme(APP_TH_OK);
+    u16 err    = AppTheme(APP_TH_ERR);
+
+    DrawRect(8, 48, WIDTH - 16, 144, border);
+    DrawRect(10, 50, WIDTH - 20, 140, panel);
+    DrawText2("PERMISSION", (WIDTH - 10 * FONTW * 2) / 2, 58, title);
+    DrawText(AppId(), 20, 84, dim);
+
+    const char* p = (reason && reason[0]) ? reason : "run this operation";
+    int y = 102;
+    for (int i = 0; i < 3 && *p; i++)
+    {
+        char line[64];
+        p += PermWrapLine(p, 34, line);
+        DrawText(line, 20, y, text);
+        y += 12;
+    }
+
+    DrawText("A: allow (remember)", 20, 154, ok);
+    DrawText("B: allow once", 20, 168, text);
+    DrawText("X: deny", 20, 182, err);
+    DispUpdate();
+
+    while (1)
+    {
+        u8 k = KeyGet();
+        if (k == KEY_A) return 2;
+        if (k == KEY_B) return 1;
+        if (k == KEY_X) return 0;
+        WaitMs(30);
+    }
+}
+
+int AppHasPermission(u32 perms)
+{
+    if (perms == 0) return 1;
+    return (PermLoad() & perms) == perms;
+}
+
+int AppPermission(u32 perms, const char* reason)
+{
+    if (perms == 0) return 1;
+    if (AppHasPermission(perms)) return 1;
+
+    int r = PermDialog(reason);
+    if (r == 0) return 0;
+    if (r == 2) PermSave(PermLoad() | perms);
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// USB
+// ---------------------------------------------------------------------------
+
+int AppUsbInit(const sUsbDevSetupDesc* desc)
+{
+    if (!desc) return -1;
+    if (!AppPermission(APP_PERM_USB, "take over the USB port")) return -2;
+    UsbDevInit(desc);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Flash (game/WiFi area only)
+// ---------------------------------------------------------------------------
+
+#define FLASH_APP_MIN 0x10000100u
+#define FLASH_APP_MAX APP_SLOT_BASE
+
+static wifi_shared_t* Sh(void);
+
+static Bool FlashParkCore1(wifi_shared_t** out)
+{
+    wifi_shared_t* sh = Sh();
+    *out = sh;
+    if (!sh || !sh->ready) return True;
+
+    sh->pause_req = 1;
+    __asm volatile ("dmb" ::: "memory");
+    for (int i = 0; i < 600; i++)
+    {
+        if (sh->paused) return True;
+        WaitMs(5);
+    }
+    sh->pause_req = 0;
+    return False;
+}
+
+static void FlashResumeCore1(wifi_shared_t* sh)
+{
+    if (!sh) return;
+    sh->pause_req = 0;
+    __asm volatile ("dmb" ::: "memory");
+}
+
+int AppFlashErase(u32 addr, u32 size)
+{
+    if (size == 0) return -1;
+    if ((addr & 0xFFFu) || (size & 0xFFFu)) return -1;
+    if (addr < FLASH_APP_MIN || addr >= FLASH_APP_MAX) return -1;
+    if (size > FLASH_APP_MAX - addr) return -1;
+    if (!AppPermission(APP_PERM_FLASH, "erase game or WiFi module flash")) return -2;
+
+    wifi_shared_t* sh = NULL;
+    if (!FlashParkCore1(&sh)) return -3;
+    FlashErase(addr - 0x10000000u, size);
+    FlashResumeCore1(sh);
+    return 0;
+}
+
+int AppFlashWrite(u32 addr, const void* data, u32 size)
+{
+    if (!data || size == 0) return -1;
+    if ((addr & 0xFFu) || (size & 0xFFu)) return -1;
+    if (addr < FLASH_APP_MIN || addr >= FLASH_APP_MAX) return -1;
+    if (size > FLASH_APP_MAX - addr) return -1;
+    if (!AppPermission(APP_PERM_FLASH, "write game or WiFi module flash")) return -2;
+
+    wifi_shared_t* sh = NULL;
+    if (!FlashParkCore1(&sh)) return -3;
+    FlashProgram(addr - 0x10000000u, (const u8*)data, size);
+    FlashResumeCore1(sh);
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
 // WiFi
 // ---------------------------------------------------------------------------
 
@@ -666,6 +860,7 @@ int AppHttpGet(const char* url, char* out, int max)
 {
     wifi_shared_t* sh = Sh();
     if (!sh || !AppWifiReady() || !url || !out || max <= 0) return -1;
+    if (!AppPermission(APP_PERM_NETWORK, "connect to the internet")) return -6;
 
     if (url[0] != 'h' || url[1] != 't' || url[2] != 't' ||
         url[3] != 'p' || url[4] != ':' || url[5] != '/' || url[6] != '/')
@@ -724,6 +919,7 @@ int AppNetOpen(const char* host, int port)
     if (!(sh->net_features & WIFI_NET_FEATURE_SOCKETS)) return -1;
     if (port <= 0 || port > 65535) return -1;
     if (StrLen(host) > 60) return -1;
+    if (!AppPermission(APP_PERM_NETWORK, "open a network connection")) return -2;
 
     int sock = -1;
     for (int i = 0; i < WIFI_NET_SOCKETS; i++)

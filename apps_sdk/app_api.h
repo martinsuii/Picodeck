@@ -28,8 +28,8 @@ void AppMain(void);
 // --- system ----------------------------------------------------------------
 void AppExit(void)     __attribute__((noreturn));
 void AppReboot(void)   __attribute__((noreturn));
-void AppRecovery(void) __attribute__((noreturn));
-void AppBootsel(void)  __attribute__((noreturn));
+void AppRecovery(void);
+void AppBootsel(void);
 
 // Themed crash screen. code is shown in the corner. Never returns.
 void AppBsod(const char* title, const char* line1,
@@ -53,6 +53,36 @@ int AppConfigRead(const char* key, char* out, int max);
 // Returns 0 on success, -1 on error.
 int AppConfigWrite(const char* key, const char* value);
 const char* AppDataPath(void);
+
+// --- permissions -----------------------------------------------------------
+// Some API calls ask the user before they run. The grant is remembered per
+// app in config.ini unless the user picks "once". This is consent UI, not a
+// sandbox: apps are ordinary PicoLibSDK programs and can bypass these
+// wrappers (see README).
+#define APP_PERM_NETWORK   (1u << 0)   // AppHttpGet / AppNetOpen
+#define APP_PERM_FLASH     (1u << 1)   // AppFlashErase / AppFlashWrite
+#define APP_PERM_USB       (1u << 2)   // AppUsbInit
+#define APP_PERM_BOOTSEL   (1u << 3)   // AppBootsel
+#define APP_PERM_RECOVERY  (1u << 4)   // AppRecovery
+
+// Returns 1 if every bit in perms is granted, 0 if the user denied it.
+// Prompts on first use unless already granted.
+int  AppPermission(uint32_t perms, const char* reason);
+int  AppHasPermission(uint32_t perms);
+
+// --- USB device ------------------------------------------------------------
+// Require APP_PERM_USB. Takes over the USB port; class drivers are selected
+// by defining USE_USB_DEV_* before #include "include.h" in the app.
+int  AppUsbInit(const sUsbDevSetupDesc* desc);
+
+// --- flash (game/WiFi area only) ------------------------------------------
+// Require APP_PERM_FLASH. Addresses are absolute XIP addresses in
+// [0x10000100, 0x100A0000). Erase: 4 KB aligned. Write: 256-byte aligned
+// and a multiple of 256 bytes; data must be in RAM. Core 1 is parked for the
+// operation, so the WiFi module pauses and resumes around it.
+// Returns 0 on success, negative on error/denial.
+int  AppFlashErase(uint32_t addr, uint32_t size);
+int  AppFlashWrite(uint32_t addr, const void* data, uint32_t size);
 
 // --- WiFi (native module on core 1) ----------------------------------------
 int         AppWifiPresent(void);   // module installed in flash
