@@ -43,7 +43,7 @@ static const wifi_hdr_t* FindModule(void)
         const wifi_hdr_t* h = (const wifi_hdr_t*)p;
         u32 entry = h->entry & ~1u;
         if (h->version != WIFI_PROTO_VERSION) continue;
-        if (entry < base || entry >= 0x100E0000u) continue;
+        if (entry < base || entry >= LAUNCHER_FLASH_BASE) continue;
         if (h->shared != WIFI_SHARED_ADDR) continue;
         return h;
     }

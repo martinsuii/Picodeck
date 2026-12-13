@@ -102,7 +102,7 @@ typedef struct {
 
 static const LauncherApi* FindLauncherApi(void)
 {
-    for (uint32_t a = 0x100E0000u;
+    for (uint32_t a = 0x100DF000u;
          a + sizeof(LauncherApi) <= 0x100FB000u; a += 4u)
     {
         const volatile uint32_t* w = (const volatile uint32_t*)a;
@@ -110,7 +110,7 @@ static const LauncherApi* FindLauncherApi(void)
 
         const LauncherApi* api = (const LauncherApi*)a;
         if (api->version != 1u) continue;
-        if (api->resume < 0x100E0000u || api->resume >= 0x100FB000u) continue;
+        if (api->resume < 0x100DF000u || api->resume >= 0x100FB000u) continue;
         if (api->snapshot != LAUNCHER_SNAPSHOT_ADDR) continue;
         if (api->size != LAUNCHER_SNAPSHOT_SIZE) continue;
         if (api->vector < 0x20000000u || api->vector >= 0x20039000u) continue;

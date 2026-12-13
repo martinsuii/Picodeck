@@ -128,13 +128,16 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
   networks. The newest is mirrored to `/wifi.cnf` for the ESP32 bridge.
 - **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
+- While WiFi is running, `http://192.168.4.1/` serves a small status page and
+  `/ws` provides a WebSocket status feed.
 
 ### Companion uploads without a card reader
 
 Install the companion app on a phone/PC, connect it over USB or the hotspot,
 then choose **PicoPad** as the SD source. The SD tab can list folders and
 upload files straight to the card. This uses the `FS` commands over the
-companion link; no SAF folder or card reader is needed.
+companion link; no SAF folder or card reader is needed. Long names are
+shortened to 8.3, and the saved name is shown after the upload.
 
 ### Notes
 
@@ -332,7 +335,7 @@ card first, so a crash before the app initialised the SD can still be saved.
 - No app sandbox (no MPU). Only install apps you trust.
 - Native WiFi and games share the flash area; PLAY is disabled with the module.
 - Game images: 640 KB max in the 1 MB layout.
-- Apps: 252 KB max, and the launcher flash is nearly full.
+- Apps: 248 KB max, and the launcher flash is nearly full.
 - No TLS in the WiFi module; the direct store uses HTTP.
 - Exiting an app writes a 227 KB launcher snapshot to flash, so app launch is a
   little slower and uses flash endurance.

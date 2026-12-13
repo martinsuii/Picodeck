@@ -70,7 +70,7 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.4.0). The launcher stays on core 0.
+  (`wifi_module`, currently 1.4.1). The launcher stays on core 0.
 - WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
   `192.168.4.1`). It runs in the background after starting and exposes the
@@ -85,6 +85,8 @@ launcher, tool box and small app computer.
   `PicoPad` (password `picodeck`) and the companion connects to
   `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi icon
   while the companion host is running.
+- The module also serves a small HTTP page at `http://192.168.4.1/` and a
+  WebSocket status feed at `/ws`; file uploads still use the companion link.
 - Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
@@ -166,7 +168,7 @@ launcher, tool box and small app computer.
   ```
 
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
-  omitted from the release build to stay inside the 108 KB launcher region.
+  omitted from the release build to stay inside the 112 KB launcher region.
 
 ### Themes and tools
 
@@ -175,8 +177,8 @@ launcher, tool box and small app computer.
 - **SETTINGS → Themes → Install from internet** downloads reviewed themes from
   `http://pico.msuii.dev/assets/themes/` and selects them.
 - TOOLS: GPIO control, Rubber Ducky, SD file manager, image viewer, WiFi,
-  Button Test, UF2 Inspector, and the SD card reader/debug shell in
-  development builds. The companion service runs in the background; start
+  Button Test, UF2 Inspector, Mount SD, and the debug shell in development
+  builds. The companion service runs in the background; start
   the hotspot from **SETTINGS → WIFI → Companion hotspot**.
 - FUN: Snake, USB gamepad, mouse jiggler, media remote, keyboard pranks, Paint,
   Calculator, Stopwatch, Timer, MIDI pad.
@@ -214,15 +216,24 @@ accounts from one token.
 SD uploads over the USB/WiFi companion link, the PicoPad SD source in the
 companion, and the background companion smiley icon.
 
+**1.0.4** fixes HTTP downloads with keep-alive servers (app store), adds
+8.3 filename handling and wrap/clip for long app text, adds the module HTTP
+page/WebSocket status server, and polls the companion service from more
+screens.
+
+**1.0.5** adds **TOOLS → Mount SD** (USB mass storage), removes the old
+dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
+MSC class. Existing apps under 248 KB keep working.
+
 ## Flash layout (1 MB default)
 
 ```
 0x10000000  boot2 (256 B)              -> recovery
 0x10000100  game / WiFi module area     up to 0x100A0000 (640 KB)
 0x10050000  launcher RAM snapshot      0x37800, used only while an app runs
-0x100A0000  custom app slot             252 KB
-0x100DF000  app install record          4 KB
-0x100E0000  launcher                    108 KB
+0x100A0000  custom app slot             248 KB
+0x100DE000  app install record          4 KB
+0x100DF000  launcher                    112 KB
 0x100FB000  recovery                    12 KB
 0x100FE000  settings                    4 KB
 0x100FF000  CF2 config                  4 KB
@@ -256,7 +267,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.4.0.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.4.1.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps

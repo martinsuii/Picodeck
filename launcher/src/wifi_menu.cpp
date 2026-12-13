@@ -10,6 +10,9 @@
 
 #include "../include.h"
 #include "native_wifi.h"
+#if LAUNCHER_HAS_COMPANION
+#include "companion.h"
+#endif
 #include "keyboard.h"
 #include "theme.h"
 #include "crashlog.h"
@@ -20,7 +23,6 @@
 
 #define WIFI_NET_MAX 16
 
-static const char* BsodReason(u32 stage);
 static void WifiInstallModule(Bool ask);
 
 static void WifiFrame(const char* title, const char* footer)
@@ -50,32 +52,6 @@ static void WifiStateCopy(char* out, int max)
     for (; i < max - 1 && WIFI_SHARED->state[i]; i++)
         out[i] = (char)WIFI_SHARED->state[i];
     out[i] = 0;
-}
-
-// Human-readable version of the module's link state.
-static const char* WifiStateFriendly(const char* s)
-{
-    if (!s || !s[0]) return "Starting...";
-    if (!strcmp(s, "joining")) return "Connecting to network...";
-    if (!strcmp(s, "no ip")) return "Connected. Getting an IP address...";
-    if (!strcmp(s, "bad auth")) return "Wrong password or security type.";
-    if (!strcmp(s, "no network")) return "Can't find that network.";
-    if (!strcmp(s, "link failed")) return "Connection failed.";
-    if (!strcmp(s, "connected")) return "Connected.";
-    if (!strcmp(s, "init failed")) return "The radio failed to start.";
-    return s;
-}
-
-static u16 WifiStateColor(const char* s)
-{
-    if (!s) return g_theme.menu_dim;
-    if (!strcmp(s, "connected")) return g_theme.ok_color;
-    if (!strcmp(s, "bad auth") || !strcmp(s, "no network") ||
-        !strcmp(s, "link failed") || !strcmp(s, "init failed"))
-        return g_theme.err_color;
-    if (!strcmp(s, "no ip") || !strcmp(s, "joining"))
-        return g_theme.warn_color;
-    return g_theme.menu_text;
 }
 
 static Bool WifiStateIsFinalFailure(const char* s)
@@ -128,13 +104,13 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
 
             // Repaint only the status line, not the whole frame.
             DrawRect(20, 128, WIDTH - 40, FONTH + 4, g_theme.menu_bg);
-            DrawText(WifiStateFriendly(raw), 20, 130, WifiStateColor(raw));
+            DrawText(raw, 20, 130, g_theme.menu_text);
             DispUpdate();
         }
 
         if (WifiStateIsFinalFailure(raw))
         {
-            strcpy(g_last_wifi_reason, WifiStateFriendly(raw));
+            strcpy(g_last_wifi_reason, raw);
             return False;
         }
         WaitMs(50);
@@ -151,127 +127,25 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
 // BSOD (blue screen) for a failed WiFi module start
 // ---------------------------------------------------------------------------
 
-static const char* BsodReason(u32 stage)
-{
-    u32 code = stage & 0xFFFFu;
-    switch (code)
-    {
-    case 0:  return "module was not started";
-    case 1:
-    case 2:  return "module startup";
-    case 3:  return "PIO/DMA reset";
-    case 4:  return "radio hardware init";
-    case 5:  return "TCP server start";
-    case 6:  return "STA/netif bring-up";
-    case 7:  return "after ready";
-    case 90: return "CYW43 firmware init";
-    case 0x0F: return "old module image (reflash)";
-    default: return "unknown";
-    }
-}
-
 void WifiBsodShow(void)
 {
     u32 stage = NativeWifiFailStage();
-    Bool fault = (stage & 0x80000000u) != 0;
-    u32 code = stage & 0xFFFFu;
-
-    // Deep blue background with a lighter header band.
     DrawClearCol(RGBTO16(0, 16, 110));
     DrawRect(0, 0, WIDTH, 26, RGBTO16(0, 8, 64));
-    DrawRect(0, 26, WIDTH, 2, RGBTO16(90, 130, 220));
-
     DrawText("PICOPAD WIFI", 10, 8, COL_WHITE);
-    DrawText("STOP", WIDTH - 44, 8, COL_WHITE);
-
     DrawText2(":(", 18, 40, COL_WHITE);
-
     DrawText("The radio module stopped.", 18, 88, COL_WHITE);
-    DrawText("Launcher is fine. WiFi is off.",
-             18, 106, RGBTO16(180, 205, 255));
+    DrawText("Launcher is fine. WiFi is off.", 18, 106, RGBTO16(180, 205, 255));
 
     char buf[64];
-    strcpy(buf, "STOP CODE: ");
-    strcat(buf, fault ? "CORE1_HARD_FAULT" : "WIFI_START_FAILED");
-    DrawText(buf, 18, 134, COL_WHITE);
-
     strcpy(buf, "STAGE: 0x");
-    DecHexNum(buf + StrLen(buf), code, 2);
-    strcat(buf, "  ");
-    strcat(buf, BsodReason(stage));
-    DrawText(buf, 18, 152, COL_WHITE);
-
-    {
-        char vbuf[48];
-        u32 mv = (u32)WIFI_SHARED->version;   // 0x00MMmmpp
-        if (mv)
-        {
-            strcpy(vbuf, "MODULE: wifi_module ");
-            DecNum(vbuf + StrLen(vbuf), (mv >> 16) & 0xFF, 0);
-            strcat(vbuf, ".");
-            DecNum(vbuf + StrLen(vbuf), (mv >> 8) & 0xFF, 0);
-            strcat(vbuf, ".");
-            DecNum(vbuf + StrLen(vbuf), mv & 0xFF, 0);
-        }
-        else
-        {
-            strcpy(vbuf, "MODULE: old image - reflash");
-        }
-        DrawText(vbuf, 18, 176, RGBTO16(150, 180, 235));
-    }
-    {
-        char cbuf[64];
-        strcpy(cbuf, "CFSR: 0x");
-        DecHexNum(cbuf + StrLen(cbuf), (u32)WIFI_SHARED->fault_cfsr, 8);
-        DrawText(cbuf, 18, 194, RGBTO16(90, 120, 190));
-    }
-
-    // Blinking-ish footer prompt (static; the screen is just a stop).
-    DrawText("Y: save log   A: reinstall   X: continue", 18, 216, COL_WHITE);
+    DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
+    DrawText(buf, 18, 140, COL_WHITE);
+    DrawText("SETTINGS > WIFI to reinstall,", 18, 170, RGBTO16(180, 205, 255));
+    DrawText("or LOAD from SD.", 18, 186, RGBTO16(180, 205, 255));
+    DrawText("X: continue", 18, 216, COL_WHITE);
     DispUpdate();
-
-    // Build the log text while the screen is visible.
-    char body[256];
-    strcpy(body, "Stage: 0x");
-    DecHexNum(body + StrLen(body), code, 2);
-    strcat(body, "\nReason: ");
-    strcat(body, BsodReason(stage));
-    strcat(body, "\nModule: ");
-    u32 mv = (u32)WIFI_SHARED->version;
-    DecNum(body + StrLen(body), (mv >> 16) & 0xFF, 0);
-    strcat(body, ".");
-    DecNum(body + StrLen(body), (mv >> 8) & 0xFF, 0);
-    strcat(body, ".");
-    DecNum(body + StrLen(body), mv & 0xFF, 0);
-    strcat(body, "\nCFSR: 0x");
-    DecHexNum(body + StrLen(body), (u32)WIFI_SHARED->fault_cfsr, 8);
-    strcat(body, "\nHFSR: 0x");
-    DecHexNum(body + StrLen(body), (u32)WIFI_SHARED->fault_hfsr, 8);
-    strcat(body, "\nLink: ");
-    strcat(body, (const char*)WIFI_SHARED->state);
-
-    KeyWaitNoPressed();
-
-    while (1)
-    {
-        u8 k = KeyGet();
-        if (k == KEY_X) break;
-        if (k == KEY_A)
-        {
-            WifiInstallModule(True);
-            return;
-        }
-        if (k == KEY_Y)
-        {
-            Bool ok = CrashLogSave("WIFI STOP", body);
-            DrawRect(18, 202, WIDTH - 36, 10, RGBTO16(0, 16, 110));
-            DrawText(ok ? "Saved crash log." : "No SD card - not saved",
-                     18, 204, COL_WHITE);
-            DispUpdate();
-            while (KeyGet() != NOKEY) WaitMs(20);
-        }
-        WaitMs(50);
-    }
+    while (KeyGet() != KEY_X) WaitMs(50);
 }
 
 static const char* FindModuleUf2(void)
@@ -499,6 +373,9 @@ void WifiMenuRun(void)
 
     while (1)
     {
+#if LAUNCHER_HAS_COMPANION
+        CompanionPoll();
+#endif
         if (need_redraw)
         {
             WifiFrame("WIFI", "A: run   X: back");

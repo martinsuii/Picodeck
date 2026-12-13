@@ -3,15 +3,15 @@
  * Layout:
  *   0x10000000  boot2 (256 B)  — RP2040 second-stage
  *   0x10000100..0x101DFFFF  Game region (empty, ~1.95 MB)
- *   0x101E0000..0x101FAFFF  Launcher (vector table + code, up to 108 KB)
+ *   0x101DF000..0x101FAFFF  Launcher (vector table + code, up to 112 KB)
  *   0x101FB000..0x101FDFFF  Recovery (12 KB, separate image)
  *   0x101FE000  Settings (4 KB)
  *   0x101FF000  CF2 (4 KB)
  *
- * Build produces a single ELF spanning 0x10000000..0x101E0000+launcher_size.
+ * Build produces a single ELF spanning 0x10000000..0x101DF000+launcher_size.
  * Post-build script (post_process_boot2.py) patches boot2 jump target
  * from 0x10000100 to the recovery base (0x101FB000) and recomputes CRC32.
- * The recovery image then chain-loads the launcher (0x101E0000).
+ * The recovery image then chain-loads the launcher (0x101DF000).
  */
 
 MEMORY
@@ -23,7 +23,7 @@ MEMORY
        default) survives reflashing our launcher. Game region thus stays
        at 0x10000100..0x101DFFFF (~1.95 MB) — enough for any practical
        MakeCode Arcade game. */
-    LAUNCHER(rx)      : ORIGIN = 0x101E0000, LENGTH = 0x1B000
+    LAUNCHER(rx)      : ORIGIN = 0x101DF000, LENGTH = 0x1C000
     /* CF2 region 0x100FF000..0x100FFFFF (= MS PicoDeck picks this for 1 MB) */
     RAM(rwx)          : ORIGIN = 0x20000000, LENGTH = 0x39000 /* top 28K reserved for WiFi shared page + module */
     SCRATCH_X(rwx)    : ORIGIN = 0x20040000, LENGTH = 4K   /* core 0 stack */

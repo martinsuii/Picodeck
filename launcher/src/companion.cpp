@@ -417,6 +417,76 @@ static void FsPutAbort(Bool reply, const char* why)
     if (reply) Reply(why ? why : "ERR aborted");
 }
 
+static char FsUpperChar(char c)
+{
+    return (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
+}
+
+static Bool FsShortSegment(const char* in, char* out, int max)
+{
+    if (max < 2) return False;
+    const char* dot = strrchr(in, '.');
+    int base_len = dot ? (int)(dot - in) : (int)StrLen(in);
+    const char* ext = dot ? dot + 1 : "";
+    if (base_len <= 0) {
+        strcpy(out, "FILE");
+        return True;
+    }
+
+    int o = 0;
+    for (int i = 0; i < base_len && o < 8 && o < max - 1; i++)
+    {
+        char c = FsUpperChar(in[i]);
+        if (c <= 32 || c == '<' || c == '>' || c == ':' || c == '"' ||
+            c == '/' || c == '\\' || c == '|' || c == '?' || c == '*')
+            c = '_';
+        out[o++] = c;
+    }
+    if (o == 0) out[o++] = 'F';
+
+    int el = (int)StrLen(ext);
+    if (el > 3) el = 3;
+    if (el > 0 && o < max - 2)
+    {
+        out[o++] = '.';
+        for (int i = 0; i < el && o < max - 1; i++)
+        {
+            char c = FsUpperChar(ext[i]);
+            if (c <= 32 || c == '<' || c == '>' || c == ':' || c == '"' ||
+                c == '/' || c == '\\' || c == '|' || c == '?' || c == '*')
+                c = '_';
+            out[o++] = c;
+        }
+    }
+    out[o] = 0;
+    return True;
+}
+
+static Bool FsShortName(const char* path, char* out, int max)
+{
+    const char* slash = strrchr(path, '/');
+    int dirlen = slash ? (int)(slash - path) + 1 : 1;
+    if (dirlen >= max - 1) return False;
+    if (!slash)
+    {
+        out[0] = '/';
+        dirlen = 1;
+    }
+    else
+    {
+        memcpy(out, path, (u32)dirlen);
+    }
+    out[dirlen] = 0;
+
+    char seg[16];
+    if (!FsShortSegment(slash ? slash + 1 : path, seg, sizeof(seg))) return False;
+    int need = (int)StrLen(seg);
+    if (dirlen + need >= max) return False;
+    memcpy(out + dirlen, seg, (u32)need);
+    out[dirlen + need] = 0;
+    return True;
+}
+
 static void FsPutStart(const char* args)
 {
     while (*args == ' ') args++;
@@ -432,6 +502,9 @@ static void FsPutStart(const char* args)
     const char* path = args;
 
     if (!digits || !FsPathOk(path)) { Reply("ERR path"); return; }
+    char shortpath[FS_PATH_MAX + 1];
+    if (!FsShortName(path, shortpath, sizeof(shortpath))) { Reply("ERR name"); return; }
+    path = shortpath;
     if (size > FS_PUT_LIMIT) { Reply("ERR too big"); return; }
     if (g_fsput.active) { Reply("ERR busy"); return; }
     if (!DiskValid() && !DiskAutoMount()) { Reply("ERR no sd"); return; }
@@ -499,11 +572,13 @@ static void FsPutFinish(void)
         return;
     }
 
-    char buf[40];
+    char buf[WIFI_LINE_MAX];
     char num[12];
     strcpy(buf, "OK ");
     DecNum(num, g_fsput.written, 0);
     strcat(buf, num);
+    strcat(buf, " ");
+    strncat(buf, g_fsput.path, sizeof(buf) - StrLen(buf) - 1);
     g_fsput.active = False;
     Reply(buf);
 }

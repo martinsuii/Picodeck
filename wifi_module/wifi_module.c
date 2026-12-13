@@ -40,9 +40,10 @@
 
 #include "wifi_shared.h"
 #include "wifi_ap.h"
+#include "wifi_web.h"
 
 #define LINK_PORT 2323
-#define MODULE_VERSION "1.4.0"
+#define MODULE_VERSION "1.4.1"
 
 // ---------------------------------------------------------------------------
 // startup without crt0
@@ -120,7 +121,7 @@ static bool g_cred_published;
 // TCP server
 typedef struct {
     struct tcp_pcb *pcb;
-    char buf[1536];       // >= TCP window, so a full pbuf chunk always fits
+    char buf[1088];       // >= TCP window, so a full pbuf chunk always fits
     int len;
     bool rpc_stream;      // FS PUT / THEME PUT data lines go to the launcher
 } conn_t;
@@ -419,6 +420,9 @@ static char http_path[128];
 static u16_t http_port;
 static uint32_t http_start_ms;
 static bool http_active;
+static uint32_t http_header_end;   // body offset once headers are complete
+static uint32_t http_body_len;     // expected body bytes, if Content-Length is known
+static bool http_have_len;
 
 static void http_abort(int32_t err)
 {
@@ -465,6 +469,68 @@ static void http_parse_code(const char *b, uint32_t n)
     }
 }
 
+static int http_lower(int c)
+{
+    return (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c;
+}
+
+static bool http_header_value(const char *buf, uint32_t end,
+                              const char *name, uint32_t *out)
+{
+    uint32_t nlen = (uint32_t)strlen(name);
+    uint32_t i = 0;
+    while (i < end)
+    {
+        uint32_t eol = i;
+        while (eol < end && !(buf[eol] == '\r' && eol + 1 < end && buf[eol + 1] == '\n'))
+            eol++;
+        if (eol + 1 >= end) return false;
+
+        bool match = (eol - i > nlen);
+        for (uint32_t k = 0; match && k < nlen; k++)
+            if (http_lower((unsigned char)buf[i + k]) != http_lower((unsigned char)name[k]))
+                match = false;
+        if (match && eol - i > nlen && buf[i + nlen] == ':')
+        {
+            uint32_t p = i + nlen + 1;
+            while (p < eol && (buf[p] == ' ' || buf[p] == '\t')) p++;
+            uint32_t v = 0;
+            bool any = false;
+            while (p < eol && buf[p] >= '0' && buf[p] <= '9')
+            {
+                v = v * 10u + (uint32_t)(buf[p] - '0');
+                p++;
+                any = true;
+            }
+            if (any) { *out = v; return true; }
+            return false;
+        }
+        i = eol + 2;
+    }
+    return false;
+}
+
+static void http_scan_headers(void)
+{
+    if (http_header_end) return;
+    const char *b = (const char*)WIFI_HTTP_BUF_ADDR;
+    uint32_t n = sh->http_len;
+    for (uint32_t i = 0; i + 3 < n; i++)
+    {
+        if (b[i] == '\r' && b[i+1] == '\n' && b[i+2] == '\r' && b[i+3] == '\n')
+        {
+            http_header_end = i + 4;
+            uint32_t len = 0;
+            if (http_header_value(b, i + 4, "Content-Length", &len))
+            {
+                http_body_len = len;
+                http_have_len = true;
+            }
+            return;
+        }
+    }
+}
+
 static err_t http_recv_cb(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
 {
     (void)arg;
@@ -487,6 +553,15 @@ static err_t http_recv_cb(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t 
             http_parse_code((const char*)(WIFI_HTTP_BUF_ADDR + 0), sh->http_len);
     }
     pbuf_free(p);
+
+    http_scan_headers();
+    if (http_header_end && http_have_len &&
+        sh->http_len >= http_header_end + http_body_len) {
+        // nginx keeps HTTP/1.1 connections alive; Content-Length tells us when
+        // the body is complete even if the server never closes the socket.
+        http_done();
+        return ERR_OK;
+    }
 
     if (sh->http_len >= WIFI_HTTP_BUF_SIZE) {
         // Buffer full: keep what we have and close the connection.
@@ -606,6 +681,9 @@ static void http_start(const char *url)
     sh->http_len = 0;
     sh->http_code = 0;
     sh->http_err = 0;
+    http_header_end = 0;
+    http_body_len = 0;
+    http_have_len = false;
     __dmb();
     sh->http_state = 1;
 
@@ -1435,7 +1513,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010400u;   // 1.4.0
+    WIFI_SHARED->version = 0x010401u;   // 1.4.1
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();
@@ -1505,6 +1583,7 @@ void wifi_module_start(void)
     // TCP first, then the STA interface, so a fault tells us which call it is.
     sh->stage = 5;              // server_start()
     server_start();
+    wifi_web_start();
 
     sh->stage = 6;              // cyw43_arch_enable_sta_mode()
     cyw43_arch_enable_sta_mode();
@@ -1533,6 +1612,7 @@ void wifi_module_start(void)
             if (http_active) http_abort(-7);
             for (int i = 0; i < NET_SOCKS; i++) net_close(i);
             if (wifi_ap_active()) wifi_ap_stop();
+            wifi_web_stop();
             server_stop();
             cyw43_arch_deinit();
             sh->ready = 0;
@@ -1542,6 +1622,7 @@ void wifi_module_start(void)
 
         process_commands();
         drain_conns();
+        wifi_web_poll();
         cred_publish_if_needed();
 
         if (scan_done) {

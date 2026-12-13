@@ -18,7 +18,7 @@ running on core 1.
     data/                   optional, your files and saves
 ```
 
-The launcher copies `app.bin` into a 252 KB flash strip when you launch it.
+The launcher copies `app.bin` into a 248 KB flash strip when you launch it.
 If the SD file has not changed, the copy is skipped.
 
 ## Build
@@ -127,7 +127,7 @@ WiFi (native module on core 1):
 
 ## How the flash strip is protected
 
-- The strip is at `0x100A0000..0x100DF000`, the launcher starts at `0x100E0000`.
+- The strip is at `0x100A0000..0x100DE000`, the launcher starts at `0x100DF000`.
 - Games/modules flashed through **LOAD** are capped below `0x100A0000`, so
   installed app code survives a game or WiFi module flash.
 - Installing an app pauses core 1, erases only the sectors it needs, verifies

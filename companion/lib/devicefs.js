@@ -156,7 +156,8 @@ class DeviceFs {
       (this.device.sendQuiet || this.device.send).call(this.device, '.');
       const end = await done;
       if (end.startsWith('ERR')) throw new Error(end.slice(4).trim() || 'Upload failed');
-      return { path: rel, size: buf.length };
+      const saved = end.split(' ').slice(2).join(' ').trim() || rel;
+      return { path: saved, size: buf.length };
     });
   }
 }

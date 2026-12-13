@@ -55,10 +55,10 @@ Outputs:
   `PICODECK_update.uf2`); `<version>` comes from `launcher/src/main.h`
 - `recovery/RECOVERY.uf2`
 
-Development builds (omit `-DLAUNCHER_RELEASE`) include the USB CDC debug shell
-and USB MSC. Release builds omit them to save flash. The development build
-currently overflows the 108 KB launcher region; see the note in the
-[test checklist](#test-checklist).
+Development builds (omit `-DLAUNCHER_RELEASE`) add the USB CDC debug shell.
+USB MSC (Mount SD) is part of the release build. A development build with the
+debug shell may overflow the launcher region; use a release build for the
+final image.
 
 ### WiFi module
 
@@ -68,7 +68,7 @@ cd wifi_module
 ```
 
 Uses the Pico SDK (`PICO_SDK_PATH`, default `/usr/share/pico-sdk`) and board
-`pico_w`. Output: `dist/PICODECK_wifimod_1.4.0.uf2`.
+`pico_w`. Output: `dist/PICODECK_wifimod_1.4.1.uf2`.
 
 ### Apps
 
@@ -104,15 +104,15 @@ dependency is not bundled there.
 0x10000000  boot2
 0x10000100  game / WiFi module area      up to 0x100A0000 (640 KB)
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
-0x100A0000  custom app slot              252 KB
-0x100DF000  app install record           4 KB
-0x100E0000  launcher                     108 KB
+0x100A0000  custom app slot              248 KB
+0x100DE000  app install record           4 KB
+0x100DF000  launcher                     112 KB
 0x100FB000  recovery                     12 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 ```
 
-The 2 MB layout (`-DLAUNCHER_2MB=1`) moves the launcher to `0x101E0000`; the
+The 2 MB layout (`-DLAUNCHER_2MB=1`) moves the launcher to `0x101DF000`; the
 app SDK currently targets the 1 MB layout.
 
 ### Invariants — do not break these
@@ -156,8 +156,8 @@ app SDK currently targets the 1 MB layout.
   module is being replaced).
 - Never call `RuntimeInit`/`DeviceInit`/`BatInit`/`DispInit` from an app.
 - Keep new launcher code within the flash budget. The release image currently
-  uses about 104,880 B of the 110,592 B (108 KB) launcher region — roughly
-  5.7 KB free. Every build runs `scripts/check_flash_budget.sh`, which fails if
+  uses about 111,456 B of the 114,688 B (112 KB) launcher region — roughly
+  3.2 KB free. Every build runs `scripts/check_flash_budget.sh`, which fails if
   the launcher, recovery, app slot or WiFi area overflows. Run it directly
   after a manual build:
 
@@ -187,11 +187,9 @@ The host suites live in `tests/python/`, `storefront/test/` and
 flash-layout constants, the storefront package validator and the companion
 UF2/theme parsers. Add a test there when you change those formats.
 
-> **Known constraint:** a development build (USB CDC debug shell + USB MSC)
-> no longer fits the 108 KB launcher region; the linker overflows by about
-> 3.5 KB. CI therefore builds the release image. To work on the launcher
-> itself, build release and test shared code paths; a follow-up should make
-> the debug features opt-in so a 1 MB development build fits again.
+> **Known constraint:** a development build with the USB CDC debug shell may
+> overflow the launcher region. CI builds the release image, which includes
+> Mount SD. To work on the launcher itself, use a release build.
 
 Before a release, on real hardware:
 
