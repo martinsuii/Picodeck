@@ -3,8 +3,8 @@
 //                  PicoDeck — QR code generator
 //
 //   Minimal QR encoder: byte mode, error correction level L, versions 1..5
-//   (single RS block), fixed mask 0. Good enough for short "WIFI:..." strings.
-//   Untested against a reference decoder.
+//   (single RS block), fixed mask 0. Good enough for short URLs and
+//   "WIFI:..." strings. Verified by decoding versions 1-5 with jsQR.
 //
 // ****************************************************************************
 
@@ -167,8 +167,11 @@ static void BuildFunctionPatterns(void)
     if (g_size >= 25)
         PlaceAlignment(g_size - 7, g_size - 7);
 
-    // reserve format areas
-    for (int i = 0; i < 9; i++) { MSet(i, 8, 0); MSet(8, i, 0); }
+    // Reserve format areas, but keep the timing modules at (6,8) and (8,6).
+    for (int i = 0; i < 6; i++) { MSet(i, 8, 0); MSet(8, i, 0); }
+    MSet(7, 8, 0);
+    MSet(8, 7, 0);
+    MSet(8, 8, 0);
     for (int i = 0; i < 8; i++) MSet(g_size - 1 - i, 8, 0);
     for (int i = 0; i < 8; i++) MSet(8, g_size - 8 + i, 0);
 }
@@ -182,35 +185,33 @@ static void PlaceData(void)
     int total_cw = g_total_cw;
     int bit = 0;
     int col = g_size - 1;
+    bool upward = true;
 
     while (col > 0)
     {
         if (col == 6) col--;
-        for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < g_size; i++)
         {
-            int row = g_size - 1;
-            while (row >= 0)
+            int row = upward ? (g_size - 1 - i) : i;
+            for (int c = 0; c < 2; c++)
             {
-                for (int c = 0; c < 2; c++)
+                int cc = col - c;
+                if (g_matrix[row * g_size + cc] == 2)
                 {
-                    int cc = col - c;
-                    if (g_matrix[row * g_size + cc] == 2)
+                    u8 v = 0;
+                    if (bit < total_cw * 8)
                     {
-                        u8 v = 0;
-                        if (bit < total_cw * 8)
-                        {
-                            int cw = bit / 8, b = bit % 8;
-                            v = (u8)((g_codewords[cw] >> (7 - b)) & 1);
-                        }
-                        // mask 0: flip if (row+cc) even
-                        if ((row + cc) % 2 == 0) v ^= 1;
-                        MSet(row, cc, v);
-                        bit++;
+                        int cw = bit / 8, b = bit % 8;
+                        v = (u8)((g_codewords[cw] >> (7 - b)) & 1);
                     }
+                    // mask 0: flip if (row+cc) even
+                    if ((row + cc) % 2 == 0) v ^= 1;
+                    MSet(row, cc, v);
+                    bit++;
                 }
-                row -= 2;
             }
         }
+        upward = !upward;
         col -= 2;
     }
 }
@@ -265,7 +266,7 @@ Bool QrEncode(const char* text, const u8** matrix, int* size)
     BuildFunctionPatterns();
     PlaceData();
     PlaceFormat();
-    MSet(8, g_size - 8, 1);   // dark module
+    MSet(g_size - 8, 8, 1);   // dark module
 
     *matrix = g_matrix;
     *size = g_size;
