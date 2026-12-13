@@ -42,11 +42,11 @@
 #if RECOVERY_2MB
   #define RECOVERY_FLASH_BASE  0x101FB000u
   #define RECOVERY_FLASH_END   0x101FE000u
-  #define LAUNCHER_FLASH_BASE  0x101E0000u
+  #define LAUNCHER_FLASH_BASE  0x101DF000u
 #else
   #define RECOVERY_FLASH_BASE  0x100FB000u
   #define RECOVERY_FLASH_END   0x100FE000u
-  #define LAUNCHER_FLASH_BASE  0x100E0000u
+  #define LAUNCHER_FLASH_BASE  0x100DF000u
 #endif
 
 // Watchdog scratch slot used by the launcher for game auto-launch.

@@ -60,7 +60,7 @@ class FlashLayoutTest(unittest.TestCase):
 
         self.assertEqual(launcher_base, self.config["LAUNCHER_FLASH_BASE"])
         self.assertEqual(recovery_base, self.config["LAUNCHER_RECOVERY_BASE"])
-        self.assertEqual(launcher_len, 0x1B000)  # 108 KB
+        self.assertEqual(launcher_len, 0x1C000)  # 112 KB
         self.assertEqual(recovery_len, 0x3000)   # 12 KB
 
         # The 1 MB layout is contiguous: launcher -> recovery -> state -> CF2.

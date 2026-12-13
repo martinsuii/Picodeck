@@ -580,7 +580,7 @@ static const char* const ToolLabels[] = {
     "Button Test",
     "UF2 Inspector",
 #if LAUNCHER_HAS_USB_MSC
-    "SD CARD READER",
+    "Mount SD",
 #endif
 #if LAUNCHER_HAS_DEBUG_SHELL
     "DEBUG SHELL",
@@ -1136,7 +1136,7 @@ void MenuRun(void)
         while (KeyGet() != NOKEY) WaitMs(20);
     }
 
-    // First-boot tutorial is disabled to keep the release inside the 108 KB
+    // First-boot tutorial is disabled to keep the release inside the 112 KB
     // launcher region. The SD layout is documented in the companion/docs.
     // ShowFirstBootTutorial();
 

@@ -1,6 +1,6 @@
 // ****************************************************************************
 //
-//             PicoDeck — USB MSC SD card reader
+//             PicoDeck — Mount SD (USB MSC)
 //
 // ****************************************************************************
 
@@ -167,7 +167,7 @@ static Bool msc_writable_cb(u8 lun)
 static void DrawHeader(void)
 {
     DrawClear();
-    DrawText2("USB SD Reader", 50, 30, COL_YELLOW);
+    DrawText2("Mount SD", 50, 30, COL_YELLOW);
     DrawRect(40, 60, WIDTH - 80, 1, COL_GRAY);
 }
 
@@ -205,6 +205,20 @@ static void DrawActive(u32 sectors)
 
 void UsbMscScreenRun(void)
 {
+    DrawHeader();
+    DrawText("Expose the SD card to a PC?", 20, 86, COL_WHITE);
+    DrawText("The PC will see a drive", 20, 108, COL_LTGRAY);
+    DrawText("named 'PicoPad SD'.", 20, 124, COL_LTGRAY);
+    DrawText("Eject from the PC before exit.", 20, 150, COL_YELLOW);
+    DrawText("A: mount   X: cancel", 20, 220, COL_GRAY);
+    DispUpdate();
+    while (1) {
+        u8 k = KeyGet();
+        if (k == KEY_X) return;
+        if (k == KEY_A) break;
+        WaitMs(30);
+    }
+
     // Use DiskAutoMount to put SD into a known-good state — same path the
     // menu file picker uses successfully. If mount succeeds, the FAT layer
     // has done a full SD enumeration including capacity. Then we unmount

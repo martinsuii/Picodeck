@@ -39,7 +39,7 @@ make -C "$here" -j"$(nproc)" elf bin siz \
 
 cp "$here/app.bin" "$appdir/app.bin"
 
-# Flash budget guard (252 KB app slot).
+# Flash budget guard (248 KB app slot).
 size_file="$here/app.siz"
 [ -f "$size_file" ] || size_file="$here/build/app.elf"
 "$here/../scripts/check_flash_budget.sh" app "$size_file"

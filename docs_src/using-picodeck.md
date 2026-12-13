@@ -335,7 +335,7 @@ card first, so a crash before the app initialised the SD can still be saved.
 - No app sandbox (no MPU). Only install apps you trust.
 - Native WiFi and games share the flash area; PLAY is disabled with the module.
 - Game images: 640 KB max in the 1 MB layout.
-- Apps: 252 KB max, and the launcher flash is nearly full.
+- Apps: 248 KB max, and the launcher flash is nearly full.
 - No TLS in the WiFi module; the direct store uses HTTP.
 - Exiting an app writes a 227 KB launcher snapshot to flash, so app launch is a
   little slower and uses flash endurance.

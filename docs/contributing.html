@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.4</span>
+  <span class="version">v1.0.5</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.4</span></div>
+      <div>PicoDeck <span>v1.0.5</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>8 min read</span>
+        <span>7 min read</span>
       </div>
     </div>
     
@@ -113,10 +113,10 @@ EXTRA_CFLAGS=&quot;-DLAUNCHER_RELEASE&quot; ./c.sh
   <code>PICODECK_update.uf2</code>); <code>&lt;version&gt;</code> comes from <code>launcher/src/main.h</code></li>
 <li><code>recovery/RECOVERY.uf2</code></li>
 </ul>
-<p>Development builds (omit <code>-DLAUNCHER_RELEASE</code>) include the USB CDC debug shell
-and USB MSC. Release builds omit them to save flash. The development build
-currently overflows the 108 KB launcher region; see the note in the
-<a href="#test-checklist">test checklist</a>.</p>
+<p>Development builds (omit <code>-DLAUNCHER_RELEASE</code>) add the USB CDC debug shell.
+USB MSC (Mount SD) is part of the release build. A development build with the
+debug shell may overflow the launcher region; use a release build for the
+final image.</p>
 <h3 id="wifi-module">WiFi module<a class="headerlink" href="#wifi-module" title="Permanent link"></a></h3>
 <pre><code class="language-bash">cd wifi_module
 ./build.sh
@@ -145,14 +145,14 @@ dependency is not bundled there.</p>
 <pre><code>0x10000000  boot2
 0x10000100  game / WiFi module area      up to 0x100A0000 (640 KB)
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
-0x100A0000  custom app slot              252 KB
-0x100DF000  app install record           4 KB
-0x100E0000  launcher                     108 KB
+0x100A0000  custom app slot              248 KB
+0x100DE000  app install record           4 KB
+0x100DF000  launcher                     112 KB
 0x100FB000  recovery                     12 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 </code></pre>
-<p>The 2 MB layout (<code>-DLAUNCHER_2MB=1</code>) moves the launcher to <code>0x101E0000</code>; the
+<p>The 2 MB layout (<code>-DLAUNCHER_2MB=1</code>) moves the launcher to <code>0x101DF000</code>; the
 app SDK currently targets the 1 MB layout.</p>
 <h3 id="invariants-do-not-break-these">Invariants — do not break these<a class="headerlink" href="#invariants-do-not-break-these" title="Permanent link"></a></h3>
 <ul>
@@ -194,8 +194,8 @@ app SDK currently targets the 1 MB layout.</p>
   module is being replaced).</li>
 <li>Never call <code>RuntimeInit</code>/<code>DeviceInit</code>/<code>BatInit</code>/<code>DispInit</code> from an app.</li>
 <li>Keep new launcher code within the flash budget. The release image currently
-  uses about 104,880 B of the 110,592 B (108 KB) launcher region — roughly
-  5.7 KB free. Every build runs <code>scripts/check_flash_budget.sh</code>, which fails if
+  uses about 111,456 B of the 114,688 B (112 KB) launcher region — roughly
+  3.2 KB free. Every build runs <code>scripts/check_flash_budget.sh</code>, which fails if
   the launcher, recovery, app slot or WiFi area overflows. Run it directly
   after a manual build:</li>
 </ul>
@@ -218,11 +218,9 @@ scripts/clean.sh       # remove generated build output
 flash-layout constants, the storefront package validator and the companion
 UF2/theme parsers. Add a test there when you change those formats.</p>
 <blockquote>
-<p><strong>Known constraint:</strong> a development build (USB CDC debug shell + USB MSC)
-no longer fits the 108 KB launcher region; the linker overflows by about
-3.5 KB. CI therefore builds the release image. To work on the launcher
-itself, build release and test shared code paths; a follow-up should make
-the debug features opt-in so a 1 MB development build fits again.</p>
+<p><strong>Known constraint:</strong> a development build with the USB CDC debug shell may
+overflow the launcher region. CI builds the release image, which includes
+Mount SD. To work on the launcher itself, use a release build.</p>
 </blockquote>
 <p>Before a release, on real hardware:</p>
 <ul>
@@ -338,7 +336,7 @@ the crash log when there is one. Please don't paste secrets from <code>/wifi.cnf
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.4</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.5</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

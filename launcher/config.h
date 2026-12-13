@@ -7,8 +7,8 @@
 #ifndef _CONFIG_H
 #define _CONFIG_H
 
-// Final config: boot2 → recovery, launcher at 0x100E0000 (1 MB layout, default)
-// or 0x101E0000 (2 MB layout, set -DLAUNCHER_2MB=1 in EXTRA_CFLAGS).
+// Final config: boot2 → recovery, launcher at 0x100DF000 (1 MB layout, default)
+// or 0x101DF000 (2 MB layout, set -DLAUNCHER_2MB=1 in EXTRA_CFLAGS).
 
 // Enable core1 control (native WiFi module)
 #define USE_MULTICORE       1
@@ -44,19 +44,15 @@
 #endif
 
 // Optional development features. Define LAUNCHER_RELEASE on the build command
-// line (= -DLAUNCHER_RELEASE) to disable both for production.
+// line to disable the debug shell for production.
 //   - DEBUG_SHELL: USB CDC interactive shell over serial port
-//   - USB_MSC:     SD card exposed as USB drive (PC drag-drop file transfer)
-// Each feature pulls ~10-15 KB UF2 overhead (USB stack + class driver).
+//   - USB_MSC:     Mount SD - expose the SD card as a USB drive
+// DEBUG_SHELL pulls ~10-15 KB UF2 overhead. USB_MSC is a shipped TOOLS feature.
 #ifdef LAUNCHER_RELEASE
   #define LAUNCHER_HAS_DEBUG_SHELL 0
-  #define LAUNCHER_HAS_USB_MSC     0
+  #define LAUNCHER_HAS_USB_MSC     1
 #else
   #define LAUNCHER_HAS_DEBUG_SHELL 1
-  // USB MSC enabled in dev builds (= experimental). PicoLibSDK MSC source
-  // (TODO/) calls UsbXferComplete() which the SDK never defined; we
-  // provide a tail-call stub in usb_msc_screen.cpp that re-fires the
-  // driver's MscdXferComp completion handler. Functional status TBD.
   #define LAUNCHER_HAS_USB_MSC     1
 #endif
 
@@ -101,11 +97,11 @@
 #endif
 
 // Flash layout: 1 MB (default) or 2 MB.
-//   1 MB: launcher at 0x100E0000, recovery at 0x100FB000, settings at
+//   1 MB: launcher at 0x100DF000, recovery at 0x100FB000, settings at
 //         0x100FE000, CF2 at 0x100FF000, game ~960 KB.
 //         Second 1 MB of the 2 MB flash chip is left untouched so a
 //         CircuitPython CIRCUITPY filesystem (0x10100000+) survives.
-//   2 MB: launcher at 0x101E0000, recovery at 0x101FB000, settings at
+//   2 MB: launcher at 0x101DF000, recovery at 0x101FB000, settings at
 //         0x101FE000, CF2 at 0x101FF000, game ~1.95 MB.
 //         Wipes CIRCUITPY data — only use when you don't need it.
 // Enable with -DLAUNCHER_2MB=1 on the build line.
@@ -114,17 +110,17 @@
 #endif
 
 #if LAUNCHER_2MB
-  #define LAUNCHER_FLASH_BASE   0x101E0000u
+  #define LAUNCHER_FLASH_BASE   0x101DF000u
   #define LAUNCHER_FLASH_END    0x10200000u
-  #define LAUNCHER_GAME_HI      0x101E0000u
+  #define LAUNCHER_GAME_HI      0x101DF000u
   #define LAUNCHER_LUT_ADDR     0x101D0000u
   #define LAUNCHER_CF2_ADDR     0x101FF000u
   #define LAUNCHER_RECOVERY_BASE 0x101FB000u
   #define LAUNCHER_STATE_ADDR   0x101FE000u
 #else
-  #define LAUNCHER_FLASH_BASE   0x100E0000u
+  #define LAUNCHER_FLASH_BASE   0x100DF000u
   #define LAUNCHER_FLASH_END    0x10100000u
-  #define LAUNCHER_GAME_HI      0x100E0000u
+  #define LAUNCHER_GAME_HI      0x100DF000u
   #define LAUNCHER_LUT_ADDR     0x10080000u
   #define LAUNCHER_CF2_ADDR     0x100FF000u
   #define LAUNCHER_RECOVERY_BASE 0x100FB000u
@@ -157,7 +153,7 @@
 // Shared with app_shared.h. The launcher only compiles apps.cpp for the
 // 1 MB layout, so a mismatch here is a build-time error.
 #if !LAUNCHER_2MB && !defined(__ASSEMBLER__)
-#define APP_SHARED_CHECK   ((LAUNCHER_FLASH_BASE - 0x40000u == APP_SLOT_BASE) ? 1 : -1)
+#define APP_SHARED_CHECK   ((LAUNCHER_FLASH_BASE - (APP_SLOT_SIZE + 0x1000u) == APP_SLOT_BASE) ? 1 : -1)
 typedef char app_slot_layout_check[APP_SHARED_CHECK];
 #endif
 

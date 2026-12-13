@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.4</span>
+  <span class="version">v1.0.5</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.4</span></div>
+      <div>PicoDeck <span>v1.0.5</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -339,7 +339,7 @@ AppNetClose(s);
 <code>0x100A0000</code> with <code>app.ld</code>, and writes <code>&lt;folder&gt;/app.bin</code>.</p>
 <pre><code class="language-bash">./build.sh examples/hello
 </code></pre>
-<p>The app image is limited to <strong>252 KB</strong>. App RAM ends at <code>0x20037800</code>; the
+<p>The app image is limited to <strong>248 KB</strong>. App RAM ends at <code>0x20037800</code>; the
 launcher handoff and the module's 4 KB network buffer sit above it.</p>
 <h3 id="package-pap">Package (<code>.pap</code>)<a class="headerlink" href="#package-pap" title="Permanent link"></a></h3>
 <pre><code class="language-bash">python3 pack.py examples/hello
@@ -374,7 +374,7 @@ There is no serial console in apps.</p>
 catalogue index; see <a href="contributing.html#app-store">Contributing → App store</a>.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link"></a></h2>
 <ul>
-<li>252 KB code, 8.3 file names, 640 KB shared game/WiFi area.</li>
+<li>248 KB code, 8.3 file names, 640 KB shared game/WiFi area.</li>
 <li>No TLS, no raw sockets beyond 2, 4 KB shared network buffer.</li>
 <li>No MPU/sandbox. A bad app can write flash; recovery and BOOTSEL are the
   safety net. Permission prompts only cover the documented API wrappers.</li>
@@ -426,7 +426,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.4</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.5</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

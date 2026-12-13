@@ -31,7 +31,7 @@ typedef enum {
 #define RAM_BASE     0x20000000u
 #define RAM_END      0x20042000u
 #define GAME_FLASH_LO  0x10000100u
-#define GAME_FLASH_HI  LAUNCHER_GAME_HI    // = 0x100E0000 (1 MB) or 0x101E0000 (2 MB)
+#define GAME_FLASH_HI  LAUNCHER_GAME_HI    // = 0x100DF000 (1 MB) or 0x101DF000 (2 MB)
 
 // Public entry point — called from main(), never returns
 void MenuRun(void);

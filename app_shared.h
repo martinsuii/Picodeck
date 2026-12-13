@@ -4,7 +4,7 @@
 //
 //   Shared between the launcher (which installs and starts apps) and the
 //   app SDK (apps_sdk/). Keep this file in sync with the launcher flash
-//   layout: APP_SLOT_BASE is the 252 KB strip just below the launcher.
+//   layout: APP_SLOT_BASE is the 248 KB strip just below the launcher.
 //
 // ****************************************************************************
 
@@ -16,9 +16,9 @@
 // 1 MB layout only (the default). The app slot sits between the WiFi module
 // / game region and the launcher image.
 #define APP_SLOT_BASE     0x100A0000u
-#define APP_SLOT_SIZE     0x3F000u     // 252 KB of code
+#define APP_SLOT_SIZE     0x3E000u     // 248 KB of code
 #define APP_SLOT_END      (APP_SLOT_BASE + APP_SLOT_SIZE)
-#define APP_RECORD_ADDR   0x100DF000u  // one 4 KB sector, install record
+#define APP_RECORD_ADDR   0x100DE000u  // one 4 KB sector, install record
 
 #define APP_API_VERSION   1u
 

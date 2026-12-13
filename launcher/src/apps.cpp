@@ -7,7 +7,7 @@
 //     App Store -> From SD card -> pick a valid /apps/<id> package
 //     A on an installed app: copy app.bin to the app slot if needed, then jump
 //
-//   The app slot is a fixed 252 KB strip below the launcher. It is never
+//   The app slot is a fixed 248 KB strip below the launcher. It is never
 //   touched by game/module flashing and never contains boot2.
 //
 // ****************************************************************************
@@ -1307,7 +1307,7 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
 
     if (info.size < 8 || info.size > APP_SLOT_SIZE)
     {
-        AppMessage("App is empty or too big.", "Limit is 252 KB.");
+        AppMessage("App is empty or too big.", "Limit is 248 KB.");
         return False;
     }
 

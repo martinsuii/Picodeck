@@ -6,7 +6,7 @@
  *
  *   0x10000000  boot2 (256 B)        — jumps to RECOVERY base
  *   0x10000100..0x100DFFFF  Game     — unchanged
- *   0x100E0000..0x100FAFFF  Launcher — 108 KB
+ *   0x100DF000..0x100FAFFF  Launcher — 112 KB
  *   0x100FB000..0x100FDFFF  Recovery — this image (12 KB)
  *   0x100FE000..0x100FEFFF  Settings
  *   0x100FF000..0x100FFFFF  CF2

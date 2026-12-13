@@ -16,12 +16,9 @@ ASRC += src/boot2_picopad.S
 CSRC +=
 
 # USB MSC source is vendored into src/ (= copy from PicoLibSDK
-# _sdk/usb_src/TODO/sdk_usb_dev_msc.c with adjusted include paths). Compiled
-# unless we're building a release (= -DLAUNCHER_RELEASE which disables MSC
-# in config.h).
-ifeq ($(findstring -DLAUNCHER_RELEASE,$(EXTRA_CFLAGS)),)
-  CSRC += src/sdk_usb_dev_msc.c
-endif
+# _sdk/usb_src/TODO/sdk_usb_dev_msc.c with adjusted include paths). The
+# source itself is guarded by LAUNCHER_HAS_USB_MSC / USE_USB_DEV_MSC.
+CSRC += src/sdk_usb_dev_msc.c
 
 # C++ source files
 SRC += src/main.cpp
@@ -64,9 +61,7 @@ SRC += src/native_wifi.cpp
 SRC += src/wifi_menu.cpp
 SRC += src/debug_shell.cpp
 SRC += src/fun_apps.cpp
-ifeq ($(findstring -DLAUNCHER_RELEASE,$(EXTRA_CFLAGS)),)
-  SRC += src/usb_msc_screen.cpp
-endif
+SRC += src/usb_msc_screen.cpp
 
 # Path to PicoLibSDK root (override via env var or set explicitly)
 ifeq ($(PICO_ROOT_PATH),)

@@ -23,7 +23,6 @@
 
 #define WIFI_NET_MAX 16
 
-static const char* BsodReason(u32 stage);
 static void WifiInstallModule(Bool ask);
 
 static void WifiFrame(const char* title, const char* footer)
@@ -127,25 +126,6 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
 // ---------------------------------------------------------------------------
 // BSOD (blue screen) for a failed WiFi module start
 // ---------------------------------------------------------------------------
-
-static const char* BsodReason(u32 stage)
-{
-    u32 code = stage & 0xFFFFu;
-    switch (code)
-    {
-    case 0:  return "module was not started";
-    case 1:
-    case 2:  return "module startup";
-    case 3:  return "PIO/DMA reset";
-    case 4:  return "radio hardware init";
-    case 5:  return "TCP server start";
-    case 6:  return "STA/netif bring-up";
-    case 7:  return "after ready";
-    case 90: return "CYW43 firmware init";
-    case 0x0F: return "old module image (reflash)";
-    default: return "unknown";
-    }
-}
 
 void WifiBsodShow(void)
 {

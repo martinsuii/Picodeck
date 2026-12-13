@@ -1,6 +1,6 @@
 /* Custom app linker script — PicoDeck
  * ---------------------------------------------------
- * The app runs from the 252 KB strip at APP_SLOT_BASE, below the launcher.
+ * The app runs from the 248 KB strip at APP_SLOT_BASE, below the launcher.
  * RAM is the normal 0x20000000..0x20037800 region; the top 2 KB hold the
  * launcher handoff block (APP_INFO_ADDR) and the top 4 KB hold the WiFi
  * module's HTTP scratch buffer (APP_NET_BUF_ADDR).
@@ -11,7 +11,7 @@
 
 MEMORY
 {
-    FLASH(rx)         : ORIGIN = 0x100A0000, LENGTH = 0x3F000
+    FLASH(rx)         : ORIGIN = 0x100A0000, LENGTH = 0x3E000
     RAM(rwx)          : ORIGIN = 0x20000000, LENGTH = 0x37800
     SCRATCH_X(rwx)    : ORIGIN = 0x20040000, LENGTH = 4K
 }

@@ -168,7 +168,7 @@ launcher, tool box and small app computer.
   ```
 
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
-  omitted from the release build to stay inside the 108 KB launcher region.
+  omitted from the release build to stay inside the 112 KB launcher region.
 
 ### Themes and tools
 
@@ -177,8 +177,8 @@ launcher, tool box and small app computer.
 - **SETTINGS → Themes → Install from internet** downloads reviewed themes from
   `http://pico.msuii.dev/assets/themes/` and selects them.
 - TOOLS: GPIO control, Rubber Ducky, SD file manager, image viewer, WiFi,
-  Button Test, UF2 Inspector, and the SD card reader/debug shell in
-  development builds. The companion service runs in the background; start
+  Button Test, UF2 Inspector, Mount SD, and the debug shell in development
+  builds. The companion service runs in the background; start
   the hotspot from **SETTINGS → WIFI → Companion hotspot**.
 - FUN: Snake, USB gamepad, mouse jiggler, media remote, keyboard pranks, Paint,
   Calculator, Stopwatch, Timer, MIDI pad.
@@ -221,15 +221,19 @@ companion, and the background companion smiley icon.
 page/WebSocket status server, and polls the companion service from more
 screens.
 
+**1.0.5** adds **TOOLS → Mount SD** (USB mass storage), removes the old
+dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
+MSC class. Existing apps under 248 KB keep working.
+
 ## Flash layout (1 MB default)
 
 ```
 0x10000000  boot2 (256 B)              -> recovery
 0x10000100  game / WiFi module area     up to 0x100A0000 (640 KB)
 0x10050000  launcher RAM snapshot      0x37800, used only while an app runs
-0x100A0000  custom app slot             252 KB
-0x100DF000  app install record          4 KB
-0x100E0000  launcher                    108 KB
+0x100A0000  custom app slot             248 KB
+0x100DE000  app install record          4 KB
+0x100DF000  launcher                    112 KB
 0x100FB000  recovery                    12 KB
 0x100FE000  settings                    4 KB
 0x100FF000  CF2 config                  4 KB

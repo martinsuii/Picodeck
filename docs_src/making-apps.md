@@ -298,7 +298,7 @@ AppNetClose(s);
 ./build.sh examples/hello
 ```
 
-The app image is limited to **252 KB**. App RAM ends at `0x20037800`; the
+The app image is limited to **248 KB**. App RAM ends at `0x20037800`; the
 launcher handoff and the module's 4 KB network buffer sit above it.
 
 ### Package (`.pap`)
@@ -339,7 +339,7 @@ catalogue index; see [Contributing → App store](contributing.md#app-store).
 
 ## Limits
 
-- 252 KB code, 8.3 file names, 640 KB shared game/WiFi area.
+- 248 KB code, 8.3 file names, 640 KB shared game/WiFi area.
 - No TLS, no raw sockets beyond 2, 4 KB shared network buffer.
 - No MPU/sandbox. A bad app can write flash; recovery and BOOTSEL are the
   safety net. Permission prompts only cover the documented API wrappers.
