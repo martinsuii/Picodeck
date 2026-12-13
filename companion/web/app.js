@@ -10,6 +10,7 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 const state = {
   tab: 'sd',
   sdPath: '',
+  sdSource: window.PicoPadNative ? 'device' : 'host',
   sd: null,
   source: 'sd',
   themes: [],
@@ -137,7 +138,13 @@ async function refreshState() {
     return;
   }
 
-  if (s.sd && s.sd.mounted) {
+  if (state.sdSource === 'device') {
+    setPill('#sdPill', 'SD: PicoPad', s.device && s.device.connected ? 'good' : 'warn');
+    $('#sdInfo').innerHTML = s.device && s.device.connected
+      ? '<b>PicoPad</b><br>files are uploaded over the device link'
+      : 'Connect the PicoPad on the Device tab first.';
+    $('#sdFreeBar').style.width = '0%';
+  } else if (s.sd && s.sd.mounted) {
     setPill('#sdPill', `SD: ${s.sd.label}`, 'good');
     if (s.sd.free == null || !s.sd.total) {
       $('#sdInfo').innerHTML = `<b>${esc(s.sd.path)}</b><br>free space not reported by this device`;
@@ -163,6 +170,10 @@ async function refreshState() {
   if (s.detect.path) sel.value = s.detect.path;
 
   const cfg = s.config || {};
+  if (cfg.sdSource && !state.sdSourceTouched) {
+    state.sdSource = cfg.sdSource;
+    updateSdSourceUi();
+  }
   if (cfg.sdPath) $('#sdPath').value = cfg.sdPath;
   if (cfg.espHost) $('#devHost').value = cfg.espHost;
   if (cfg.espPort) $('#devWifiPort').value = cfg.espPort;
@@ -188,7 +199,7 @@ async function loadSd(path) {
   state.sdPath = path || '';
   let data;
   try {
-    data = await api(`/api/sd/list?path=${encodeURIComponent(state.sdPath)}`);
+    data = await api(`/api/sd/list?source=${state.sdSource}&path=${encodeURIComponent(state.sdPath)}`);
   } catch (e) {
     $('#fileRows').innerHTML = '';
     $('#fmEmpty').hidden = false;
@@ -253,13 +264,15 @@ function renderFiles(entries) {
     const actions = document.createElement('div');
     actions.className = 'actions';
 
-    if (!e.dir) {
-      actions.appendChild(iconBtn('↓', 'Download', () => downloadFile(e.name)));
-      if (/\.thm$/i.test(e.name)) actions.appendChild(iconBtn('✦', 'Edit theme', () => openThemeFromSd(e.name)));
-      if (/\.uf2$/i.test(e.name)) actions.appendChild(iconBtn('⇪', 'Inspect', () => inspectSdFile(e.name)));
+    if (state.sdSource !== 'device') {
+      if (!e.dir) {
+        actions.appendChild(iconBtn('↓', 'Download', () => downloadFile(e.name)));
+        if (/\.thm$/i.test(e.name)) actions.appendChild(iconBtn('✦', 'Edit theme', () => openThemeFromSd(e.name)));
+        if (/\.uf2$/i.test(e.name)) actions.appendChild(iconBtn('⇪', 'Inspect', () => inspectSdFile(e.name)));
+      }
+      actions.appendChild(iconBtn('✎', 'Rename', () => renameEntry(e.name)));
+      actions.appendChild(iconBtn('🗑', 'Delete', () => deleteEntry(e), 'danger'));
     }
-    actions.appendChild(iconBtn('✎', 'Rename', () => renameEntry(e.name)));
-    actions.appendChild(iconBtn('🗑', 'Delete', () => deleteEntry(e), 'danger'));
     actTd.appendChild(actions);
 
     tr.append(nameTd, sizeTd, timeTd, actTd);
@@ -309,7 +322,7 @@ async function uploadFiles(files) {
   for (const f of files) {
     const target = joinPath(state.sdPath, f.name);
     try {
-      await api(`/api/sd/upload?path=${encodeURIComponent(target)}`, {
+      await api(`/api/sd/upload?source=${state.sdSource}&path=${encodeURIComponent(target)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream' },
         body: f,
@@ -347,6 +360,10 @@ async function deleteEntry(e) {
 }
 
 function openFile(name) {
+  if (state.sdSource === 'device') {
+    toast('Download over the PicoPad link is not supported yet', true);
+    return;
+  }
   if (/\.thm$/i.test(name)) return openThemeFromSd(name);
   if (/\.uf2$/i.test(name)) return inspectSdFile(name);
   downloadFile(name);
@@ -372,6 +389,10 @@ $('#fmUp').addEventListener('click', () => {
 $('#fmRefresh').addEventListener('click', () => loadSd(state.sdPath));
 $('#sdRefresh').addEventListener('click', () => loadSd(state.sdPath));
 $('#fmNewFolder').addEventListener('click', async () => {
+  if (state.sdSource === 'device') {
+    toast('Creating folders over the PicoPad link is not supported yet', true);
+    return;
+  }
   const name = prompt('Folder name');
   if (!name) return;
   try {
@@ -404,11 +425,35 @@ const drop = $('#sdDrop');
 );
 drop.addEventListener('drop', (e) => uploadFiles(e.dataTransfer.files));
 
+// SD source
+function updateSdSourceUi() {
+  const dev = state.sdSource === 'device';
+  $$('[data-sdsource]').forEach((b) => b.classList.toggle('active', b.dataset.sdsource === state.sdSource));
+  $('#sdPathRow').hidden = dev || !!window.PicoPadNative;
+  $('#sdPickRow').hidden = dev || !window.PicoPadNative;
+  if ($('#sdDetect')) $('#sdDetect').parentElement.hidden = dev;
+  $('#sdPrepare').hidden = dev;
+  $('#sdBackup').hidden = dev;
+  $('#sdRestore').hidden = dev;
+  $('#fmNewFolder').hidden = dev;
+  $('#fmEmpty').textContent = dev ? 'PicoPad is not connected.' : 'This folder is empty.';
+}
+
+$$('[data-sdsource]').forEach((b) =>
+  b.addEventListener('click', () => {
+    state.sdSource = b.dataset.sdsource;
+    state.sdSourceTouched = true;
+    updateSdSourceUi();
+    loadSd(state.sdSource === 'device' ? '/' : '');
+  })
+);
+updateSdSourceUi();
+
 // SD config
 if (window.PicoPadNative) {
   document.body.classList.add('native-app');
   $('#sdPathRow').hidden = true;
-  $('#sdPickRow').hidden = false;
+  $('#sdPickRow').hidden = state.sdSource === 'device';
   $('#sdBackup').textContent = 'Backup .zip';
   $('#sdRestoreFile').accept = '.zip,application/zip';
   $('#uf2Local').hidden = true;

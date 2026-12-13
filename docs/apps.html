@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.2</span>
+  <span class="version">v1.0.3</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.2</span></div>
+      <div>PicoDeck <span>v1.0.3</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -62,8 +62,8 @@
       <p class="subtitle">The SDK, the app API, packages, examples and limits.</p>
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
-        <span>Updated November 2026</span><span>·</span>
-        <span>6 min read</span>
+        <span>Updated December 2026</span><span>·</span>
+        <span>7 min read</span>
       </div>
     </div>
     
@@ -274,6 +274,23 @@ The full path is available as:</p>
 <li><code>AppWifiScan(out, max, timeout_ms)</code> — returns count, -1 not ready, -2 timeout</li>
 <li><code>AppWifiConnect(ssid, pass)</code>, <code>AppWifiDisconnect()</code></li>
 </ul>
+<h3 id="hotspot">Hotspot<a class="headerlink" href="#hotspot" title="Permanent link"></a></h3>
+<pre><code class="language-c">if (AppHotspotStart(&quot;MyPad&quot;, &quot;secret123&quot;) == 0)
+{
+    // poll AppHotspotState() until 2 (up)
+    DrawText(AppHotspotIp(), 10, 10, COL_WHITE);   // 192.168.4.1
+    DrawText(AppHotspotSsid(), 10, 26, COL_WHITE);
+}
+AppHotspotStop();
+</code></pre>
+<ul>
+<li><code>AppHotspotStart(ssid, pass)</code> — AP-only SoftAP; requires the network permission</li>
+<li><code>AppHotspotStop()</code></li>
+<li><code>AppHotspotState()</code> — 0 off, 1 starting, 2 up, 3 error</li>
+<li><code>AppHotspotClients()</code>, <code>AppHotspotIp()</code>, <code>AppHotspotSsid()</code></li>
+</ul>
+<p>The station link is dropped while the hotspot runs. Stopping it lets the
+launcher reconnect a saved network.</p>
 <h3 id="http-get">HTTP GET<a class="headerlink" href="#http-get" title="Permanent link"></a></h3>
 <pre><code class="language-c">char body[1024];
 int n = AppHttpGet(&quot;http://example.com/&quot;, body, sizeof(body));
@@ -389,6 +406,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#theme">Theme</a></li>
 <li><a href="#open-with-app">Open with app</a></li>
 <li><a href="#wifi">WiFi</a></li>
+<li><a href="#hotspot">Hotspot</a></li>
 <li><a href="#http-get">HTTP GET</a></li>
 <li><a href="#raw-tcp">Raw TCP</a></li>
 </ul>
@@ -408,7 +426,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.2</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.3</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

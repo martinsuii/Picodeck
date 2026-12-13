@@ -16,12 +16,14 @@
   const CFG_KEY = 'picopad.companion.config';
   const listeners = new Set();
   const pending = new Map();
+  const lineWaiters = new Set();
   let seq = 0;
 
   const cfg = Object.assign(
-    { sdUri: '', sdLabel: '', espHost: '', espPort: 2323, serialBaud: 115200 },
+    { sdUri: '', sdLabel: '', sdSource: '', espHost: '', espPort: 2323, serialBaud: 115200 },
     readCfg()
   );
+  if (!cfg.sdSource) cfg.sdSource = cfg.sdUri ? 'host' : 'device';
   const device = {
     connected: false,
     transport: null,
@@ -72,6 +74,19 @@
     if (name === 'line' && typeof data.line === 'string') {
       device.history.push(data.line);
       if (device.history.length > 400) device.history.shift();
+      for (const w of [...lineWaiters]) {
+        try {
+          if (w.fn(data.line)) {
+            clearTimeout(w.timer);
+            lineWaiters.delete(w);
+            w.resolve(data.line);
+          }
+        } catch (e) {
+          clearTimeout(w.timer);
+          lineWaiters.delete(w);
+          w.reject(e);
+        }
+      }
     } else if (name === 'state') {
       device.connected = !!data.connected;
       device.transport = data.transport || null;
@@ -101,6 +116,7 @@
   function publicConfig() {
     return {
       sdPath: cfg.sdLabel || null,
+      sdSource: cfg.sdSource || 'device',
       espHost: cfg.espHost || '',
       espPort: Number(cfg.espPort) || 2323,
       serialPort: null,
@@ -232,6 +248,72 @@
     return `themes/${name}`;
   }
 
+  // --- device SD ----------------------------------------------------------
+
+  function waitLines(fn, timeout = 20000) {
+    return new Promise((resolve, reject) => {
+      const w = { fn, resolve, reject, timer: null };
+      w.timer = setTimeout(() => {
+        lineWaiters.delete(w);
+        reject(new Error('PicoPad did not answer in time'));
+      }, timeout);
+      lineWaiters.add(w);
+    });
+  }
+
+  async function sendLine(line) {
+    await call('sendQuiet', { line, target: 'pico' });
+  }
+
+  async function deviceList(rel0) {
+    if (!device.connected) throw new Error('PicoPad is not connected');
+    let rel = String(rel0 || '/');
+    if (!rel.startsWith('/')) rel = '/' + rel;
+    const entries = [];
+    const done = waitLines((line) => {
+      if (line.startsWith('> ')) return false;
+      if (line === 'END') return true;
+      if (line.startsWith('ERR')) throw new Error(line.slice(4).trim() || 'Device error');
+      if (line.startsWith('D ')) entries.push({ name: line.slice(2), dir: true, size: 0, mtime: 0 });
+      else if (line.startsWith('F ')) {
+        const rest = line.slice(2);
+        const sp = rest.indexOf(' ');
+        if (sp >= 0) entries.push({ name: rest.slice(sp + 1), dir: false, size: Number(rest.slice(0, sp)) || 0, mtime: 0 });
+      }
+      return false;
+    });
+    await sendLine('FS LS ' + rel);
+    await done;
+    return { root: 'PicoPad', path: rel === '/' ? '' : rel.slice(1), entries };
+  }
+
+  async function devicePut(rel0, bytes) {
+    if (!device.connected) throw new Error('PicoPad is not connected');
+    let rel = String(rel0 || '');
+    if (!rel.startsWith('/')) rel = '/' + rel;
+    const ready = waitLines((line) => line === 'READY' || line.startsWith('ERR'));
+    await sendLine(`FS PUT ${bytes.length} ${rel}`);
+    const r = await ready;
+    if (r !== 'READY') throw new Error(r.slice(4).trim() || 'Upload rejected');
+
+    const chunk = 88;
+    let batch = [];
+    for (let i = 0; i < bytes.length; i += chunk) {
+      batch.push('B ' + bytesToB64(bytes.subarray(i, i + chunk)));
+      if (batch.length >= 16) {
+        await call('sendBatch', { lines: batch });
+        batch = [];
+        await new Promise((r) => setTimeout(r, 4));
+      }
+    }
+    if (batch.length) await call('sendBatch', { lines: batch });
+    const done = waitLines((line) => line.startsWith('OK ') || line.startsWith('ERR'));
+    await sendLine('.');
+    const end = await done;
+    if (end.startsWith('ERR')) throw new Error(end.slice(4).trim() || 'Upload failed');
+    return { path: rel, size: bytes.length };
+  }
+
   // --- API routes ---------------------------------------------------------
 
   async function route(url, init) {
@@ -243,9 +325,11 @@
 
     if (p === '/api/state') {
       return jsonResponse({
-        sd: cfg.sdUri
-          ? { mounted: true, path: cfg.sdLabel || 'SD', label: cfg.sdLabel || 'SD', free: null, total: null }
-          : { mounted: false },
+        sd: cfg.sdSource === 'device'
+          ? (device.connected ? { mounted: true, path: 'PicoPad', label: 'PicoPad', free: null, total: null } : { mounted: false })
+          : (cfg.sdUri
+            ? { mounted: true, path: cfg.sdLabel || 'SD', label: cfg.sdLabel || 'SD', free: null, total: null }
+            : { mounted: false }),
         detect: { path: cfg.sdLabel || '', candidates: [] },
         device: deviceState(),
         serial: { available: true, error: null },
@@ -256,6 +340,7 @@
     if (p === '/api/config') {
       if (method === 'GET') return jsonResponse(publicConfig());
       const body = await readBodyJson(init);
+      if (body.sdSource === 'host' || body.sdSource === 'device') cfg.sdSource = body.sdSource;
       if (typeof body.espHost === 'string') cfg.espHost = body.espHost.trim();
       if (body.espPort != null) cfg.espPort = Number(body.espPort) || 2323;
       if (body.serialBaud != null) cfg.serialBaud = Number(body.serialBaud) || 115200;
@@ -265,6 +350,11 @@
 
     // --- SD ---------------------------------------------------------------
     if (p === '/api/sd') {
+      if (cfg.sdSource === 'device') {
+        return jsonResponse(device.connected
+          ? { mounted: true, path: 'PicoPad', label: 'PicoPad', free: null, total: null }
+          : { mounted: false });
+      }
       return jsonResponse(
         cfg.sdUri
           ? { mounted: true, path: cfg.sdLabel || 'SD', label: cfg.sdLabel || 'SD', free: null, total: null }
@@ -273,6 +363,9 @@
     }
 
     if (p === '/api/sd/list') {
+      if ((q.get('source') || cfg.sdSource) === 'device') {
+        return jsonResponse(await deviceList(q.get('path') || '/'));
+      }
       const entries = await sdList(q.get('path') || '');
       return jsonResponse({ path: q.get('path') || '', entries });
     }
@@ -292,8 +385,16 @@
     if (p === '/api/sd/upload') {
       const rel = q.get('path');
       const bytes = await bodyBytes(init);
+      if ((q.get('source') || cfg.sdSource) === 'device') {
+        return jsonResponse(await devicePut(rel, bytes || new Uint8Array()));
+      }
       const r = await sdWriteBytes(rel, bytes || new Uint8Array());
       return jsonResponse(r);
+    }
+
+    if ((p === '/api/sd/mkdir' || p === '/api/sd/delete' || p === '/api/sd/rename') &&
+        ((q.get('source') || cfg.sdSource) === 'device')) {
+      return errorResponse('Operation not supported over the PicoPad link yet', 501);
     }
 
     if (p === '/api/sd/mkdir') {

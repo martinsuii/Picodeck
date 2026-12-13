@@ -12,6 +12,7 @@ const uf2 = require('./lib/uf2');
 const theme = require('./lib/theme');
 const store = require('./lib/store');
 const { Device, serialAvailable, serialError } = require('./lib/device');
+const devicefs = require('./lib/devicefs');
 
 const PORT = Number(process.env.PORT || argValue('--port') || 8787);
 const HOST = process.env.HOST || argValue('--host') || '0.0.0.0';
@@ -224,11 +225,19 @@ async function api(req, res, url) {
 
   // --- SD card -----------------------------------------------------------
   if (p === '/api/sd') {
+    if (q.get('source') === 'device') {
+      if (!device.state().connected) return error(res, 409, 'PicoPad is not connected');
+      return sendJson(res, 200, { mounted: true, path: 'PicoPad', label: 'PicoPad', total: 0, free: 0 });
+    }
     return sendJson(res, 200, { ...(await sd.stat()), detect: config.detectSd() });
   }
 
   if (p === '/api/sd/list') {
     try {
+      if (q.get('source') === 'device') {
+        if (!device.state().connected) return error(res, 409, 'PicoPad is not connected');
+        return sendJson(res, 200, await devicefs.list(device, q.get('path') || '/'));
+      }
       return sendJson(res, 200, await sd.list(q.get('path') || ''));
     } catch (e) {
       return error(res, 400, e.message);
@@ -236,6 +245,9 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/sd/download') {
+    if (q.get('source') === 'device') {
+      return error(res, 501, 'Download over the PicoPad link is not supported yet');
+    }
     try {
       const rel = q.get('path') || '';
       const full = sd.safeJoin(sd.currentRoot(), rel);
@@ -258,12 +270,20 @@ async function api(req, res, url) {
       const rel = q.get('path');
       if (!rel) return error(res, 400, 'Missing path');
       const body = await readBody(req, 128 * 1024 * 1024);
+      if (q.get('source') === 'device') {
+        if (!device.state().connected) return error(res, 409, 'PicoPad is not connected');
+        return sendJson(res, 200, await devicefs.put(device, rel, body));
+      }
       return sendJson(res, 200, await sd.write(rel, body));
     } catch (e) {
       return error(res, 400, e.message);
     }
   }
 
+  if ((p === '/api/sd/mkdir' || p === '/api/sd/delete' || p === '/api/sd/rename' ||
+       p === '/api/sd/prepare' || p === '/api/sd/restore') && q.get('source') === 'device') {
+    return error(res, 501, 'Operation not supported over the PicoPad link yet');
+  }
   if (p === '/api/sd/mkdir' && req.method === 'POST') {
     try {
       const body = await readJson(req);

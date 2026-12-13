@@ -102,6 +102,18 @@ void AppWifiDisconnect(void);
 // network scratch area.
 int AppHttpGet(const char* url, char* out, int max);
 
+// --- hotspot (module >= 1.4.0) --------------------------------------------
+// Starts the module's SoftAP. The hotspot is AP-only: the station link is
+// dropped until AppHotspotStop() is called. Requires APP_PERM_NETWORK.
+// ssid is 1..32 chars; pass is empty (open) or 8..63 chars.
+// Returns 0 when the request was queued, negative on error.
+int  AppHotspotStart(const char* ssid, const char* pass);
+void AppHotspotStop(void);
+int  AppHotspotState(void);      // 0 off, 1 starting, 2 up, 3 error
+int  AppHotspotClients(void);    // associated stations
+const char* AppHotspotIp(void);  // "192.168.4.1" while up, else ""
+const char* AppHotspotSsid(void);
+
 // --- raw TCP (module >= 1.2.18) -------------------------------------------
 // 2 stop-and-wait sockets, 1 KB RX + 1 KB TX each.
 // AppNetOpen returns 0/1, or -1 when no socket is free / unsupported.

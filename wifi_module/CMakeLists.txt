@@ -8,6 +8,8 @@ pico_sdk_init()
 
 add_executable(wifi_module
     wifi_module.c
+    wifi_ap.c
+    dhcpserver.c
 )
 
 target_include_directories(wifi_module PRIVATE ${CMAKE_CURRENT_LIST_DIR})
@@ -18,6 +20,7 @@ target_compile_definitions(wifi_module PRIVATE
     PICO_STACK_SIZE=0
     PICO_CORE1_STACK_SIZE=0
     PICO_PANIC_FUNCTION=wifi_panic
+    PICO_HEAP_SIZE=0x100
 )
 
 # RAM lives in the reserved 36 KB window; core 1 has its own stack in SCRATCH_Y.

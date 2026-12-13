@@ -104,6 +104,8 @@ WiFi (native module on core 1):
 - `AppWifiScan()`, `AppWifiConnect()`, `AppWifiDisconnect()`
 - `AppHttpGet(url, buf, max)` - plain HTTP only (no TLS; requires approval)
 - `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
+- `AppHotspotStart/Stop`, `AppHotspotState/Clients/Ip/Ssid` - AP-only SoftAP
+  (module 1.4.0+, requires the network permission)
 
 ## Rules for apps
 

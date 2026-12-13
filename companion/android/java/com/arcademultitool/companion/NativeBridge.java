@@ -223,6 +223,10 @@ public class NativeBridge {
                 return stateObj();
             case "send":
                 return send(a);
+            case "sendQuiet":
+                return sendQuiet(a);
+            case "sendBatch":
+                return sendBatch(a);
             default:
                 throw new Exception("Unknown native call: " + method);
         }
@@ -655,6 +659,36 @@ public class NativeBridge {
         l.send(line + "\n");
         JSONObject o = new JSONObject();
         o.put("sent", line);
+        return o;
+    }
+
+    /** Write one line without polluting the reply log/history. */
+    private JSONObject sendQuiet(JSONObject a) throws Exception {
+        String line = a.optString("line", "").replaceAll("[\\r\\n]+", " ").trim();
+        Link l = link;
+        if (l == null || !connected) throw new Exception("Not connected");
+        if (!line.isEmpty()) l.send(line + "\n");
+        JSONObject o = new JSONObject();
+        o.put("sent", line);
+        return o;
+    }
+
+    /** Write several protocol lines with one WebView bridge call. */
+    private JSONObject sendBatch(JSONObject a) throws Exception {
+        JSONArray lines = a.optJSONArray("lines");
+        Link l = link;
+        if (l == null || !connected) throw new Exception("Not connected");
+        int n = 0;
+        if (lines != null) {
+            for (int i = 0; i < lines.length(); i++) {
+                String line = lines.optString(i, "").replaceAll("[\\r\\n]+", " ").trim();
+                if (line.isEmpty()) continue;
+                l.send(line + "\n");
+                n++;
+            }
+        }
+        JSONObject o = new JSONObject();
+        o.put("sent", n);
         return o;
     }
 

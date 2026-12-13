@@ -12,6 +12,7 @@
 #include "menu.h"
 #include "theme.h"
 #include "native_wifi.h"
+#include "../../wifi_module/wifi_shared.h"
 
 #if LAUNCHER_HAS_COMPANION
 
@@ -29,7 +30,10 @@ static Bool g_putting = False;
 static u32  g_put_bytes = 0;
 static Bool g_put_uart = False;
 
-static void DrawLink(Bool usb, Bool force);
+// -1 = USB CDC, 0/1 = native WiFi TCP connection index.
+static int g_reply_conn = -1;
+
+static void DispatchLine(const char* line, int conn);
 
 // ---------------------------------------------------------------------------
 // Output
@@ -40,11 +44,32 @@ static void UsbStr(const char* s)
     while (*s) UsbDevCdcWriteChar(*s++);
 }
 
-// Send one protocol line over USB CDC.
-static void Reply(const char* s)
+// Send one protocol line to the active transport.
+static void UsbReply(const char* s)
 {
     UsbStr(s);
     UsbStr("\r\n");
+}
+
+static void Reply(const char* s)
+{
+    if (g_reply_conn < 0)
+    {
+        UsbReply(s);
+        return;
+    }
+    if (!NativeWifiReady()) return;
+
+    // WiFi replies go back through the module's command ring. Wait for space
+    // so a directory listing or download cannot lose a line.
+    char buf[WIFI_LINE_MAX];
+    char num[8];
+    strcpy(buf, "#R ");
+    DecNum(num, (u32)g_reply_conn, 0);
+    strcat(buf, num);
+    strcat(buf, " ");
+    strncat(buf, s ? s : "", sizeof(buf) - StrLen(buf) - 1);
+    (void)NativeWifiSendWait(buf, 3000);
 }
 
 static void ReplyNum(const char* prefix, u32 v)
@@ -150,7 +175,6 @@ static void CmdLaunch(const char* args)
     Reply("OK launching");
     WaitMs(30);
     CompanionAppLaunch(id);
-    DrawLink(UsbDevCdcIsMounted(), True);
 }
 
 // ---------------------------------------------------------------------------
@@ -225,17 +249,283 @@ static void PutLine(const char* line)
 }
 
 // ---------------------------------------------------------------------------
+// SD file service (FS ...)
+// ---------------------------------------------------------------------------
+
+#define FS_PATH_MAX   120
+#define FS_PUT_BUF    512
+#define FS_PUT_LIMIT  (64u * 1024u * 1024u)
+
+typedef struct {
+    Bool active;
+    int  conn;
+    char path[FS_PATH_MAX + 1];
+    sFile file;
+    u32 total;
+    u32 written;
+    u32 buf_len;
+    u32 last_ms;
+    u8  buf[FS_PUT_BUF];
+} FsPut;
+
+static FsPut g_fsput;
+
+static Bool FsPathOk(const char* p)
+{
+    if (!p || p[0] != '/') return False;
+    int n = (int)StrLen(p);
+    if (n < 1 || n > FS_PATH_MAX) return False;
+    if (strstr(p, "..")) return False;
+    for (int i = 0; i < n; i++)
+    {
+        u8 c = (u8)p[i];
+        if (c < 32 || c == '\\' || c == '|') return False;
+    }
+    return True;
+}
+
+static const char* FsArg(const char* p)
+{
+    while (*p == ' ') p++;
+    return p;
+}
+
+static Bool FsMakeParents(const char* path)
+{
+    char tmp[FS_PATH_MAX + 1];
+    strncpy(tmp, path, sizeof(tmp) - 1);
+    tmp[sizeof(tmp) - 1] = 0;
+
+    char* last = strrchr(tmp, '/');
+    if (!last || last == tmp) return True;
+    *last = 0;
+
+    char* p = tmp + 1;
+    for (;;)
+    {
+        char* q = strchr(p, '/');
+        if (q) *q = 0;
+        if (tmp[0] && !FileExist(tmp)) DirCreate(tmp);
+        if (!q) break;
+        *q = '/';
+        p = q + 1;
+    }
+    return True;
+}
+
+static const char* FsBaseName(const char* path)
+{
+    const char* name = path;
+    for (const char* p = path; *p; p++) if (*p == '/') name = p + 1;
+    return name;
+}
+
+static void FsList(const char* args)
+{
+    const char* path = FsArg(args);
+    if (!path[0]) path = "/";
+    if (!FsPathOk(path)) { Reply("ERR path"); return; }
+    if (!DiskValid() && !DiskAutoMount()) { Reply("ERR no sd"); return; }
+
+    sFile find;
+    sFileInfo info;
+    FileInit(&find);
+    if (!FindOpen(&find, path)) { Reply("ERR open"); return; }
+
+    Reply("FS");
+    int n = 0;
+    while (FindNext(&find, &info, ATTR_DIR_MASK, "*"))
+    {
+        if (info.namelen == 0 || info.name[0] == '.') continue;
+        char name[96];
+        int nl = info.namelen;
+        if (nl > (int)sizeof(name) - 1) nl = (int)sizeof(name) - 1;
+        memcpy(name, info.name, (u32)nl);
+        name[nl] = 0;
+
+        char buf[WIFI_LINE_MAX];
+        if (info.attr & ATTR_DIR)
+        {
+            strcpy(buf, "D ");
+            strncat(buf, name, sizeof(buf) - StrLen(buf) - 1);
+        }
+        else
+        {
+            char num[12];
+            strcpy(buf, "F ");
+            DecNum(num, info.size, 0);
+            strcat(buf, num);
+            strcat(buf, " ");
+            strncat(buf, name, sizeof(buf) - StrLen(buf) - 1);
+        }
+        Reply(buf);
+
+        if (++n >= 500) break;
+    }
+    FindClose(&find);
+    Reply("END");
+}
+
+static int FsB64Val(char c)
+{
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+static int FsB64Decode(const char* s, u8* out, int max)
+{
+    u32 acc = 0;
+    int bits = 0;
+    int n = 0;
+    for (; *s; s++)
+    {
+        if (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') continue;
+        if (*s == '=') break;
+        int v = FsB64Val(*s);
+        if (v < 0) return -1;
+        acc = (acc << 6) | (u32)v;
+        bits += 6;
+        if (bits >= 8)
+        {
+            bits -= 8;
+            if (n < max) out[n++] = (u8)((acc >> bits) & 0xFF);
+        }
+    }
+    return n;
+}
+
+static Bool FsPutFlush(void)
+{
+    if (g_fsput.buf_len == 0) return True;
+    u32 n = FileWrite(&g_fsput.file, g_fsput.buf, g_fsput.buf_len);
+    if (n != g_fsput.buf_len) return False;
+    g_fsput.buf_len = 0;
+    return True;
+}
+
+static void FsPutAbort(Bool reply, const char* why)
+{
+    if (!g_fsput.active) return;
+    FileClose(&g_fsput.file);
+    FileDelete(g_fsput.path);
+    g_fsput.active = False;
+    g_fsput.buf_len = 0;
+    if (reply) Reply(why ? why : "ERR aborted");
+}
+
+static void FsPutStart(const char* args)
+{
+    while (*args == ' ') args++;
+    u32 size = 0;
+    Bool digits = False;
+    while (*args >= '0' && *args <= '9')
+    {
+        digits = True;
+        size = size * 10u + (u32)(*args - '0');
+        args++;
+    }
+    while (*args == ' ') args++;
+    const char* path = args;
+
+    if (!digits || !FsPathOk(path)) { Reply("ERR path"); return; }
+    if (size > FS_PUT_LIMIT) { Reply("ERR too big"); return; }
+    if (g_fsput.active) { Reply("ERR busy"); return; }
+    if (!DiskValid() && !DiskAutoMount()) { Reply("ERR no sd"); return; }
+
+    u32 free_kb = DiskFreeKB();
+    if (free_kb != (u32)-1 && size / 1024u + 64u > free_kb)
+    {
+        Reply("ERR full");
+        return;
+    }
+
+    FsMakeParents(path);
+    FileInit(&g_fsput.file);
+    FileDelete(path);
+    if (!FileCreate(&g_fsput.file, path)) { Reply("ERR create"); return; }
+
+    g_fsput.active = True;
+    g_fsput.conn = g_reply_conn;
+    g_fsput.total = size;
+    g_fsput.written = 0;
+    g_fsput.buf_len = 0;
+    g_fsput.last_ms = Millis();
+    strncpy(g_fsput.path, path, sizeof(g_fsput.path) - 1);
+    g_fsput.path[sizeof(g_fsput.path) - 1] = 0;
+    Reply("READY");
+}
+
+static void FsPutData(const char* data)
+{
+    if (!g_fsput.active) { Reply("ERR no upload"); return; }
+
+    u8 tmp[128];
+    int n = FsB64Decode(data, tmp, sizeof(tmp));
+    if (n < 0) { FsPutAbort(True, "ERR data"); return; }
+    if (n == 0) return;
+    if (g_fsput.written + (u32)n > g_fsput.total)
+    {
+        FsPutAbort(True, "ERR size");
+        return;
+    }
+
+    g_fsput.last_ms = Millis();
+    for (int i = 0; i < n; i++)
+    {
+        g_fsput.buf[g_fsput.buf_len++] = tmp[i];
+        g_fsput.written++;
+        if (g_fsput.buf_len >= FS_PUT_BUF)
+        {
+            if (!FsPutFlush()) { FsPutAbort(True, "ERR write"); return; }
+        }
+    }
+}
+
+static void FsPutFinish(void)
+{
+    if (!g_fsput.active) { Reply("ERR no upload"); return; }
+    if (!FsPutFlush()) { FsPutAbort(True, "ERR write"); return; }
+    FileClose(&g_fsput.file);
+
+    if (g_fsput.written != g_fsput.total)
+    {
+        FileDelete(g_fsput.path);
+        g_fsput.active = False;
+        Reply("ERR size");
+        return;
+    }
+
+    char buf[40];
+    char num[12];
+    strcpy(buf, "OK ");
+    DecNum(num, g_fsput.written, 0);
+    strcat(buf, num);
+    g_fsput.active = False;
+    Reply(buf);
+}
+
+static void CmdFs(const char* args)
+{
+    while (*args == ' ') args++;
+
+    if (!strncmp(args, "LS", 2) && (args[2] == ' ' || args[2] == 0))
+    { FsList(args + 2); return; }
+    if (!strncmp(args, "PUT ", 4)) { FsPutStart(args + 4); return; }
+    Reply("ERR fs");
+}
+
+// ---------------------------------------------------------------------------
 // Command dispatch
 // ---------------------------------------------------------------------------
 
 static void CmdHelp(void)
 {
-    Reply("Commands:");
-    Reply("  PING | INFO | STATUS | APPS | THEMES");
-    Reply("  LAUNCH <id> | HOME");
-    Reply("  THEME SET <file> | THEME PUT <file>");
-    Reply("  REBOOT | BOOTSEL");
-    Reply("Theme upload: THEME PUT name.thm, then lines, then '.'");
+    Reply("PING | INFO | STATUS | FS LS | FS PUT | THEME PUT");
+    Reply("APPS | THEMES | LAUNCH | REBOOT");
 }
 
 static void Dispatch(const char* line)
@@ -247,6 +537,9 @@ static void Dispatch(const char* line)
     if (StrComp(line, "STATUS") == 0) { CmdStatus(); return; }
     if (StrComp(line, "APPS") == 0) { CmdApps(); return; }
     if (StrComp(line, "THEMES") == 0) { CmdThemes(); return; }
+
+    if (line[0] == 'F' && line[1] == 'S' && (line[2] == ' ' || line[2] == 0))
+    { CmdFs(line + 2); return; }
     if (StrComp(line, "HELP") == 0 || StrComp(line, "?") == 0) { CmdHelp(); return; }
     if (StrComp(line, "HOME") == 0) { Reply("OK"); return; }
 
@@ -290,52 +583,7 @@ static void Dispatch(const char* line)
 }
 
 // ---------------------------------------------------------------------------
-// Screen
-// ---------------------------------------------------------------------------
-
-static void DrawLink(Bool usb, Bool force)
-{
-    static Bool last_usb = False;
-    static Bool last_wifi = False;
-    Bool wifi = NativeWifiLinkUp();
-    if (!force && usb == last_usb && wifi == last_wifi) return;
-    last_usb = usb;
-    last_wifi = wifi;
-
-    DrawClearCol(g_theme.menu_bg);
-    DrawText2("Companion Link", (WIDTH - 14 * FONTW * 2) / 2, 8,
-              g_theme.menu_title);
-    DrawRect(20, 30, WIDTH - 40, 1, g_theme.menu_dim);
-
-    DrawText("USB:", 24, 52, g_theme.menu_dim);
-    DrawText(usb ? "connected" : "waiting for host",
-             84, 52, usb ? g_theme.ok_color : g_theme.menu_text);
-
-    DrawText("WiFi:", 24, 74, g_theme.menu_dim);
-    if (NativeWifiLinkUp())
-    {
-        char buf[40];
-        strcpy(buf, NativeWifiIp());
-        strcat(buf, ":2323");
-        DrawText(buf, 84, 74, g_theme.ok_color);
-    }
-    else if (NativeWifiPresent())
-    {
-        DrawText("native: connecting", 84, 74, g_theme.warn_color);
-    }
-    else
-    {
-        DrawText("module not installed", 84, 74, g_theme.warn_color);
-    }
-
-    DrawText("Phone/PC app: Companion", 24, 108, g_theme.menu_text);
-    DrawText("USB CDC or WiFi TCP", 24, 124, g_theme.menu_text);
-    DrawText("X: back to menu", 24, HEIGHT - 14, g_theme.menu_dim);
-    DispUpdate();
-}
-
-// ---------------------------------------------------------------------------
-// Always-on USB CDC service (background)
+// Always-on companion service (USB CDC + native WiFi RPC)
 // ---------------------------------------------------------------------------
 
 void CompanionUsbInit(void)
@@ -343,12 +591,83 @@ void CompanionUsbInit(void)
     UsbDevInit(&UsbDevCdcSetupDesc);
 }
 
+static void DispatchLine(const char* line, int conn)
+{
+    int old = g_reply_conn;
+    g_reply_conn = conn;
+
+    if (g_fsput.active)
+    {
+        if (conn != g_fsput.conn)
+            Reply("ERR busy");
+        else if (!strncmp(line, "B ", 2))
+            FsPutData(line + 2);
+        else if (!strcmp(line, "."))
+            FsPutFinish();
+        else if (!strcmp(line, "FS ABORT"))
+            FsPutAbort(True, "OK aborted");
+        else
+            Reply("ERR busy");
+    }
+    else if (g_putting && !g_put_uart)
+    {
+        PutLine(line);
+    }
+    else if (!g_putting)
+    {
+        Dispatch(line);
+    }
+    else
+    {
+        Reply("ERR busy");
+    }
+
+    g_reply_conn = old;
+}
+
+// Drain replies from the WiFi module, dispatch launcher work and service the
+// credential/auto-connect and upload timeouts. Called every menu tick.
+void CompanionServicePoll(void)
+{
+    NativeWifiAutoConnectPoll();
+
+    char rep[CMP_LINE_MAX];
+    while (NativeWifiPopReply(rep, sizeof(rep)))
+    {
+        if (rep[0] == '#' && rep[1] == 'C' && rep[2] == ' ')
+        {
+            int conn = 0;
+            const char* p = rep + 3;
+            while (*p >= '0' && *p <= '9') { conn = conn * 10 + (*p - '0'); p++; }
+            while (*p == ' ') p++;
+            if (*p) DispatchLine(p, conn);
+        }
+        else if (UsbDevCdcIsMounted())
+        {
+            int old = g_reply_conn;
+            g_reply_conn = -1;
+            UsbReply(rep);
+            g_reply_conn = old;
+        }
+    }
+
+    if (g_fsput.active && (u32)(Millis() - g_fsput.last_ms) > 30000u)
+    {
+        int old = g_reply_conn;
+        g_reply_conn = g_fsput.conn;
+        FsPutAbort(True, "ERR timeout");
+        g_reply_conn = old;
+    }
+}
+
 // Read pending USB CDC lines and run the normal command dispatcher. Called
-// from the main menu loop and from the Companion Link screen.
+// from the main menu and from submenus.
 void CompanionPoll(void)
 {
     static char line[CMP_LINE_MAX];
     static int len = 0;
+
+    CompanionServicePoll();
 
     while (UsbDevCdcReadReady() > 0)
     {
@@ -358,52 +677,19 @@ void CompanionPoll(void)
         if (c == '\n')
         {
             line[len] = 0;
-            if (g_putting && !g_put_uart) PutLine(line);
-            else if (!g_putting) Dispatch(line);
-            else Reply("ERR busy");
+            DispatchLine(line, -1);
             len = 0;
             continue;
         }
 
         if (len < CMP_LINE_MAX - 1) line[len++] = c;
     }
-}
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
-
-void CompanionLinkRun(void)
-{
-    // USB CDC must be initialised explicitly (same as the debug shell).
-    UsbDevInit(&UsbDevCdcSetupDesc);
-
-    while (UsbDevCdcReadReady() > 0) UsbDevCdcReadChar();
-    DrawLink(False, True);
-
-    u32  last_draw = 0;
-    Bool usb_was = False;
-
-    while (1)
+    // A yanked cable must not leave the file open forever.
+    if (g_fsput.active && g_fsput.conn < 0 && !UsbDevCdcIsMounted())
     {
-        if (KeyGet() == KEY_X) break;
-
-        Bool usb = UsbDevCdcIsMounted();
-        if (usb != usb_was || (u32)(Millis() - last_draw) > 1000)
-        {
-            DrawLink(usb, False);
-            usb_was = usb;
-            last_draw = Millis();
-        }
-
-        // Replies from the native WiFi module.
-        {
-            char rep[CMP_LINE_MAX];
-            while (NativeWifiPopReply(rep, sizeof(rep))) Reply(rep);
-        }
-
-        CompanionPoll();
-        WaitMs(10);
+        g_reply_conn = -1;
+        FsPutAbort(False, NULL);
     }
 }
 

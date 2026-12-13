@@ -356,7 +356,7 @@ static void ShowStub(const char* title, const char* milestone)
 #define SD_ICON_X       20
 #define USB_ICON_X      52
 #define WIFI_ICON_X     84
-#define WEATHER_X       112
+#define COMPANION_ICON_X 102
 
 static Bool g_sd_present = False;
 static Bool g_usb_connected = False;
@@ -397,6 +397,18 @@ static void DrawWifiIcon(int x, int y, u16 col)
     DrawLine(x + 6, y,      x + 12, y + 3, col);
 }
 
+// Small smiley glyph: the background companion host is running. Dim when
+// stopped, accent while listening, green while a client is connected.
+static void DrawCompanionIcon(int x, int y, u16 col)
+{
+    DrawCircle(x + 6, y + 6, 6, col);
+    DrawRect(x + 4, y + 5, 1, 2, col);
+    DrawRect(x + 8, y + 5, 1, 2, col);
+    DrawLine(x + 3, y + 9, x + 4, y + 10, col);
+    DrawLine(x + 4, y + 10, x + 8, y + 10, col);
+    DrawLine(x + 8, y + 10, x + 9, y + 9, col);
+}
+
 static void DrawStatusIcons(void)
 {
     DrawRect(SD_ICON_X - 2, STATUS_ICON_Y - 2,
@@ -408,6 +420,11 @@ static void DrawStatusIcons(void)
     DrawWifiIcon(WIFI_ICON_X, STATUS_ICON_Y,
                  NativeWifiLinkUp() ? g_theme.ok_color : g_theme.menu_dim);
 
+#if LAUNCHER_HAS_COMPANION
+    u16 ccol = (NativeWifiClients() > 0 || UsbDevCdcIsMounted())
+             ? g_theme.ok_color : g_theme.accent_color;
+    DrawCompanionIcon(COMPANION_ICON_X, STATUS_ICON_Y, ccol);
+#endif
 }
 
 
@@ -562,9 +579,6 @@ static const char* const ToolLabels[] = {
     "WiFi",
     "Button Test",
     "UF2 Inspector",
-#if LAUNCHER_HAS_COMPANION
-    "Companion Link",
-#endif
 #if LAUNCHER_HAS_USB_MSC
     "SD CARD READER",
 #endif
@@ -580,9 +594,6 @@ static ToolFunc const ToolFuncs[] = {
     WifiMenuRun,
     ButtonTestRun,
     Uf2InspectRun,
-#if LAUNCHER_HAS_COMPANION
-    CompanionLinkRun,
-#endif
 #if LAUNCHER_HAS_USB_MSC
     UsbMscScreenRun,
 #endif
@@ -798,6 +809,9 @@ static void SubMenuRun(const char* title,
 
     while (1)
     {
+#if LAUNCHER_HAS_COMPANION
+        CompanionPoll();
+#endif
         if (need_redraw)
         {
             RenderSubMenu(title, labels, count, selected);
@@ -1122,7 +1136,9 @@ void MenuRun(void)
         while (KeyGet() != NOKEY) WaitMs(20);
     }
 
-    ShowFirstBootTutorial();
+    // First-boot tutorial is disabled to keep the release inside the 108 KB
+    // launcher region. The SD layout is documented in the companion/docs.
+    // ShowFirstBootTutorial();
 
     // Start the native WiFi module (no-op when not installed) and seed it
     // from /wifi.cfg. Retried on the status tick if the radio is still loading.

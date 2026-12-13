@@ -17,8 +17,10 @@ step and no separate app.
 
 - `wifi_module.c` — radio + lwIP + Companion Link protocol; entry point
   `wifi_module_entry()`.
-- `wifi_shared.h` — shared status block and command/reply rings (included by
-  both the module and the launcher).
+- `wifi_shared.h` — shared status block, credential slot and command/reply
+  rings (included by both the module and the launcher).
+- `wifi_ap.c/.h` — AP-only SoftAP + DHCP server.
+- `dhcpserver.c/.h` — MicroPython DHCP server used by the hotspot.
 - `lwipopts.h` — trimmed lwIP configuration.
 - `CMakeLists.txt`, `build.sh` — Pico SDK build. The RAM window is relocated
   with linker `--defsym` options so the module's BSS cannot collide with the
@@ -75,18 +77,29 @@ launcher.
 
 ## Settings > WIFI
 
-The launcher's **SETTINGS → WIFI** menu now drives this module when it is
-installed:
+The launcher's **SETTINGS → WIFI** menu drives this module when installed:
 
-- **Status** — link state, SSID, IP, RSSI, TCP port
 - **Scan networks** — live scan, pick a network, enter the password
-- **Connect manually** — SSID + password
-- **Connect saved** — uses `/wifi.cnf`
-- **Disconnect** — leaves the network (saved credentials are kept)
+- **Connect saved** — cycles through `/wifi_networks.cnf`
+- **Companion hotspot** — AP-only SoftAP (`PicoPad` / `picodeck`, 192.168.4.1)
+- **Disconnect** — leaves the network or stops the hotspot
 
-Credentials are read from the existing ESP32 file `/wifi.cnf` (two lines:
-SSID, password), or `/wifi.cfg` (`ssid=` / `pass=`). The menu writes
-`/wifi.cnf`, so ESP32 and native WiFi share the same saved network.
+Every successful station connection is saved automatically. The launcher keeps
+up to 16 networks in `/wifi_networks.cnf`, newest first, and mirrors the newest
+to `/wifi.cnf` for the ESP32 bridge. `/wifi.cfg` is imported once on upgrade.
+
+## Hotspot
+
+```
+HOTSPOT START MyPicoPad|MyPassword
+HOTSPOT STATUS   -> HOTSPOT 2 0 192.168.4.1 MyPicoPad
+HOTSPOT STOP
+```
+
+The hotspot is AP-only: starting it drops the station link, stopping it
+re-enables station mode and reconnects the last saved network. DHCP is built
+in. TCP 2323 is reachable at `192.168.4.1`; the companion's FS commands are
+forwarded to core 0 over the shared rings.
 
 If the module is not installed, the menu falls back to the old ESP32 bridge
 screens.
@@ -100,12 +113,15 @@ screens.
 - `STATUS` over the launcher's USB Companion Link reports the WiFi link.
 - USB Companion Link keeps working; `WIFI ...` commands are forwarded to the
   module and replies are relayed back.
+- Hotspot mode serves the companion protocol on `192.168.4.1:2323`.
+- SD listings and uploads over WiFi (`FS LS`, `FS PUT`) are forwarded to the
+  launcher and answered through the RPC rings.
 
 ## Current limits
 
-- `APPS` / `THEMES` / `THEME ...` over the module's TCP connection return
-  empty/`ERR launcher`: those live on core 0 and need a cross-core RPC that is
-  not implemented yet. Use the USB Companion Link for SD/theme work.
+- `APPS` / `THEMES` / `THEME ...` / `FS ...` over the module's TCP connection
+  are forwarded to core 0. While an app is running, core 0 does not service
+  them; a transfer pauses until the menu returns.
 - The module has no SD/FAT, so it cannot read `/wifi.cfg` itself.
 - Internal flash writes (settings save, game flash, launcher update) park
   core 1 in a RAM loop; WiFi pauses for the duration and resumes afterwards

@@ -67,6 +67,22 @@ typedef struct {
     volatile uint32_t net_rx_len[2];     // app clears to 0 after reading
     volatile uint32_t net_tx_len[2];     // app fills, module clears after send
     volatile uint32_t net_events[2];     // bit0 connected, bit1 closed, bit2 error
+
+    // Hotspot (SoftAP) state, module >= 1.4.0. The hotspot is AP-only.
+    volatile uint32_t ap_state;          // 0 off, 1 starting, 2 up, 3 error
+    volatile uint32_t ap_up;
+    volatile uint32_t ap_clients;
+    volatile char     ap_ip[16];
+    volatile char     ap_ssid[33];
+
+    // Last successfully connected station credentials. The module publishes
+    // them; the launcher saves them to /wifi_networks.cnf and acknowledges by
+    // copying cred_seq to cred_ack. Keeping the ack lets a save survive the
+    // launcher being in a submenu when the link comes up.
+    volatile uint32_t cred_seq;
+    volatile uint32_t cred_ack;
+    volatile char     cred_ssid[33];
+    volatile char     cred_pass[65];
 } wifi_shared_t;
 
 #define WIFI_NET_SOCKETS   2
@@ -75,6 +91,7 @@ typedef struct {
 #define WIFI_NET_TX(i)     (WIFI_HTTP_BUF_ADDR + (uint32_t)(i) * 0x800u + 0x400u)
 
 #define WIFI_NET_FEATURE_SOCKETS  1u
+#define WIFI_FEATURE_HOTSPOT      1u
 
 #define WIFI_HTTP_BUF_ADDR  0x20038000u
 #define WIFI_HTTP_BUF_SIZE  0x1000u

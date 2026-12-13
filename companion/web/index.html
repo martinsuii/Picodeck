@@ -41,6 +41,11 @@
         <div class="card">
           <h2>SD card</h2>
           <p class="muted">The card the launcher reads games, themes and updates from.</p>
+          <div class="row" id="sdSourceRow">
+            <span class="muted small">Source:</span>
+            <button class="segbtn active" data-sdsource="host">This computer</button>
+            <button class="segbtn" data-sdsource="device">PicoPad</button>
+          </div>
           <div class="row">
             <select id="sdDetect" class="grow"></select>
             <button id="sdUse" class="btn">Use</button>

@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.2</span>
+  <span class="version">v1.0.3</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.2</span></div>
+      <div>PicoDeck <span>v1.0.3</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -62,7 +62,7 @@
       <p class="subtitle">Install, update, play games, connect WiFi, run apps and recover.</p>
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
-        <span>Updated November 2026</span><span>·</span>
+        <span>Updated December 2026</span><span>·</span>
         <span>9 min read</span>
       </div>
     </div>
@@ -100,17 +100,9 @@ still leaves a working recovery menu.</p>
 shows <code>version is not newer (A: force)</code> — press <strong>A</strong> once.</p>
 </blockquote>
 <h2 id="first-boot">First boot<a class="headerlink" href="#first-boot" title="Permanent link"></a></h2>
-<p>If the SD card contains <code>FRESH.TXT</code> or <code>.fresh</code>, PicoDeck shows a short tour:</p>
-<ol>
-<li>Welcome / card is ready</li>
-<li><strong>Apps</strong> — custom apps</li>
-<li><strong>Arcade</strong> — MakeCode Arcade games</li>
-<li><strong>Themes</strong> — <code>.thm</code> themes</li>
-<li><strong>Backups / Conf</strong> — backups and configuration</li>
-<li>Done</li>
-</ol>
-<p><code>A</code> advances, <code>X</code> skips. The marker is deleted afterwards so the tour only
-appears once.</p>
+<p>The first-boot tour is omitted from the release build to fit the launcher
+region. The folders are: <strong>Apps</strong>, <strong>Arcade</strong>, <strong>Themes</strong>, <strong>Backups</strong> and
+<strong>Conf</strong>.</p>
 <p>If no SD card is inserted, the launcher shows a warning and carries on. WiFi
 and the built-in tools still work, but games, themes and apps need the card.</p>
 <h2 id="sd-card-layout">SD card layout<a class="headerlink" href="#sd-card-layout" title="Permanent link"></a></h2>
@@ -123,8 +115,9 @@ and the built-in tools still work, but games, themes and apps need the card.</p>
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
-/FRESH.TXT, /.fresh    first-boot tour marker
-/wifi.cnf              WiFi credentials (two lines: SSID, password)
+/FRESH.TXT, /.fresh    first-boot marker (compatibility)
+/wifi.cnf              newest WiFi network (two lines, ESP32-compatible)
+/wifi_networks.cnf     up to 16 saved WiFi networks, newest first
 /wifi_module.uf2       native WiFi module for auto-install
 </code></pre>
 <p>Case does not matter to the PicoPad's FAT layer, but keep names 8.3-safe when
@@ -182,13 +175,17 @@ button returns to the launcher.</p>
 <h3 id="connect">Connect<a class="headerlink" href="#connect" title="Permanent link"></a></h3>
 <ul>
 <li><strong>SETTINGS → WIFI → Scan networks</strong> lists nearby SSIDs.</li>
-<li><strong>Connect manually</strong> asks for SSID and password.</li>
-<li><strong>Connect saved</strong> uses <code>/wifi.cnf</code> (line 1 = SSID, line 2 = password).</li>
-<li><strong>Status</strong> shows the real link stage: connecting, getting an IP, wrong
-  password, network not found, etc.</li>
+<li><strong>Connect saved</strong> cycles through <code>/wifi_networks.cnf</code>.</li>
+<li>Every successful connection is saved automatically, newest first, up to 16
+  networks. The newest is mirrored to <code>/wifi.cnf</code> for the ESP32 bridge.</li>
+<li><strong>Companion hotspot</strong> starts an AP-only hotspot (<code>PicoPad</code> / <code>picodeck</code>) at
+  <code>192.168.4.1</code>. It stays on in the background after you leave the menu.</li>
 </ul>
-<p>Credentials are written to <code>/wifi.cnf</code> when you connect manually; the launcher
-seeds the module from it at boot.</p>
+<h3 id="companion-uploads-without-a-card-reader">Companion uploads without a card reader<a class="headerlink" href="#companion-uploads-without-a-card-reader" title="Permanent link"></a></h3>
+<p>Install the companion app on a phone/PC, connect it over USB or the hotspot,
+then choose <strong>PicoPad</strong> as the SD source. The SD tab can list folders and
+upload files straight to the card. This uses the <code>FS</code> commands over the
+companion link; no SAF folder or card reader is needed.</p>
 <h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link"></a></h3>
 <ul>
 <li>The launcher keeps the module running when you launch an app.</li>
@@ -416,6 +413,7 @@ card first, so a crash before the app initialised the SD can still be saved.</p>
 <li><a href="#wifi">WiFi</a><ul>
 <li><a href="#install-reinstall">Install / reinstall</a></li>
 <li><a href="#connect">Connect</a></li>
+<li><a href="#companion-uploads-without-a-card-reader">Companion uploads without a card reader</a></li>
 <li><a href="#notes">Notes</a></li>
 </ul>
 </li>
@@ -450,7 +448,7 @@ card first, so a crash before the app initialised the SD can still be saved.</p>
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.2</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.3</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

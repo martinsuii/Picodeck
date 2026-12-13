@@ -14,6 +14,6 @@ ninja -C "$here/build"
 "$here/../scripts/check_flash_budget.sh" wifi "$here/build/wifi_module.elf"
 
 mkdir -p "$here/dist"
-cp "$here/build/wifi_module.uf2" "$here/dist/PICODECK_wifimod_1.2.21.uf2"
+cp "$here/build/wifi_module.uf2" "$here/dist/PICODECK_wifimod_1.4.0.uf2"
 arm-none-eabi-size "$here/build/wifi_module.elf"
-echo "UF2: $here/dist/PICODECK_wifimod_1.2.21.uf2"
+echo "UF2: $here/dist/PICODECK_wifimod_1.4.0.uf2"

@@ -70,12 +70,21 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.2.21). The launcher stays on core 0.
-- WiFi menu: Status, Scan, Connect manually, Connect saved, Disconnect.
-- Credentials come from `/wifi.cnf` (two lines: SSID, password).
+  (`wifi_module`, currently 1.4.0). The launcher stays on core 0.
+- WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
+- **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
+  `192.168.4.1`). It runs in the background after starting and exposes the
+  companion link on TCP 2323.
+- **Saved networks:** `/wifi_networks.cnf` holds up to 16 networks, newest
+  first. Every successful connection is saved automatically; `/wifi.cnf`
+  stays as the two-line mirror the ESP32 bridge understands.
 - **Auto-install:** open **SETTINGS → WIFI** with no module installed and it
   offers to flash `/wifi_module.uf2` (or `/apps/wifi_module.uf2`) for you. The
   WiFi BSOD also offers a reinstall.
+- **Hotspot:** `SETTINGS → WIFI → Companion hotspot`. The phone joins
+  `PicoPad` (password `picodeck`) and the companion connects to
+  `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi icon
+  while the companion host is running.
 - Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
@@ -126,6 +135,9 @@ launcher, tool box and small app computer.
 ### Companion
 
 - Desktop (Linux/Windows) and Android companion:
+  - choose **This computer** or **PicoPad** as the SD source
+  - upload games/themes/files straight to the SD card over USB or hotspot,
+    no card reader needed
   - browse/upload/rename/delete files on the SD card
   - **Prepare SD** (wipe + create `Apps`, `Arcade`, `Backups`, `Conf`,
     `Themes` and the first-boot marker)
@@ -153,8 +165,8 @@ launcher, tool box and small app computer.
   /.fresh     same marker for PCs
   ```
 
-- If `FRESH.TXT` or `.fresh` exists at boot, a short 6-page tutorial explains
-  the folders; it deletes the marker when finished.
+- `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
+  omitted from the release build to stay inside the 108 KB launcher region.
 
 ### Themes and tools
 
@@ -163,8 +175,9 @@ launcher, tool box and small app computer.
 - **SETTINGS → Themes → Install from internet** downloads reviewed themes from
   `http://pico.msuii.dev/assets/themes/` and selects them.
 - TOOLS: GPIO control, Rubber Ducky, SD file manager, image viewer, WiFi,
-  Button Test, UF2 Inspector, Companion Link, and the SD card reader/debug
-  shell in development builds.
+  Button Test, UF2 Inspector, and the SD card reader/debug shell in
+  development builds. The companion service runs in the background; start
+  the hotspot from **SETTINGS → WIFI → Companion hotspot**.
 - FUN: Snake, USB gamepad, mouse jiggler, media remote, keyboard pranks, Paint,
   Calculator, Stopwatch, Timer, MIDI pad.
 
@@ -196,6 +209,10 @@ credential manager for developer accounts.
 **1.0.2** adds HMAC-signed device tokens (the server now rejects random or
 hand-typed tokens before any lookup) and closes a race that could create two
 accounts from one token.
+
+**1.0.3** adds the native hotspot, automatic multi-network WiFi saving,
+SD uploads over the USB/WiFi companion link, the PicoPad SD source in the
+companion, and the background companion smiley icon.
 
 ## Flash layout (1 MB default)
 
@@ -239,7 +256,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.2.21.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.4.0.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps
@@ -342,6 +359,9 @@ PicoDeck would not exist without these projects:
   brick boot2. Only install apps you trust; BOOTSEL is the last recovery.
 - **No TLS in the WiFi module.** The direct app store is plain HTTP; the
   desktop companion can fetch HTTPS and proxy packages.
+- **No companion authentication.** The hotspot uses WPA2, but anyone who joins
+  it can upload files. Change the fixed default password with an app or a
+  custom build if you use the hotspot in public.
 - **App snapshot flash writes.** Returning from an app without a reboot saves
   ~227 KB to flash on launch, which costs a second or two and some flash wear.
 - **Windows companion** does not bundle the native `serialport` module in this
