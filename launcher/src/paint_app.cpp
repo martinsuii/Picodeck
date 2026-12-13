@@ -99,6 +99,7 @@ static Bool PaintSave(const char* path)
 {
     sFile f;
     FileInit(&f);
+    FileDelete(path);
     if (!FileCreate(&f, path)) return False;
 
     u32 rowsize = ((u32)WIDTH * 3u + 3u) & ~3u;

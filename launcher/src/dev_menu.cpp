@@ -37,6 +37,7 @@ static Bool DevEnable(void)
 
     sFile f;
     FileInit(&f);
+    FileDelete(DevPaths[0]);
     if (!FileCreate(&f, DevPaths[0])) return False;
     FileClose(&f);
     return True;

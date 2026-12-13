@@ -232,6 +232,11 @@ writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
 
+**1.0.7** fixes overwrite writes. `FileCreate` refuses existing files, so
+app extraction, `apps.cfg`, app configs, credentials, `/wifi.cnf`, themes,
+text-editor/paint saves and store downloads now delete the old file first.
+Flasher trasher now erases the WiFi module area even when no game is present.
+
 ## Flash layout (1 MB default)
 
 ```

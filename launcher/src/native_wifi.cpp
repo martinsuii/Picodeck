@@ -415,6 +415,7 @@ void WifiSaveCreds(const char* ssid, const char* pass)
     DiskAutoMount();
     sFile f;
     FileInit(&f);
+    FileDelete("/wifi.cnf");
     if (!FileCreate(&f, "/wifi.cnf")) return;
     FileWrite(&f, ssid, (u32)StrLen(ssid));
     FileWrite(&f, "\n", 1);
@@ -545,6 +546,7 @@ static Bool WifiStoreWrite(const WifiSavedNet* nets, int count)
 
     sFile f;
     FileInit(&f);
+    FileDelete(WIFI_STORE_PATH);
     if (!FileCreate(&f, WIFI_STORE_PATH)) return False;
     WifiStoreBody(&f, nets, count);
     FileClose(&f);

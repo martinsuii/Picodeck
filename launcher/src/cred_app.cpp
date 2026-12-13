@@ -99,6 +99,7 @@ static Bool CredSave(const char* token)
 
     sFile f;
     FileInit(&f);
+    FileDelete(CRED_FILE);
     if (!FileCreate(&f, CRED_FILE)) return False;
     Bool ok = (FileWrite(&f, "token=", 6) == 6);
     if (ok) ok = (FileWrite(&f, token, (u32)StrLen(token)) == (u32)StrLen(token));

@@ -137,6 +137,7 @@ Bool StoreDownloadChunks(const char* base_url, const StoreItem* item,
 
     sFile f;
     FileInit(&f);
+    FileDelete(dest_path);
     if (!FileCreate(&f, dest_path)) return False;
 
     u32 done = 0;

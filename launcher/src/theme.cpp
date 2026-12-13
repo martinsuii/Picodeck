@@ -688,6 +688,7 @@ void ThemeSetActive(const char* name)
     {
         sFile f;
         FileInit(&f);
+        FileDelete(THEME_ACTIVE_CFG);
         if (FileCreate(&f, THEME_ACTIVE_CFG))
         {
             FileWrite(&f, name, (u32)StrLen(name));

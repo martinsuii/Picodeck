@@ -129,6 +129,7 @@ static Bool WriteText(const char* path, const char* buf, int len)
     if (!DiskAutoMount()) return False;
     sFile f;
     FileInit(&f);
+    FileDelete(path);
     if (!FileCreate(&f, path)) return False;
     Bool ok = (FileWrite(&f, buf, (u32)len) == (u32)len);
     FileClose(&f);
@@ -733,6 +734,7 @@ static Bool AppInstallPapp(const char* pappName)
 
         sFile o;
         FileInit(&o);
+        FileDelete(outpath);
         if (!FileCreate(&o, outpath))
         {
             ok = False;
@@ -1037,6 +1039,7 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
             {
                 char path[96];
                 JoinPath(path, sizeof(path), APPS_DIR, name);
+                FileDelete(path);
                 if (FileCreate(&f, path)) open = True;
             }
         }
