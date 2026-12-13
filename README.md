@@ -227,6 +227,11 @@ screens.
 dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
 MSC class. Existing apps under 248 KB keep working.
 
+**1.0.6** hardens SD writes: APPS mounts the card before installing, text/config
+writes flush explicitly, credential/crash writes verify results, and Mount SD
+runs a write test before exposing the card. It also reports a full,
+write-protected or damaged card instead of failing silently.
+
 ## Flash layout (1 MB default)
 
 ```

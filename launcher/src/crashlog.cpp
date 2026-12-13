@@ -65,6 +65,7 @@ Bool CrashLogSave(const char* title, const char* body)
     if (!FileCreate(&f, path)) return False;
     Bool ok = (FileWrite(&f, buf, (u32)o) == (u32)o);
     FileClose(&f);
+    DiskFlush();
 
     if (!ok) return False;
 

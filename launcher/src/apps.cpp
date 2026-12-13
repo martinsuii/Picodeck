@@ -126,11 +126,13 @@ static int ReadText(const char* path, char* buf, int max)
 
 static Bool WriteText(const char* path, const char* buf, int len)
 {
+    if (!DiskAutoMount()) return False;
     sFile f;
     FileInit(&f);
     if (!FileCreate(&f, path)) return False;
     Bool ok = (FileWrite(&f, buf, (u32)len) == (u32)len);
     FileClose(&f);
+    DiskFlush();
     return ok;
 }
 
@@ -1974,7 +1976,7 @@ void AppsMenuRun(void)
     AppMessage("Apps need the 1 MB layout.", NULL);
     return;
 #else
-    if (!DiskValid())
+    if (!DiskAutoMount())
     {
         AppMessage("No SD card.", "Insert the card and try again.");
         return;

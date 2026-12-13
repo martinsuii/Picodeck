@@ -160,6 +160,24 @@ static Bool msc_writable_cb(u8 lun)
     return True;
 }
 
+// Verify the card can actually be written before exposing it to the host.
+// A full or write-protected card mounts fine but every FileCreate/FileWrite
+// fails later, which looks like an app/credential/crash-log bug.
+static Bool SdWriteTest(void)
+{
+    sFile f;
+    FileInit(&f);
+    FileDelete("/MSTEST.TMP");
+    if (!FileCreate(&f, "/MSTEST.TMP")) return False;
+    const char msg[] = "PicoDeck SD write test";
+    Bool ok = (FileWrite(&f, msg, sizeof(msg) - 1) == sizeof(msg) - 1);
+    FileClose(&f);
+    DiskFlush();
+    Bool exists = FileExist("/MSTEST.TMP");
+    FileDelete("/MSTEST.TMP");
+    return ok && exists;
+}
+
 // ---------------------------------------------------------------------------
 // UI
 // ---------------------------------------------------------------------------
@@ -250,6 +268,26 @@ void UsbMscScreenRun(void)
                 break;
             }
             WaitMs(20);
+        }
+
+        if (!SdWriteTest()) {
+            DrawClear();
+            DrawText2("SD write failed", 50, 70, COL_RED);
+            DrawText("The card is full, write-protected,", 20, 120, COL_LTGRAY);
+            DrawText("or its filesystem is damaged.", 20, 140, COL_LTGRAY);
+            char buf[48];
+            strcpy(buf, "Free: ");
+            char num[16];
+            DecNum(num, DiskFreeKB(), 0);
+            strcat(buf, num);
+            strcat(buf, " KB");
+            DrawText(buf, 20, 170, COL_WHITE);
+            DrawText("Free space or prepare the card", 20, 190, COL_GRAY);
+            DrawText("from the companion, then retry.", 20, 205, COL_GRAY);
+            DrawText("Press X to return", 20, 225, COL_GRAY);
+            DispUpdate();
+            while (KeyGet() != KEY_X) WaitMs(50);
+            goto exit_msc;
         }
 
         // Unmount — MSC layer wants raw sectors, not FAT.

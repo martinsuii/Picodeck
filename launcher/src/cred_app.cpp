@@ -94,16 +94,18 @@ static Bool CredLoad(char* out, int max)
 
 static Bool CredSave(const char* token)
 {
+    if (!DiskAutoMount()) return False;
     DirCreate("/Conf");
 
     sFile f;
     FileInit(&f);
     if (!FileCreate(&f, CRED_FILE)) return False;
-    FileWrite(&f, "token=", 6);
-    FileWrite(&f, token, (u32)StrLen(token));
-    FileWrite(&f, "\n", 1);
+    Bool ok = (FileWrite(&f, "token=", 6) == 6);
+    if (ok) ok = (FileWrite(&f, token, (u32)StrLen(token)) == (u32)StrLen(token));
+    if (ok) ok = (FileWrite(&f, "\n", 1) == 1);
     FileClose(&f);
-    return True;
+    DiskFlush();
+    return ok;
 }
 
 // ---------------------------------------------------------------------------
