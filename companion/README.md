@@ -93,7 +93,7 @@ ELECTRON_DIR=/path/to/electron node desktop/build.js
 ```sh
 cd companion
 node android/build.js
-adb install -r dist/PicoDeckCompanion-android-1.1.0.apk
+adb install -r dist/PicoDeckCompanion-android-1.1.1.apk
 ```
 
 The build script uses the Android SDK directly (no Gradle). It expects

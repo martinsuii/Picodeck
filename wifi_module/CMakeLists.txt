@@ -9,6 +9,7 @@ pico_sdk_init()
 add_executable(wifi_module
     wifi_module.c
     wifi_ap.c
+    wifi_web.c
     dhcpserver.c
 )
 

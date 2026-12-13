@@ -20,6 +20,7 @@ step and no separate app.
 - `wifi_shared.h` — shared status block, credential slot and command/reply
   rings (included by both the module and the launcher).
 - `wifi_ap.c/.h` — AP-only SoftAP + DHCP server.
+- `wifi_web.c/.h` — small HTTP server + WebSocket status feed on port 80.
 - `dhcpserver.c/.h` — MicroPython DHCP server used by the hotspot.
 - `lwipopts.h` — trimmed lwIP configuration.
 - `CMakeLists.txt`, `build.sh` — Pico SDK build. The RAM window is relocated
@@ -114,8 +115,11 @@ screens.
 - USB Companion Link keeps working; `WIFI ...` commands are forwarded to the
   module and replies are relayed back.
 - Hotspot mode serves the companion protocol on `192.168.4.1:2323`.
+- A small HTTP server on port 80 serves `http://192.168.4.1/` (status page),
+  `/api/status` and a WebSocket status feed on `/ws`.
 - SD listings and uploads over WiFi (`FS LS`, `FS PUT`) are forwarded to the
-  launcher and answered through the RPC rings.
+  launcher and answered through the RPC rings. Uploaded long names are
+  shortened to 8.3 and the saved path is returned.
 
 ## Current limits
 

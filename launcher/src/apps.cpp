@@ -20,6 +20,9 @@
 #include "keyboard.h"
 #include "rubber_ducky.h"
 #include "store_net.h"
+#if LAUNCHER_HAS_COMPANION
+#include "companion.h"
+#endif
 
 extern FRAMETYPE ALIGNED FrameBuf[FRAMESIZE];
 
@@ -345,11 +348,45 @@ static void AppFrame(const char* title, const char* footer)
     if (footer) DrawText(footer, 20, APPS_FOOT_Y, g_theme.menu_dim);
 }
 
+// Draw wrapped text. Returns the number of lines used.
+static int AppTextWrap(const char* text, int x, int y, int line_h,
+                       int max_lines, u16 color)
+{
+    const int max_chars = (WIDTH - 2 * x) / FONTW;
+    int line = 0;
+    const char* p = text;
+    if (!text || max_chars < 4) return 0;
+
+    while (*p && line < max_lines)
+    {
+        while (*p == ' ' || *p == '\n' || *p == '\r') p++;
+        if (!*p) break;
+        int take = 0;
+        while (p[take] && p[take] != '\n' && p[take] != '\r' && take < max_chars)
+            take++;
+        char buf[40];
+        if (take > (int)sizeof(buf) - 1) take = (int)sizeof(buf) - 1;
+        memcpy(buf, p, (u32)take);
+        buf[take] = 0;
+        DrawText(buf, x, y + line * line_h, color);
+        line++;
+        p += take;
+    }
+    return line;
+}
+
+static void AppServicePoll(void)
+{
+#if LAUNCHER_HAS_COMPANION
+    CompanionPoll();
+#endif
+}
+
 static void AppMessage(const char* l1, const char* l2)
 {
     AppFrame("APPS", "X: back");
-    DrawText(l1, 20, 96, g_theme.menu_text);
-    if (l2) DrawText(l2, 20, 118, g_theme.menu_dim);
+    int lines = AppTextWrap(l1, 20, 86, 12, 4, g_theme.menu_text);
+    if (l2) AppTextWrap(l2, 20, 86 + lines * 12 + 4, 12, 3, g_theme.menu_dim);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(40);
 }
@@ -400,7 +437,21 @@ static void AppDrawList(const char* title, const char* footer,
         if (sel)
             DrawRect(24, y - 2, WIDTH - 48, FONTH + 4, g_theme.menu_hl);
         DrawText(sel ? ">" : " ", 28, y, sel ? g_theme.menu_sel : g_theme.menu_dim);
-        DrawText(rows[i], 42, y, col);
+        char label[34];
+        int ln = (int)StrLen(rows[i]);
+        if (ln > 30)
+        {
+            memcpy(label, rows[i], 28);
+            label[28] = '.';
+            label[29] = '.';
+            label[30] = 0;
+        }
+        else
+        {
+            memcpy(label, rows[i], (u32)ln);
+            label[ln] = 0;
+        }
+        DrawText(label, 42, y, col);
     }
 
     if (count > APPS_VISIBLE)
@@ -772,6 +823,7 @@ static void AppsFromSdRun(void)
 
     while (1)
     {
+        AppServicePoll();
         int k = AppListKey(&selected, count);
         if (k == -1) continue;
         if (k == -2)
@@ -1079,6 +1131,7 @@ static void AppsOnlineRun(void)
 
     while (1)
     {
+        AppServicePoll();
         u8 k = KeyGet();
         if (k == NOKEY) { WaitMs(30); continue; }
 
@@ -1101,7 +1154,7 @@ static void AppsOnlineRun(void)
         else if (k == KEY_A)
         {
             AppFrame("STORE ONLINE", "Downloading...");
-            DrawText(g_store[selected].name, 20, 100, g_theme.menu_text);
+            AppTextWrap(g_store[selected].name, 20, 84, 12, 3, g_theme.menu_text);
             DispUpdate();
 
             if (StoreHttpDownload(&g_store[selected]))
@@ -1131,6 +1184,7 @@ static void AppsStoreRun(void)
 
     while (1)
     {
+        AppServicePoll();
         int k = AppListKey(&selected, 2);
         if (k == -1) continue;
         if (k == -2)
@@ -1474,8 +1528,8 @@ static Bool AppConfigSave(const char* id)
 static Bool AppConfirm(const char* l1, const char* l2)
 {
     AppFrame("APPS", "A: yes   X: no");
-    DrawText(l1, 20, 96, g_theme.menu_text);
-    if (l2) DrawText(l2, 20, 118, g_theme.menu_dim);
+    int lines = AppTextWrap(l1, 20, 86, 12, 4, g_theme.menu_text);
+    if (l2) AppTextWrap(l2, 20, 86 + lines * 12 + 4, 12, 3, g_theme.menu_dim);
     DispUpdate();
 
     while (1)
@@ -1702,6 +1756,7 @@ Bool AppOpenWithRun(const char* path)
 
     while (1)
     {
+        AppServicePoll();
         u8 k = KeyGet();
         if (k == NOKEY) { WaitMs(30); continue; }
 
@@ -1746,6 +1801,7 @@ static void AppManagerRun(const AppEntry* e)
 
     while (1)
     {
+        AppServicePoll();
         AppDrawList("MANAGE APP", "A: select  X: back",
                     labels, total, selected, NULL);
 
@@ -1936,6 +1992,7 @@ void AppsMenuRun(void)
 
     while (1)
     {
+        AppServicePoll();
         int k = AppListKey(&selected, total);
         if (k == -1) continue;
         if (k == -2)

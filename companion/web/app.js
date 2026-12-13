@@ -322,12 +322,12 @@ async function uploadFiles(files) {
   for (const f of files) {
     const target = joinPath(state.sdPath, f.name);
     try {
-      await api(`/api/sd/upload?source=${state.sdSource}&path=${encodeURIComponent(target)}`, {
+      const up = await api(`/api/sd/upload?source=${state.sdSource}&path=${encodeURIComponent(target)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream' },
         body: f,
       });
-      toast(`Uploaded ${f.name}`);
+      toast(`Uploaded ${up && up.path ? up.path : f.name}`);
     } catch (e) {
       toast(`${f.name}: ${e.message}`, true);
     }

@@ -128,13 +128,16 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
   networks. The newest is mirrored to `/wifi.cnf` for the ESP32 bridge.
 - **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
+- While WiFi is running, `http://192.168.4.1/` serves a small status page and
+  `/ws` provides a WebSocket status feed.
 
 ### Companion uploads without a card reader
 
 Install the companion app on a phone/PC, connect it over USB or the hotspot,
 then choose **PicoPad** as the SD source. The SD tab can list folders and
 upload files straight to the card. This uses the `FS` commands over the
-companion link; no SAF folder or card reader is needed.
+companion link; no SAF folder or card reader is needed. Long names are
+shortened to 8.3, and the saved name is shown after the upload.
 
 ### Notes
 

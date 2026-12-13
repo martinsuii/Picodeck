@@ -16,6 +16,9 @@
 #include "apps.h"
 #include "keyboard.h"
 #include "text_editor.h"
+#if LAUNCHER_HAS_COMPANION
+#include "companion.h"
+#endif
 
 #define FM_MAX       64
 #define FM_NAME_LEN  32
@@ -343,6 +346,9 @@ void FileManagerRun(void)
 
     while (1)
     {
+#if LAUNCHER_HAS_COMPANION
+        CompanionPoll();
+#endif
         if (need_reload)
         {
             if (FmLoad(g_fm_path) < 0)

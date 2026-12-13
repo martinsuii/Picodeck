@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.3</span>
+  <span class="version">v1.0.4</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.3</span></div>
+      <div>PicoDeck <span>v1.0.4</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -180,12 +180,15 @@ button returns to the launcher.</p>
   networks. The newest is mirrored to <code>/wifi.cnf</code> for the ESP32 bridge.</li>
 <li><strong>Companion hotspot</strong> starts an AP-only hotspot (<code>PicoPad</code> / <code>picodeck</code>) at
   <code>192.168.4.1</code>. It stays on in the background after you leave the menu.</li>
+<li>While WiFi is running, <code>http://192.168.4.1/</code> serves a small status page and
+  <code>/ws</code> provides a WebSocket status feed.</li>
 </ul>
 <h3 id="companion-uploads-without-a-card-reader">Companion uploads without a card reader<a class="headerlink" href="#companion-uploads-without-a-card-reader" title="Permanent link"></a></h3>
 <p>Install the companion app on a phone/PC, connect it over USB or the hotspot,
 then choose <strong>PicoPad</strong> as the SD source. The SD tab can list folders and
 upload files straight to the card. This uses the <code>FS</code> commands over the
-companion link; no SAF folder or card reader is needed.</p>
+companion link; no SAF folder or card reader is needed. Long names are
+shortened to 8.3, and the saved name is shown after the upload.</p>
 <h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link"></a></h3>
 <ul>
 <li>The launcher keeps the module running when you launch an app.</li>
@@ -448,7 +451,7 @@ card first, so a crash before the app initialised the SD can still be saved.</p>
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.3</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.4</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

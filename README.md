@@ -70,7 +70,7 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.4.0). The launcher stays on core 0.
+  (`wifi_module`, currently 1.4.1). The launcher stays on core 0.
 - WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
   `192.168.4.1`). It runs in the background after starting and exposes the
@@ -85,6 +85,8 @@ launcher, tool box and small app computer.
   `PicoPad` (password `picodeck`) and the companion connects to
   `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi icon
   while the companion host is running.
+- The module also serves a small HTTP page at `http://192.168.4.1/` and a
+  WebSocket status feed at `/ws`; file uploads still use the companion link.
 - Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
@@ -214,6 +216,11 @@ accounts from one token.
 SD uploads over the USB/WiFi companion link, the PicoPad SD source in the
 companion, and the background companion smiley icon.
 
+**1.0.4** fixes HTTP downloads with keep-alive servers (app store), adds
+8.3 filename handling and wrap/clip for long app text, adds the module HTTP
+page/WebSocket status server, and polls the companion service from more
+screens.
+
 ## Flash layout (1 MB default)
 
 ```
@@ -256,7 +263,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.4.0.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.4.1.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps

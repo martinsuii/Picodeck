@@ -223,6 +223,8 @@ OK 245760
 - `.` ends the upload.
 - `ERR create`, `ERR full`, `ERR data`, `ERR size`, `ERR write` are possible.
 - Parent folders are created automatically.
+- Long file names are shortened to 8.3 (uppercase, 8-char base, 3-char extension).
+- `OK` includes the saved path: `OK <bytes> <path>`.
 - A second upload while one is active returns `ERR busy`.
 
 ### `FS RM <path>`
@@ -253,6 +255,19 @@ HOTSPOT 2 0 192.168.4.1 PicoPad
 
 Fields: state (`0` off, `1` starting, `2` up, `3` error), associated stations,
 IP, SSID.
+
+### Module HTTP server
+
+The WiFi module also listens on port 80 when it is running:
+
+| Request | Meaning |
+| --- | --- |
+| `GET /` | small status page |
+| `GET /api/status` | JSON WiFi/hotspot/battery/clients |
+| `GET /ws` | WebSocket status feed |
+
+This server is for status and diagnostics. File listing and upload stay on
+the companion TCP port `2323`.
 
 ### `REBOOT`
 
