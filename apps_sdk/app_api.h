@@ -13,6 +13,7 @@
 
 #include <stdint.h>
 #include "../app_shared.h"
+#include "../wifi_module/wifi_shared.h"
 
 #define APP_API_VERSION_STR  "1"
 
@@ -123,5 +124,57 @@ int  AppNetState(int sock);              // 0 idle,1 dns,2 connecting,3 open,4 c
 int  AppNetSend(int sock, const void* data, int len);   // 0 ok, negative error
 int  AppNetRecv(int sock, void* buf, int max);          // bytes, 0 none, negative error
 void AppNetClose(int sock);
+
+// --- game host: HTTP + WebSocket over the native hotspot (module >= 1.5.0)
+// The module serves the embedded client page and broadcasts JSON snapshots.
+// If no hotspot is up, AppHostStart starts the native SoftAP with ssid/pass;
+// ask for APP_PERM_NETWORK first. If the launcher's hotspot is already up it
+// is reused and ssid/pass are ignored. `html` points at the client page
+// (usually a blob in app flash); `snap` is a RAM buffer of at least
+// `stride * 4` bytes; `conns` is WIFI_HOST_CONN_BYTES of app RAM used for the
+// connection table. Returns 0, or a negative error. AppHostState() reports
+// progress.
+int  AppHostStart(const char* ssid, const char* pass,
+                  const void* html, uint32_t html_len,
+                  void* snap, uint32_t stride, uint32_t max,
+                  void* conns, uint32_t conns_bytes);
+void AppHostStop(void);
+
+int  AppHostFeatures(void);   // bit0 = host supported
+int  AppHostState(void);      // 0 off, 1 starting, 2 running, 3 error
+int  AppHostClients(void);    // bitmask of connected WebSocket slots
+const char* AppHostIp(void);  // dotted address, "" when not hosting
+const char* AppHostSsid(void);
+
+// Close the player's socket (module also bans the IP for 60 seconds).
+void AppHostKick(int slot);
+
+// Queue one JSON text frame for every connected player.
+// Returns 0, -1 when no module, -3 when the snapshot ring is full.
+int  AppHostBroadcast(const char* json);
+
+// 1 when the module has picked up the newest broadcast (host_snap_ack has
+// caught up with host_snap_seq). Use it to avoid overwriting a control
+// message before the module has seen it.
+int  AppHostSynced(void);
+
+// Pop one connect/disconnect event. Returns 1 when out was filled.
+#define APP_HOST_EV_CONNECT     1
+#define APP_HOST_EV_DISCONNECT  2
+typedef struct {
+    int  type;      // APP_HOST_EV_*
+    int  slot;      // WebSocket slot 0..2
+    char ip[16];
+} AppHostEvent;
+int  AppHostPollEvent(AppHostEvent* out);
+
+// Pop one text frame sent by a player. Returns 1 when out was filled.
+#define APP_HOST_IN_MAX  120
+typedef struct {
+    int  slot;
+    int  len;
+    char data[APP_HOST_IN_MAX + 1];
+} AppHostInput;
+int  AppHostReadInput(AppHostInput* out);
 
 #endif // _APP_API_H

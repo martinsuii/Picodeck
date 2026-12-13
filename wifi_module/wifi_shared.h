@@ -14,6 +14,28 @@
 #define WIFI_REP_SLOTS  8
 #define WIFI_LINE_MAX   160
 
+// Game host (AP + HTTP/WebSocket server). Event and input rings are shared
+// between the module and the app without going through the companion line
+// protocol, so 30 Hz player input does not starve the status ring.
+#define WIFI_HOST_EV_SLOTS  6
+#define WIFI_HOST_IN_SLOTS  8
+#define WIFI_HOST_IN_MAX    120
+#define WIFI_HOST_CONN_BYTES 4096u   // app-owned connection table for the host
+#define WIFI_HOST_CONN_HDR   16u     // magic + generation at the start of the table
+#define WIFI_HOST_CONN_MAGIC 0x4B474850u // "PHGK"
+
+typedef struct {
+    uint8_t type;        // 1 = connected, 2 = disconnected
+    uint8_t slot;        // WebSocket slot 0..2
+    char    ip[16];
+} wifi_host_ev_t;
+
+typedef struct {
+    uint8_t slot;
+    uint8_t len;
+    char    data[WIFI_HOST_IN_MAX + 1];   // NUL-terminated text frame
+} wifi_host_in_t;
+
 typedef struct {
     volatile uint32_t magic;      // module writes WIFI_HDR_MAGIC when ready
     volatile uint32_t ready;
@@ -83,6 +105,29 @@ typedef struct {
     volatile uint32_t cred_ack;
     volatile char     cred_ssid[33];
     volatile char     cred_pass[65];
+
+    // ---------------------------------------------------------------------
+    // Game host (module >= 1.5.0). Append-only: the launcher only reads the
+    // fields above, and older apps never look here. The AP itself is the
+    // native hotspot above; these fields add the HTTP/WebSocket server.
+    // ---------------------------------------------------------------------
+    volatile uint32_t host_features;     // bit0 = HTTP/WebSocket host
+    volatile uint32_t host_state;        // 0 off, 1 starting, 2 running, 3 error
+    volatile uint32_t host_clients;      // bitmask of connected WebSocket slots
+    volatile uint32_t host_snap_seq;     // app increments after writing a snapshot
+    volatile uint32_t host_snap_ack;     // module: highest seq it has started sending
+    volatile uint32_t host_snap_len;     // current snapshot length
+    volatile uint32_t host_snap_addr;    // base of the snapshot ring (app RAM)
+    volatile uint32_t host_snap_stride;// bytes per snapshot slot (app RAM)
+    volatile uint32_t host_snap_max;     // largest snapshot the app will write
+    volatile uint32_t host_in_head, host_in_tail;
+    volatile uint32_t host_ev_head, host_ev_tail;
+    volatile uint32_t host_html_addr;    // client page in app flash (XIP)
+    volatile uint32_t host_html_len;
+    volatile char host_ip[16];
+    volatile char host_ssid[33];
+    wifi_host_ev_t host_ev[WIFI_HOST_EV_SLOTS];
+    wifi_host_in_t host_in[WIFI_HOST_IN_SLOTS];
 } wifi_shared_t;
 
 #define WIFI_NET_SOCKETS   2
@@ -92,6 +137,8 @@ typedef struct {
 
 #define WIFI_NET_FEATURE_SOCKETS  1u
 #define WIFI_FEATURE_HOTSPOT      1u
+#define WIFI_HOST_FEATURE_HOST    1u
+#define WIFI_PROTO_VERSION_STR    "1.5.0"
 
 #define WIFI_HTTP_BUF_ADDR  0x20038000u
 #define WIFI_HTTP_BUF_SIZE  0x1000u
