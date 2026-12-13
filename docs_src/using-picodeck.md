@@ -36,17 +36,9 @@ still leaves a working recovery menu.
 
 ## First boot
 
-If the SD card contains `FRESH.TXT` or `.fresh`, PicoDeck shows a short tour:
-
-1. Welcome / card is ready
-2. **Apps** — custom apps
-3. **Arcade** — MakeCode Arcade games
-4. **Themes** — `.thm` themes
-5. **Backups / Conf** — backups and configuration
-6. Done
-
-`A` advances, `X` skips. The marker is deleted afterwards so the tour only
-appears once.
+The first-boot tour is omitted from the release build to fit the launcher
+region. The folders are: **Apps**, **Arcade**, **Themes**, **Backups** and
+**Conf**.
 
 If no SD card is inserted, the launcher shows a warning and carries on. WiFi
 and the built-in tools still work, but games, themes and apps need the card.
@@ -63,7 +55,7 @@ and the built-in tools still work, but games, themes and apps need the card.
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
-/FRESH.TXT, /.fresh    first-boot tour marker
+/FRESH.TXT, /.fresh    first-boot marker (compatibility)
 /wifi.cnf              newest WiFi network (two lines, ESP32-compatible)
 /wifi_networks.cnf     up to 16 saved WiFi networks, newest first
 /wifi_module.uf2       native WiFi module for auto-install

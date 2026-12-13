@@ -545,32 +545,9 @@ static Bool WifiStoreWrite(const WifiSavedNet* nets, int count)
 
     sFile f;
     FileInit(&f);
-    FileDelete(WIFI_STORE_TMP);
-    if (FileCreate(&f, WIFI_STORE_TMP))
-    {
-        WifiStoreBody(&f, nets, count);
-        FileClose(&f);
-        FileDelete(WIFI_STORE_PATH);
-        if (!FileMove(WIFI_STORE_TMP, WIFI_STORE_PATH))
-        {
-            // FileMove can fail on some FAT paths; write the final file direct.
-            FileInit(&f);
-            if (FileCreate(&f, WIFI_STORE_PATH))
-            {
-                WifiStoreBody(&f, nets, count);
-                FileClose(&f);
-            }
-            FileDelete(WIFI_STORE_TMP);
-        }
-    }
-    else
-    {
-        // Last resort: overwrite in place.
-        FileInit(&f);
-        if (!FileCreate(&f, WIFI_STORE_PATH)) return False;
-        WifiStoreBody(&f, nets, count);
-        FileClose(&f);
-    }
+    if (!FileCreate(&f, WIFI_STORE_PATH)) return False;
+    WifiStoreBody(&f, nets, count);
+    FileClose(&f);
 
     u8 a = GetFileAttr(WIFI_STORE_PATH);
     SetFileAttr(WIFI_STORE_PATH, (u8)(a | ATTR_HID));
@@ -600,53 +577,6 @@ static void WifiImportLegacy(WifiSavedNet* nets, int* count, int max)
         (*count)++;
     }
 
-    // /wifi.cfg (ssid= / pass=) is the older native seed file.
-    sFile f;
-    FileInit(&f);
-    if ((*count < max) && (FileOpen(&f, "/wifi.cfg") || FileOpen(&f, "/WIFI.CFG")))
-    {
-        char buf[256];
-        u32 n = FileRead(&f, buf, sizeof(buf) - 1);
-        FileClose(&f);
-        buf[n] = 0;
-        ssid[0] = 0;
-        pass[0] = 0;
-        char* p = buf;
-        while (*p)
-        {
-            char* eol = p;
-            while (*eol && *eol != '\n' && *eol != '\r') eol++;
-            char save = *eol;
-            *eol = 0;
-            if (strncmp(p, "ssid=", 5) == 0)
-            {
-                strncpy(ssid, p + 5, sizeof(ssid) - 1);
-                ssid[sizeof(ssid) - 1] = 0;
-            }
-            else if (strncmp(p, "pass=", 5) == 0)
-            {
-                strncpy(pass, p + 5, sizeof(pass) - 1);
-                pass[sizeof(pass) - 1] = 0;
-            }
-            *eol = save;
-            p = eol;
-            while (*p == '\r' || *p == '\n') p++;
-        }
-        if (ssid[0])
-        {
-            Bool dup = False;
-            for (int i = 0; i < *count; i++)
-                if (!strcmp(nets[i].ssid, ssid)) dup = True;
-            if (!dup)
-            {
-                strncpy(nets[*count].ssid, ssid, sizeof(nets[*count].ssid) - 1);
-                nets[*count].ssid[sizeof(nets[*count].ssid) - 1] = 0;
-                strncpy(nets[*count].pass, pass, sizeof(nets[*count].pass) - 1);
-                nets[*count].pass[sizeof(nets[*count].pass) - 1] = 0;
-                (*count)++;
-            }
-        }
-    }
 }
 
 static void WifiEnsureStore(void)

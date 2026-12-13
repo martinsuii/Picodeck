@@ -165,8 +165,8 @@ launcher, tool box and small app computer.
   /.fresh     same marker for PCs
   ```
 
-- If `FRESH.TXT` or `.fresh` exists at boot, a short 6-page tutorial explains
-  the folders; it deletes the marker when finished.
+- `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
+  omitted from the release build to stay inside the 108 KB launcher region.
 
 ### Themes and tools
 

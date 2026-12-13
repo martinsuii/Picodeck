@@ -1136,7 +1136,9 @@ void MenuRun(void)
         while (KeyGet() != NOKEY) WaitMs(20);
     }
 
-    ShowFirstBootTutorial();
+    // First-boot tutorial is disabled to keep the release inside the 108 KB
+    // launcher region. The SD layout is documented in the companion/docs.
+    // ShowFirstBootTutorial();
 
     // Start the native WiFi module (no-op when not installed) and seed it
     // from /wifi.cfg. Retried on the status tick if the radio is still loading.
