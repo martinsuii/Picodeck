@@ -20,7 +20,7 @@ step and no separate app.
 - `wifi_shared.h` — shared status block, credential slot and command/reply
   rings (included by both the module and the launcher).
 - `wifi_ap.c/.h` — AP-only SoftAP + DHCP server.
-- `wifi_web.c/.h` — small HTTP server + WebSocket status feed on port 80.
+- `wifi_web.c/.h` — native HTTP + WebSocket server on port 80: status page, `/api/status`, `/ws`; switches to the app game host on request.
 - `dhcpserver.c/.h` — MicroPython DHCP server used by the hotspot.
 - `lwipopts.h` — trimmed lwIP configuration.
 - `CMakeLists.txt`, `build.sh` — Pico SDK build. The RAM window is relocated
@@ -102,6 +102,24 @@ re-enables station mode and reconnects the last saved network. DHCP is built
 in. TCP 2323 is reachable at `192.168.4.1`; the companion's FS commands are
 forwarded to core 0 over the shared rings.
 
+## Game host (module 1.5.0)
+
+```
+HOST SET <page> <page_len> <snap> <stride> <max> <conns> <conns_len>
+HOST START MyPicoPad|MyPassword
+HOST KICK 1
+HOST STOP
+HOST STATUS   -> HOST 2 0 192.168.4.1
+```
+
+The native port-80 server is reused: when idle it serves the status page and
+`/api/status`; the HOST commands switch it to the app's page and a three-slot
+game WebSocket. `HOST START` reuses an already-running hotspot (the launcher's
+companion AP) and only starts one with the supplied SSID/password when none is
+up. The app provides the HTML page and the snapshot/connection tables in app
+RAM; the module reads the page from flash and broadcasts the newest snapshot
+to three WebSocket slots. See `wifi_web.h`.
+
 If the module is not installed, the menu falls back to the old ESP32 bridge
 screens.
 
@@ -115,7 +133,7 @@ screens.
 - USB Companion Link keeps working; `WIFI ...` commands are forwarded to the
   module and replies are relayed back.
 - Hotspot mode serves the companion protocol on `192.168.4.1:2323`.
-- A small HTTP server on port 80 serves `http://192.168.4.1/` (status page),
+- The native HTTP server on port 80 serves `http://192.168.4.1/` (status page),
   `/api/status` and a WebSocket status feed on `/ws`.
 - SD listings and uploads over WiFi (`FS LS`, `FS PUT`) are forwarded to the
   launcher and answered through the RPC rings. Uploaded long names are

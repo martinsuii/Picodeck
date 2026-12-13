@@ -1100,3 +1100,193 @@ const char* AppHotspotSsid(void)
     }
     return g_hotspot_ssid;
 }
+
+// ---------------------------------------------------------------------------
+// Game host (module >= 1.5.0)
+// ---------------------------------------------------------------------------
+
+static char g_host_ip[16];
+static char g_host_ssid[33];
+
+static void HostCopyStr(const volatile char* src, char* dst, int max)
+{
+    int i = 0;
+    for (; i < max - 1; i++)
+    {
+        dst[i] = (char)src[i];
+        if (!dst[i]) return;
+    }
+    dst[max - 1] = 0;
+}
+
+int AppHostFeatures(void)
+{
+    wifi_shared_t* sh = Sh();
+    return sh ? (int)sh->host_features : 0;
+}
+
+int AppHostState(void)
+{
+    wifi_shared_t* sh = Sh();
+    return sh ? (int)sh->host_state : 0;
+}
+
+int AppHostClients(void)
+{
+    wifi_shared_t* sh = Sh();
+    return sh ? (int)sh->host_clients : 0;
+}
+
+const char* AppHostIp(void)
+{
+    wifi_shared_t* sh = Sh();
+    g_host_ip[0] = 0;
+    if (sh) HostCopyStr(sh->host_ip, g_host_ip, sizeof(g_host_ip));
+    return g_host_ip;
+}
+
+const char* AppHostSsid(void)
+{
+    wifi_shared_t* sh = Sh();
+    g_host_ssid[0] = 0;
+    if (sh) HostCopyStr(sh->host_ssid, g_host_ssid, sizeof(g_host_ssid));
+    return g_host_ssid;
+}
+
+int AppHostStart(const char* ssid, const char* pass,
+                 const void* html, uint32_t html_len,
+                 void* snap, uint32_t stride, uint32_t max,
+                 void* conns, uint32_t conns_bytes)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh) return -1;
+    if (!ssid || !ssid[0] || !html || !html_len || !snap || !conns) return -2;
+    if (!stride || !max || stride < max) return -2;
+    if (conns_bytes < WIFI_HOST_CONN_BYTES) return -2;
+
+    // Mark the table as live. The module checks this every poll; if the app
+    // exits or crashes and the launcher restores its RAM, the magic is gone
+    // and the module stops the host instead of touching launcher memory.
+    volatile uint32_t* connhdr = (volatile uint32_t*)conns;
+    connhdr[0] = WIFI_HOST_CONN_MAGIC;
+    connhdr[1] = connhdr[1] + 1;
+
+    char line[WIFI_LINE_MAX];
+    char num[16];
+
+    strcpy(line, "HOST SET ");
+    DecUNum(num, (u32)(uint32_t)(uintptr_t)html, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, html_len, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, (u32)(uint32_t)(uintptr_t)snap, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, stride, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, max, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, (u32)(uint32_t)(uintptr_t)conns, 0);
+    strcat(line, num); strcat(line, " ");
+    DecUNum(num, conns_bytes, 0);
+    strcat(line, num);
+    if (!WifiSend(line)) return -3;
+
+    strcpy(line, "HOST START ");
+    int at = (int)strlen(line);
+    for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 2; i++) line[at++] = ssid[i];
+    line[at++] = '|';
+    if (pass)
+        for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = pass[i];
+    line[at] = 0;
+    if (!WifiSend(line)) return -3;
+    return 0;
+}
+
+void AppHostStop(void)
+{
+    WifiSend("HOST STOP");
+}
+
+void AppHostKick(int slot)
+{
+    char line[24];
+    char num[8];
+    strcpy(line, "HOST KICK ");
+    DecUNum(num, (u32)slot, 0);
+    strcat(line, num);
+    WifiSend(line);
+}
+
+int AppHostBroadcast(const char* json)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh || !json) return -1;
+
+    u32 len = (u32)strlen(json);
+    u32 stride = sh->host_snap_stride;
+    u32 max = sh->host_snap_max;
+    u32 addr = sh->host_snap_addr;
+    if (!stride || !addr || len > max || len > stride) return -2;
+
+    u32 seq = sh->host_snap_seq;
+    u32 ack = sh->host_snap_ack;
+    if (seq - ack >= 4) return -3;     // all four buffers still in flight
+
+    // The published sequence number is seq+1, and the module reads the slot
+    // (host_snap_seq & 3). Write the slot that the new sequence will name.
+    char* base = (char*)(uintptr_t)(addr + ((seq + 1u) & 3u) * stride);
+    memcpy(base, json, len);
+    __asm volatile ("dmb" ::: "memory");
+    sh->host_snap_len = len;
+    __asm volatile ("dmb" ::: "memory");
+    sh->host_snap_seq = seq + 1;
+    return 0;
+}
+
+int AppHostSynced(void)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh) return 1;
+    uint32_t seq = sh->host_snap_seq;
+    uint32_t ack = sh->host_snap_ack;
+    return (int32_t)(ack - seq) >= 0;
+}
+
+int AppHostPollEvent(AppHostEvent* out)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh || !out) return 0;
+
+    u32 tail = sh->host_ev_tail;
+    if (tail == sh->host_ev_head) return 0;
+
+    const wifi_host_ev_t* e = &sh->host_ev[tail % WIFI_HOST_EV_SLOTS];
+    out->type = e->type;
+    out->slot = e->slot;
+    HostCopyStr(e->ip, out->ip, sizeof(out->ip));
+
+    __asm volatile ("dmb" ::: "memory");
+    sh->host_ev_tail = tail + 1;
+    return 1;
+}
+
+int AppHostReadInput(AppHostInput* out)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh || !out) return 0;
+
+    u32 tail = sh->host_in_tail;
+    if (tail == sh->host_in_head) return 0;
+
+    const wifi_host_in_t* e = &sh->host_in[tail % WIFI_HOST_IN_SLOTS];
+    out->slot = e->slot;
+    int n = e->len;
+    if (n > APP_HOST_IN_MAX) n = APP_HOST_IN_MAX;
+    out->len = n;
+    for (int i = 0; i < n; i++) out->data[i] = e->data[i];
+    out->data[n] = 0;
+
+    __asm volatile ("dmb" ::: "memory");
+    sh->host_in_tail = tail + 1;
+    return 1;
+}

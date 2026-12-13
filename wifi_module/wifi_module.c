@@ -43,7 +43,7 @@
 #include "wifi_web.h"
 
 #define LINK_PORT 2323
-#define MODULE_VERSION "1.4.1"
+#define MODULE_VERSION "1.5.0"
 
 // ---------------------------------------------------------------------------
 // startup without crt0
@@ -892,6 +892,24 @@ static void net_send(int s, uint32_t len)
 // protocol
 // ---------------------------------------------------------------------------
 
+static uint32_t take_u32(const char **pp)
+{
+    char *end = NULL;
+    uint32_t v = (uint32_t)strtoul(*pp, &end, 10);
+    if (end == *pp) return 0;
+    *pp = end;
+    while (**pp == ' ') (*pp)++;
+    return v;
+}
+
+static void sta_reconnect(void)
+{
+    if (g_ssid[0]) {
+        cyw43_arch_wifi_connect_async(g_ssid, g_pass, CYW43_AUTH_WPA2_AES_PSK);
+        g_connected_once = true;
+    }
+}
+
 static void handle_line(const char *raw, struct tcp_pcb *pcb)
 {
     char line[WIFI_LINE_MAX];
@@ -1164,10 +1182,92 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         return;
     }
 
+    if (!strncmp(line, "HOST SET ", 9)) {
+        const char *p = line + 9;
+        uint32_t a = take_u32(&p);
+        uint32_t l = take_u32(&p);
+        uint32_t s = take_u32(&p);
+        uint32_t st = take_u32(&p);
+        uint32_t m = take_u32(&p);
+        uint32_t ca = take_u32(&p);
+        uint32_t cb = take_u32(&p);
+        if (!a || !l || !s || !st || !m || !ca || !cb) {
+            reply(pcb, "ERR args");
+            return;
+        }
+        wifi_web_host_set_html(a, l);
+        wifi_web_host_set_snapshot(s, st, m);
+        wifi_web_host_set_conns(ca, cb);
+        reply(pcb, "OK");
+        return;
+    }
+
+    if (!strncmp(line, "HOST START", 10)) {
+        if (wifi_web_host_active()) {
+            reply(pcb, "ERR busy");
+            return;
+        }
+        const char *arg = line + 10;
+        while (*arg == ' ') arg++;
+        const char *bar = strchr(arg, '|');
+        size_t sl = bar ? (size_t)(bar - arg) : strlen(arg);
+        if (sl == 0 || sl >= 33) {
+            reply(pcb, "ERR ssid");
+            return;
+        }
+        char ssid[33];
+        memcpy(ssid, arg, sl);
+        ssid[sl] = 0;
+        const char *pass = bar ? bar + 1 : "";
+        if (wifi_web_host_start(ssid, pass) != 0) {
+            if (!wifi_ap_active()) {
+                cyw43_arch_enable_sta_mode();
+                sta_reconnect();
+            }
+            status_publish();
+            reply(pcb, "ERR start");
+            return;
+        }
+        status_publish();
+        reply(pcb, "OK hosting 192.168.4.1");
+        return;
+    }
+
+    if (!strcmp(line, "HOST STOP")) {
+        if (wifi_web_host_active()) {
+            wifi_web_host_stop();
+            if (!wifi_ap_active()) {
+                cyw43_arch_enable_sta_mode();
+                sta_reconnect();
+            }
+            status_publish();
+        }
+        sh->host_state = 0;
+        reply(pcb, "OK stopped");
+        return;
+    }
+
+    if (!strncmp(line, "HOST KICK ", 10)) {
+        wifi_web_host_kick(atoi(line + 10));
+        status_publish();
+        reply(pcb, "OK kicked");
+        return;
+    }
+
+    if (!strcmp(line, "HOST STATUS")) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "HOST %u %lu %s",
+                 (unsigned)sh->host_state, (unsigned long)sh->host_clients,
+                 wifi_web_host_active() ? wifi_web_host_ip() : "-");
+        reply(pcb, buf);
+        return;
+    }
+
     if (!strcmp(line, "HELP") || !strcmp(line, "?")) {
         reply(pcb, "PING | INFO | STATUS | WIFI STATUS");
         reply(pcb, "WIFI SCAN | WIFI CONNECT ssid|pass | WIFI CLEAR");
         reply(pcb, "HOTSPOT START ssid|pass | HOTSPOT STOP | HOTSPOT STATUS");
+        reply(pcb, "HOST SET ... | HOST START ssid|pass | HOST STOP | HOST KICK n | HOST STATUS");
         reply(pcb, "FS ... | APPS | THEMES | LAUNCH | REBOOT | BOOTSEL");
         reply(pcb, "LINK STATUS | HELP");
         return;
@@ -1513,7 +1613,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010401u;   // 1.4.1
+    WIFI_SHARED->version = 0x010500u;   // 1.5.0
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();
@@ -1538,6 +1638,22 @@ void wifi_module_start(void)
     sh->http_code = 0;
     sh->http_err = 0;
     sh->net_features = 0;
+    sh->host_features = WIFI_HOST_FEATURE_HOST;
+    sh->host_state = 0;
+    sh->host_clients = 0;
+    sh->host_snap_seq = 0;
+    sh->host_snap_ack = 0;
+    sh->host_snap_len = 0;
+    sh->host_snap_addr = 0;
+    sh->host_snap_stride = 0;
+    sh->host_snap_max = 0;
+    sh->host_in_head = sh->host_in_tail = 0;
+    sh->host_ev_head = sh->host_ev_tail = 0;
+    sh->host_html_addr = 0;
+    sh->host_html_len = 0;
+    sh->host_ip[0] = 0;
+    sh->host_ssid[0] = 0;
+
     sh->ap_state = 0;
     sh->ap_up = 0;
     sh->ap_clients = 0;
@@ -1598,7 +1714,6 @@ void wifi_module_start(void)
 
     for (;;) {
         cyw43_arch_poll();
-
         // Fallback: some CYW43 builds drop the final scan callback. The
         // driver clears wifi_scan_state when the scan is really finished.
         if (scan_running && !cyw43_wifi_scan_active(&cyw43_state)) {
@@ -1611,6 +1726,7 @@ void wifi_module_start(void)
         if (sh->shutdown_req) {
             if (http_active) http_abort(-7);
             for (int i = 0; i < NET_SOCKS; i++) net_close(i);
+            if (wifi_web_host_active()) wifi_web_host_stop();
             if (wifi_ap_active()) wifi_ap_stop();
             wifi_web_stop();
             server_stop();

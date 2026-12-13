@@ -21,7 +21,7 @@ target_compile_definitions(wifi_module PRIVATE
     PICO_STACK_SIZE=0
     PICO_CORE1_STACK_SIZE=0
     PICO_PANIC_FUNCTION=wifi_panic
-    PICO_HEAP_SIZE=0x100
+    PICO_HEAP_SIZE=0x0
 )
 
 # RAM lives in the reserved 36 KB window; core 1 has its own stack in SCRATCH_Y.
