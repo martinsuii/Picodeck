@@ -96,6 +96,15 @@ Bool NativeWifiStart(void)
     g_sh->http_code = 0;
     g_sh->http_err = 0;
     g_sh->net_features = 0;
+    g_sh->ap_state = 0;
+    g_sh->ap_up = 0;
+    g_sh->ap_clients = 0;
+    g_sh->ap_ip[0] = 0;
+    g_sh->ap_ssid[0] = 0;
+    g_sh->cred_seq = 0;
+    g_sh->cred_ack = 0;
+    g_sh->cred_ssid[0] = 0;
+    g_sh->cred_pass[0] = 0;
     for (int i = 0; i < WIFI_NET_SOCKETS; i++)
     {
         g_sh->net_state[i] = 0;
@@ -149,12 +158,20 @@ Bool NativeWifiReady(void)
 
 Bool NativeWifiLinkUp(void)
 {
-    return NativeWifiReady() && g_sh->link_up;
+    return NativeWifiReady() && (g_sh->link_up || g_sh->ap_up);
 }
 
 int NativeWifiRssi(void)
 {
     return NativeWifiReady() ? (int)g_sh->rssi : 0;
+}
+
+int NativeWifiClients(void)
+{
+    if (!NativeWifiReady()) return 0;
+    int n = (int)g_sh->clients;
+    int ap = (int)g_sh->ap_clients;
+    return n > ap ? n : ap;
 }
 
 const char* NativeWifiIp(void)
@@ -183,6 +200,52 @@ const char* NativeWifiIp(void)
 }
 
 // ---------------------------------------------------------------------------
+// hotspot
+// ---------------------------------------------------------------------------
+
+Bool NativeWifiHotspotUp(void)
+{
+    return NativeWifiReady() && g_sh->ap_up;
+}
+
+const char* NativeWifiHotspotIp(void)
+{
+    static char ip[16];
+    ip[0] = 0;
+    if (!NativeWifiReady()) return ip;
+    for (int i = 0; i < (int)sizeof(ip) - 1; i++)
+    {
+        ip[i] = (char)g_sh->ap_ip[i];
+        if (!ip[i]) break;
+    }
+    ip[sizeof(ip) - 1] = 0;
+    return ip;
+}
+
+Bool NativeWifiHotspotStart(const char* ssid, const char* pass)
+{
+    if (!NativeWifiReady() || !ssid || !ssid[0]) return False;
+    if (StrLen(ssid) > 32) return False;
+    if (pass && pass[0] && (StrLen(pass) < 8 || StrLen(pass) > 63)) return False;
+
+    char line[WIFI_LINE_MAX];
+    strcpy(line, "HOTSPOT START ");
+    int at = (int)StrLen(line);
+    for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 2; i++) line[at++] = ssid[i];
+    line[at++] = '|';
+    if (pass)
+        for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = pass[i];
+    line[at] = 0;
+    NativeWifiSend(line);
+    return True;
+}
+
+void NativeWifiHotspotStop(void)
+{
+    if (NativeWifiReady()) NativeWifiSend("HOTSPOT STOP");
+}
+
+// ---------------------------------------------------------------------------
 // line queue
 // ---------------------------------------------------------------------------
 
@@ -200,6 +263,31 @@ void NativeWifiSend(const char* line)
     slot[n] = 0;
     mem_barrier();
     g_sh->cmd_head = head + 1;
+}
+
+// Queue a line and wait for ring space. Used for multi-line listings and
+// downloads, where dropping a line would corrupt the protocol stream.
+Bool NativeWifiSendWait(const char* line, u32 timeout_ms)
+{
+    if (!NativeWifiReady() || !line) return False;
+    u32 start = Millis();
+    for (;;)
+    {
+        u32 head = g_sh->cmd_head;
+        u32 tail = g_sh->cmd_tail;
+        if (head - tail < WIFI_CMD_SLOTS) break;
+        if ((u32)(Millis() - start) >= timeout_ms) return False;
+        WaitMs(1);
+    }
+
+    u32 head = g_sh->cmd_head;
+    char* slot = g_sh->cmd[head & (WIFI_CMD_SLOTS - 1)];
+    int n = 0;
+    while (line[n] && n < WIFI_LINE_MAX - 1) { slot[n] = line[n]; n++; }
+    slot[n] = 0;
+    mem_barrier();
+    g_sh->cmd_head = head + 1;
+    return True;
 }
 
 Bool NativeWifiPopReply(char* out, int max)
@@ -364,6 +452,313 @@ Bool WifiLoadCreds(char* ssid, int ssidlen, char* pass, int passlen)
 }
 
 // ---------------------------------------------------------------------------
+// multi-network credential store (/wifi_networks.cnf)
+// ---------------------------------------------------------------------------
+
+#define WIFI_STORE_PATH "/wifi_networks.cnf"
+#define WIFI_STORE_TMP  "/wifi_networks.tmp"
+#define WIFI_STORE_MAX_BYTES 2048
+
+static Bool g_store_checked = False;
+
+static void WifiTrimEol(char* s)
+{
+    int n = (int)StrLen(s);
+    while (n > 0 && (s[n - 1] == '\r' || s[n - 1] == '\n')) s[--n] = 0;
+}
+
+static int WifiParseStore(const char* buf, WifiSavedNet* out, int max)
+{
+    int count = 0;
+    char ssid[33];
+    char pass[65];
+    Bool have_ssid = False;
+    ssid[0] = 0;
+    pass[0] = 0;
+
+    const char* p = buf;
+    while (*p && count < max)
+    {
+        const char* eol = p;
+        while (*eol && *eol != '\n' && *eol != '\r') eol++;
+        char line[128];
+        int len = (int)(eol - p);
+        if (len > (int)sizeof(line) - 1) len = (int)sizeof(line) - 1;
+        memcpy(line, p, (u32)len);
+        line[len] = 0;
+        WifiTrimEol(line);
+
+        if (line[0] && line[0] != '#' && line[0] != ';')
+        {
+            if (strncmp(line, "ssid=", 5) == 0)
+            {
+                strncpy(ssid, line + 5, sizeof(ssid) - 1);
+                ssid[sizeof(ssid) - 1] = 0;
+                pass[0] = 0;
+                have_ssid = True;
+            }
+            else if (strncmp(line, "pass=", 5) == 0 && have_ssid)
+            {
+                strncpy(pass, line + 5, sizeof(pass) - 1);
+                pass[sizeof(pass) - 1] = 0;
+                strncpy(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
+                out[count].ssid[sizeof(out[count].ssid) - 1] = 0;
+                strncpy(out[count].pass, pass, sizeof(out[count].pass) - 1);
+                out[count].pass[sizeof(out[count].pass) - 1] = 0;
+                count++;
+                have_ssid = False;
+            }
+        }
+
+        p = eol;
+        while (*p == '\r' || *p == '\n') p++;
+    }
+
+    // An open network may end at "ssid=" with no pass line at all.
+    if (have_ssid && count < max)
+    {
+        strncpy(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
+        out[count].ssid[sizeof(out[count].ssid) - 1] = 0;
+        out[count].pass[0] = 0;
+        count++;
+    }
+    return count;
+}
+
+static void WifiStoreBody(sFile* f, const WifiSavedNet* nets, int count)
+{
+    const char* hdr = "# PicoDeck WiFi networks v1\n";
+    FileWrite(f, hdr, (u32)StrLen(hdr));
+    for (int i = 0; i < count; i++)
+    {
+        FileWrite(f, "ssid=", 5);
+        FileWrite(f, nets[i].ssid, (u32)StrLen(nets[i].ssid));
+        FileWrite(f, "\npass=", 6);
+        FileWrite(f, nets[i].pass, (u32)StrLen(nets[i].pass));
+        FileWrite(f, "\n", 1);
+    }
+}
+
+static Bool WifiStoreWrite(const WifiSavedNet* nets, int count)
+{
+    DiskAutoMount();
+
+    sFile f;
+    FileInit(&f);
+    FileDelete(WIFI_STORE_TMP);
+    if (FileCreate(&f, WIFI_STORE_TMP))
+    {
+        WifiStoreBody(&f, nets, count);
+        FileClose(&f);
+        FileDelete(WIFI_STORE_PATH);
+        if (!FileMove(WIFI_STORE_TMP, WIFI_STORE_PATH))
+        {
+            // FileMove can fail on some FAT paths; write the final file direct.
+            FileInit(&f);
+            if (FileCreate(&f, WIFI_STORE_PATH))
+            {
+                WifiStoreBody(&f, nets, count);
+                FileClose(&f);
+            }
+            FileDelete(WIFI_STORE_TMP);
+        }
+    }
+    else
+    {
+        // Last resort: overwrite in place.
+        FileInit(&f);
+        if (!FileCreate(&f, WIFI_STORE_PATH)) return False;
+        WifiStoreBody(&f, nets, count);
+        FileClose(&f);
+    }
+
+    u8 a = GetFileAttr(WIFI_STORE_PATH);
+    SetFileAttr(WIFI_STORE_PATH, (u8)(a | ATTR_HID));
+
+    // Keep the two-line file the ESP32 bridge understands.
+    if (count > 0)
+        WifiSaveCreds(nets[0].ssid, nets[0].pass);
+    else
+        FileDelete("/wifi.cnf");
+
+    return True;
+}
+
+static void WifiImportLegacy(WifiSavedNet* nets, int* count, int max)
+{
+    char ssid[33];
+    char pass[65];
+    ssid[0] = 0;
+    pass[0] = 0;
+
+    if (WifiLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass)) && ssid[0])
+    {
+        strncpy(nets[*count].ssid, ssid, sizeof(nets[*count].ssid) - 1);
+        nets[*count].ssid[sizeof(nets[*count].ssid) - 1] = 0;
+        strncpy(nets[*count].pass, pass, sizeof(nets[*count].pass) - 1);
+        nets[*count].pass[sizeof(nets[*count].pass) - 1] = 0;
+        (*count)++;
+    }
+
+    // /wifi.cfg (ssid= / pass=) is the older native seed file.
+    sFile f;
+    FileInit(&f);
+    if ((*count < max) && (FileOpen(&f, "/wifi.cfg") || FileOpen(&f, "/WIFI.CFG")))
+    {
+        char buf[256];
+        u32 n = FileRead(&f, buf, sizeof(buf) - 1);
+        FileClose(&f);
+        buf[n] = 0;
+        ssid[0] = 0;
+        pass[0] = 0;
+        char* p = buf;
+        while (*p)
+        {
+            char* eol = p;
+            while (*eol && *eol != '\n' && *eol != '\r') eol++;
+            char save = *eol;
+            *eol = 0;
+            if (strncmp(p, "ssid=", 5) == 0)
+            {
+                strncpy(ssid, p + 5, sizeof(ssid) - 1);
+                ssid[sizeof(ssid) - 1] = 0;
+            }
+            else if (strncmp(p, "pass=", 5) == 0)
+            {
+                strncpy(pass, p + 5, sizeof(pass) - 1);
+                pass[sizeof(pass) - 1] = 0;
+            }
+            *eol = save;
+            p = eol;
+            while (*p == '\r' || *p == '\n') p++;
+        }
+        if (ssid[0])
+        {
+            Bool dup = False;
+            for (int i = 0; i < *count; i++)
+                if (!strcmp(nets[i].ssid, ssid)) dup = True;
+            if (!dup)
+            {
+                strncpy(nets[*count].ssid, ssid, sizeof(nets[*count].ssid) - 1);
+                nets[*count].ssid[sizeof(nets[*count].ssid) - 1] = 0;
+                strncpy(nets[*count].pass, pass, sizeof(nets[*count].pass) - 1);
+                nets[*count].pass[sizeof(nets[*count].pass) - 1] = 0;
+                (*count)++;
+            }
+        }
+    }
+}
+
+static void WifiEnsureStore(void)
+{
+    if (g_store_checked) return;
+    DiskAutoMount();
+    if (!DiskValid()) return;      // retry once a card is inserted
+    g_store_checked = True;
+    if (FileExist(WIFI_STORE_PATH)) return;
+
+    WifiSavedNet nets[WIFI_MAX_SAVED];
+    int count = 0;
+    WifiImportLegacy(nets, &count, WIFI_MAX_SAVED);
+    if (count > 0) WifiStoreWrite(nets, count);
+}
+
+int WifiLoadNetworks(WifiSavedNet* out, int max)
+{
+    if (!out || max <= 0) return 0;
+    WifiEnsureStore();
+    DiskAutoMount();
+    if (!DiskValid()) return 0;
+
+    static char buf[WIFI_STORE_MAX_BYTES];
+    sFile f;
+    FileInit(&f);
+    if (!FileOpen(&f, WIFI_STORE_PATH)) return 0;
+    u32 n = FileRead(&f, buf, sizeof(buf) - 1);
+    FileClose(&f);
+    buf[n] = 0;
+    return WifiParseStore(buf, out, max);
+}
+
+Bool WifiRememberNetwork(const char* ssid, const char* pass)
+{
+    if (!ssid || !ssid[0] || StrLen(ssid) > 32) return False;
+    if (pass && StrLen(pass) > 64) return False;
+
+    WifiSavedNet nets[WIFI_MAX_SAVED];
+    int count = WifiLoadNetworks(nets, WIFI_MAX_SAVED);
+
+    // Remove an older copy of this SSID, then insert at the front.
+    int w = 0;
+    for (int i = 0; i < count; i++)
+    {
+        if (!strcmp(nets[i].ssid, ssid)) continue;
+        if (w != i) nets[w] = nets[i];
+        w++;
+    }
+    count = w;
+    if (count >= WIFI_MAX_SAVED) count = WIFI_MAX_SAVED - 1;
+    for (int i = count; i > 0; i--) nets[i] = nets[i - 1];
+    strncpy(nets[0].ssid, ssid, sizeof(nets[0].ssid) - 1);
+    nets[0].ssid[sizeof(nets[0].ssid) - 1] = 0;
+    strncpy(nets[0].pass, pass ? pass : "", sizeof(nets[0].pass) - 1);
+    nets[0].pass[sizeof(nets[0].pass) - 1] = 0;
+    count++;
+
+    return WifiStoreWrite(nets, count);
+}
+
+void WifiCredentialPoll(void)
+{
+    if (!NativeWifiReady() || NativeWifiHotspotUp()) return;
+    if (g_sh->cred_seq == g_sh->cred_ack) return;
+
+    char ssid[33];
+    char pass[65];
+    for (int i = 0; i < (int)sizeof(ssid) - 1; i++)
+    {
+        ssid[i] = (char)g_sh->cred_ssid[i];
+        if (!ssid[i]) break;
+    }
+    ssid[sizeof(ssid) - 1] = 0;
+    for (int i = 0; i < (int)sizeof(pass) - 1; i++)
+    {
+        pass[i] = (char)g_sh->cred_pass[i];
+        if (!pass[i]) break;
+    }
+    pass[sizeof(pass) - 1] = 0;
+
+    if (ssid[0] && !WifiRememberNetwork(ssid, pass)) return;   // retry on next poll
+    mem_barrier();
+    g_sh->cred_ack = g_sh->cred_seq;
+}
+
+// ---------------------------------------------------------------------------
+// saved-network connect
+// ---------------------------------------------------------------------------
+
+static void SendConnect(const char* ssid, const char* pass);
+
+static int g_connect_index;
+
+void NativeWifiAutoConnectRestart(void)
+{
+    if (!NativeWifiReady() || NativeWifiHotspotUp()) return;
+
+    WifiSavedNet nets[WIFI_MAX_SAVED];
+    int count = WifiLoadNetworks(nets, WIFI_MAX_SAVED);
+    if (count <= 0) return;
+    if (g_connect_index >= count) g_connect_index = 0;
+    SendConnect(nets[g_connect_index].ssid, nets[g_connect_index].pass);
+    g_connect_index++;
+}
+
+void NativeWifiAutoConnectPoll(void)
+{
+    if (NativeWifiReady()) WifiCredentialPoll();
+}
+
+// ---------------------------------------------------------------------------
 // SD seed (/wifi.cfg)
 // ---------------------------------------------------------------------------
 
@@ -423,92 +818,6 @@ static void SendConnect(const char* ssid, const char* pass)
 void NativeWifiSeedFromSd(void)
 {
     if (!NativeWifiReady() || !DiskValid()) return;
-
-    char ssid[33];
-    char pass[65];
-    ssid[0] = 0;
-    pass[0] = 0;
-
-    // The ESP32 app's existing /wifi.cnf (two lines) is authoritative.
-    if (!WifiLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass)) || !ssid[0])
-    {
-        // Fallback: /wifi.cfg with key=value lines.
-        sFile f;
-        FileInit(&f);
-        if (!FileOpen(&f, "/wifi.cfg") && !FileOpen(&f, "/WIFI.CFG")) return;
-
-        char buf[256];
-        u32 n = FileRead(&f, buf, sizeof(buf) - 1);
-        FileClose(&f);
-        buf[n] = 0;
-
-        char* p = buf;
-        while (*p)
-        {
-            char* eol = p;
-            while (*eol && *eol != '\n' && *eol != '\r') eol++;
-            char save = *eol;
-            *eol = 0;
-            if (strncmp(p, "ssid=", 5) == 0)
-            {
-                strncpy(ssid, p + 5, sizeof(ssid) - 1);
-                ssid[sizeof(ssid) - 1] = 0;
-            }
-            else if (strncmp(p, "pass=", 5) == 0)
-            {
-                strncpy(pass, p + 5, sizeof(pass) - 1);
-                pass[sizeof(pass) - 1] = 0;
-            }
-            *eol = save;
-            p = eol;
-            while (*p == '\r' || *p == '\n') p++;
-        }
-    }
-
-    if (ssid[0]) SendConnect(ssid, pass);
-}
-
-// ---------------------------------------------------------------------------
-// UI helper
-// ---------------------------------------------------------------------------
-
-void NativeWifiStatusText(char* out, int max)
-{
-    if (!out || max <= 0) return;
-
-    if (!NativeWifiPresent())
-    {
-        strncpy(out, "WiFi: no module", max - 1);
-        out[max - 1] = 0;
-        return;
-    }
-
-    if (!NativeWifiReady())
-    {
-        char buf[40];
-        unsigned stage = g_sh ? g_sh->stage : 0;
-        if (stage == 0)
-            snprintf(buf, sizeof(buf), "WiFi: not started");
-        else if (stage & 0x80000000u)
-            snprintf(buf, sizeof(buf), "WiFi: fault (stage %u)", stage & 0xFFFFu);
-        else
-            snprintf(buf, sizeof(buf), "WiFi: starting (stage %u)", stage);
-        strncpy(out, buf, max - 1);
-        out[max - 1] = 0;
-        return;
-    }
-
-    if (NativeWifiLinkUp())
-    {
-        char buf[40];
-        strcpy(buf, "WiFi: ");
-        strncat(buf, NativeWifiIp(), sizeof(buf) - strlen(buf) - 1);
-        strncpy(out, buf, max - 1);
-        out[max - 1] = 0;
-    }
-    else
-    {
-        strncpy(out, "WiFi: connecting", max - 1);
-        out[max - 1] = 0;
-    }
+    WifiEnsureStore();
+    NativeWifiAutoConnectRestart();
 }

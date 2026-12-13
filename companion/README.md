@@ -3,6 +3,8 @@
 Manage the PicoDeck from a computer or a phone:
 
 - browse, upload, rename and delete files on the SD card
+- choose **This computer** or **PicoPad** as the SD source; the PicoPad source
+  uploads over USB or WiFi without removing the card
 - inspect and edit `.thm` themes with a live 320×240 preview
 - check a UF2 before flashing and stage it as `update.uf2`
 - connect to the device over USB or WiFi, read its status, list and launch
@@ -17,8 +19,9 @@ There are three ways to run it:
 | `android/` | Standalone WebView app with a native Java bridge | Android phone/tablet |
 
 The PicoPad exposes USB CDC at boot and runs the companion service in the
-background, so the desktop/Android app works without opening the **Companion
-Link** screen. That screen is still available in TOOLS for diagnostics.
+background. The home screen shows a small smiley icon next to the WiFi icon
+while the host is listening. **SETTINGS → WIFI → Companion hotspot** starts the
+AP-only hotspot; it stays on in the background after you leave the menu.
 
 ---
 
@@ -90,7 +93,7 @@ ELECTRON_DIR=/path/to/electron node desktop/build.js
 ```sh
 cd companion
 node android/build.js
-adb install -r dist/PicoDeckCompanion-android-1.2.9.apk
+adb install -r dist/PicoDeckCompanion-android-1.1.0.apk
 ```
 
 The build script uses the Android SDK directly (no Gradle). It expects
@@ -109,6 +112,9 @@ The APK is debug-signed with `android/debug.keystore`; that file and the
    (for example the `PICOPAD` volume). Android's Storage Access Framework
    grants access; no storage permission is needed.
 3. Pick **USB** or **WiFi** on the Device tab and connect.
+4. On the SD tab choose **PicoPad** as the source. You can now list folders and
+   upload files straight to the card. On WiFi, join the PicoPad hotspot
+   (`PicoPad` / `picodeck`) and connect to `192.168.4.1:2323`.
 
 USB needs an OTG adapter and a data-capable cable. The app asks Android for
 permission to use the PicoPad's CDC port the first time.
@@ -137,9 +143,9 @@ The launcher exposes the protocol through:
   `@` prefix and forwards `@`-prefixed UART lines back to TCP clients.
 
 Flash a release launcher image (`PICODECK_install.uf2` or a newer
-`PICODECK_update_*.uf2`) and open **TOOLS → Companion Link** on the
-device. Send `LINK START` (or let the app do it) to bring up the ESP32 TCP
-server.
+`PICODECK_update_*.uf2`). The companion service starts with the menu. For the
+native hotspot open **SETTINGS → WIFI → Companion hotspot**, join
+`PicoPad` / `picodeck`, then connect the app to `192.168.4.1:2323`.
 
 Build the ESP32 bridge with the huge-app partition layout:
 
@@ -201,7 +207,7 @@ automatically, then deletes it.
 ## Protocol
 
 See [protocol.md](protocol.md) for the USB/WiFi framing, every command, the
-reply formats and examples.
+reply formats, the `FS` upload service and hotspot commands.
 
 ---
 

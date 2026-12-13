@@ -64,7 +64,8 @@ and the built-in tools still work, but games, themes and apps need the card.
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
 /FRESH.TXT, /.fresh    first-boot tour marker
-/wifi.cnf              WiFi credentials (two lines: SSID, password)
+/wifi.cnf              newest WiFi network (two lines, ESP32-compatible)
+/wifi_networks.cnf     up to 16 saved WiFi networks, newest first
 /wifi_module.uf2       native WiFi module for auto-install
 ```
 
@@ -130,13 +131,18 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 ### Connect
 
 - **SETTINGS → WIFI → Scan networks** lists nearby SSIDs.
-- **Connect manually** asks for SSID and password.
-- **Connect saved** uses `/wifi.cnf` (line 1 = SSID, line 2 = password).
-- **Status** shows the real link stage: connecting, getting an IP, wrong
-  password, network not found, etc.
+- **Connect saved** cycles through `/wifi_networks.cnf`.
+- Every successful connection is saved automatically, newest first, up to 16
+  networks. The newest is mirrored to `/wifi.cnf` for the ESP32 bridge.
+- **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
+  `192.168.4.1`. It stays on in the background after you leave the menu.
 
-Credentials are written to `/wifi.cnf` when you connect manually; the launcher
-seeds the module from it at boot.
+### Companion uploads without a card reader
+
+Install the companion app on a phone/PC, connect it over USB or the hotspot,
+then choose **PicoPad** as the SD source. The SD tab can list folders and
+upload files straight to the card. This uses the `FS` commands over the
+companion link; no SAF folder or card reader is needed.
 
 ### Notes
 

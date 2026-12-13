@@ -222,6 +222,26 @@ if (AppWifiLinkUp())
 - `AppWifiScan(out, max, timeout_ms)` — returns count, -1 not ready, -2 timeout
 - `AppWifiConnect(ssid, pass)`, `AppWifiDisconnect()`
 
+### Hotspot
+
+```c
+if (AppHotspotStart("MyPad", "secret123") == 0)
+{
+    // poll AppHotspotState() until 2 (up)
+    DrawText(AppHotspotIp(), 10, 10, COL_WHITE);   // 192.168.4.1
+    DrawText(AppHotspotSsid(), 10, 26, COL_WHITE);
+}
+AppHotspotStop();
+```
+
+- `AppHotspotStart(ssid, pass)` — AP-only SoftAP; requires the network permission
+- `AppHotspotStop()`
+- `AppHotspotState()` — 0 off, 1 starting, 2 up, 3 error
+- `AppHotspotClients()`, `AppHotspotIp()`, `AppHotspotSsid()`
+
+The station link is dropped while the hotspot runs. Stopping it lets the
+launcher reconnect a saved network.
+
 ### HTTP GET
 
 ```c

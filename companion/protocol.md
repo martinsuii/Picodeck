@@ -188,6 +188,72 @@ The theme engine still rejects files larger than 4095 bytes at load time, so
 keep uploads below 4 KB. The active theme is reloaded after a successful
 upload.
 
+### `FS LS <path>`
+
+List an SD directory. Over USB the launcher answers directly; over WiFi the
+native module forwards the command to the launcher.
+
+```
+FS LS /Arcade
+FS
+F 245760 game.uf2
+D subfolder
+END
+```
+
+`D <name>` is a directory, `F <size> <name>` a file. Names may contain spaces.
+An invalid path returns `ERR path`; a missing card returns `ERR no sd`.
+
+### `FS PUT <size> <path>`
+
+Stateful upload used by the companion's **PicoPad** SD source.
+
+```
+FS PUT 245760 /Arcade/game.uf2
+READY
+B <base64>
+B <base64>
+.
+OK 245760
+```
+
+- There is no separate chunk count: exactly `size` bytes must be decoded.
+- Each `B` line carries up to 88 raw bytes (120 base64 characters) so it fits
+  the 160-byte protocol line over WiFi.
+- `.` ends the upload.
+- `ERR create`, `ERR full`, `ERR data`, `ERR size`, `ERR write` are possible.
+- Parent folders are created automatically.
+- A second upload while one is active returns `ERR busy`.
+
+### `FS RM <path>`
+
+Not available in the current firmware; the companion is upload/list only over
+the device link. Use the SD card reader/SAF path for delete and rename.
+
+### `HOTSPOT START <ssid>|<pass>`
+
+WiFi module only. Starts the AP and drops the station link.
+
+```
+HOTSPOT START PicoPad|picodeck
+OK hotspot 192.168.4.1
+```
+
+`pass` may be empty (open) or 8–63 characters. The hotspot is AP-only.
+
+### `HOTSPOT STOP`
+
+Stops the AP and reconnects the last saved station network.
+
+### `HOTSPOT STATUS`
+
+```
+HOTSPOT 2 0 192.168.4.1 PicoPad
+```
+
+Fields: state (`0` off, `1` starting, `2` up, `3` error), associated stations,
+IP, SSID.
+
 ### `REBOOT`
 
 ```
@@ -232,6 +298,18 @@ The Android app and desktop app speak the same protocol; the Android app
 implements the transport directly in Java (USB CDC or TCP), while the desktop
 app uses Node serial/TCP and exposes the same controls through its HTTP API.
 
+### SD source in the companion
+
+The companion's SD tab can work with either:
+
+- **This computer** — the old filesystem/SAF path.
+- **PicoPad** — list and upload through `FS LS` / `FS PUT` over the active USB
+  or WiFi link. No card reader or SAF folder is needed.
+
+Download, delete, rename and backup are still host/SAF-only. Directory
+creation is not exposed over the link yet (uploading a file creates its parent
+folders).
+
 ---
 
 ## HTTP API (desktop/server UI)
@@ -243,9 +321,9 @@ The local server exposes JSON endpoints under `/api` for the browser UI:
 | `GET /api/state` | SD, device and config state |
 | `GET/POST /api/config` | saved SD path, ESP host/port, serial settings |
 | `GET /api/sd` | SD card info |
-| `GET /api/sd/list?path=` | directory listing |
-| `GET /api/sd/download?path=` | file download |
-| `POST /api/sd/upload?path=` | file upload (raw body) |
+| `GET /api/sd/list?path=&source=` | directory listing (host or `device`) |
+| `GET /api/sd/download?path=` | file download (host only) |
+| `POST /api/sd/upload?path=&source=` | file upload (raw body; host or `device`) |
 | `POST /api/sd/mkdir`, `/delete`, `/rename` | file management |
 | `GET /api/sd/backup` | `.tar.gz` backup |
 | `POST /api/sd/restore` | restore a `.tar.gz` |

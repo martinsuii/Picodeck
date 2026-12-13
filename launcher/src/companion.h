@@ -13,14 +13,13 @@
 extern "C" {
 #endif
 
-// Line-based control protocol over USB CDC and (through the ESP32) WiFi.
-// X exits.
-void CompanionLinkRun(void);
-
 // Always-on USB CDC service: init at boot and poll from the menu loop, so the
-// desktop/Android companion works without opening the Companion Link screen.
+// desktop/Android companion works without opening a special screen.
 void CompanionUsbInit(void);
 void CompanionPoll(void);
+void CompanionServicePoll(void);
+
+// Background companion host: USB CDC is always on; the hotspot is optional.
 
 #ifdef __cplusplus
 }

@@ -252,6 +252,21 @@ class Device extends EventEmitter {
     else this.serial.write(out + '\n');
   }
 
+  /** Write one protocol line without adding it to the reply log. */
+  sendQuiet(line) {
+    if (!this.connected) throw new Error('Not connected');
+    const out = String(line).replace(/[\r\n]+/g, ' ').trim();
+    if (!out) return;
+    if (this.transport === 'wifi') this.sock.write(out + '\n');
+    else this.serial.write(out + '\n');
+  }
+
+  /** Write several protocol lines with one call. */
+  sendBatch(lines) {
+    if (!this.connected) throw new Error('Not connected');
+    for (const line of lines || []) this.sendQuiet(line);
+  }
+
   close() {
     if (this.serial) {
       try {

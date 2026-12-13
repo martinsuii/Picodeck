@@ -39,8 +39,10 @@
 #include "lwip/err.h"
 
 #include "wifi_shared.h"
+#include "wifi_ap.h"
 
 #define LINK_PORT 2323
+#define MODULE_VERSION "1.4.0"
 
 // ---------------------------------------------------------------------------
 // startup without crt0
@@ -112,12 +114,15 @@ static wifi_shared_t *const sh = WIFI_SHARED;
 static char g_ssid[33];
 static char g_pass[65];
 static bool g_connected_once;
+static bool g_link_was_up;
+static bool g_cred_published;
 
 // TCP server
 typedef struct {
     struct tcp_pcb *pcb;
-    char buf[512];
+    char buf[1536];       // >= TCP window, so a full pbuf chunk always fits
     int len;
+    bool rpc_stream;      // FS PUT / THEME PUT data lines go to the launcher
 } conn_t;
 
 static conn_t g_conns[2];
@@ -160,11 +165,21 @@ static int clients_count(void)
 static void status_publish(void)
 {
     char ip[16];
-    wifi_ip(ip, sizeof(ip));
+    bool hosting = wifi_ap_active();
+    const char *ap_ip = wifi_ap_ip();
+    const char *ap_ssid = wifi_ap_ssid();
+    int ap_clients = wifi_ap_clients();
+
+    if (hosting) {
+        snprintf(ip, sizeof(ip), "%s", ap_ip);
+    } else {
+        wifi_ip(ip, sizeof(ip));
+    }
 
     int ls = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
     const char *state = "disconnected";
-    if (ls == CYW43_LINK_UP) state = "connected";
+    if (hosting) state = "hotspot";
+    else if (ls == CYW43_LINK_UP) state = "connected";
     else if (ls == CYW43_LINK_JOIN) state = "joining";
     else if (ls == CYW43_LINK_NOIP) state = "no ip";
     else if (ls == CYW43_LINK_FAIL) state = "link failed";
@@ -173,17 +188,52 @@ static void status_publish(void)
 
     sh->seq++;
     __dmb();
-    sh->link_up = (ls == CYW43_LINK_UP) ? 1 : 0;
-    sh->rssi = wifi_rssi();
+    sh->link_up = (hosting || ls == CYW43_LINK_UP) ? 1 : 0;
+    sh->rssi = hosting ? 0 : wifi_rssi();
     strncpy((char *)sh->state, state, sizeof(sh->state) - 1);
     sh->state[sizeof(sh->state) - 1] = 0;
     sh->clients = (uint32_t)clients_count();
-    strncpy((char *)sh->ssid, g_ssid, sizeof(sh->ssid) - 1);
+    strncpy((char *)sh->ssid, hosting ? ap_ssid : g_ssid, sizeof(sh->ssid) - 1);
     sh->ssid[sizeof(sh->ssid) - 1] = 0;
     strncpy((char *)sh->ip, ip, sizeof(sh->ip) - 1);
     sh->ip[sizeof(sh->ip) - 1] = 0;
+
+    sh->ap_state = wifi_ap_state();
+    sh->ap_up = hosting ? 1u : 0u;
+    sh->ap_clients = (uint32_t)ap_clients;
+    strncpy((char *)sh->ap_ip, ap_ip, sizeof(sh->ap_ip) - 1);
+    sh->ap_ip[sizeof(sh->ap_ip) - 1] = 0;
+    strncpy((char *)sh->ap_ssid, ap_ssid, sizeof(sh->ap_ssid) - 1);
+    sh->ap_ssid[sizeof(sh->ap_ssid) - 1] = 0;
     __dmb();
     sh->seq++;
+}
+
+// Publish the credentials of a newly connected station network. The launcher
+// writes them to /wifi_networks.cnf and acknowledges through cred_ack. Only
+// one unsaved record is held, so a save cannot be lost while the launcher is
+// in a submenu.
+static void cred_publish_if_needed(void)
+{
+    if (wifi_ap_active()) return;
+
+    bool up = wifi_up();
+    if (!up) {
+        g_link_was_up = false;
+        g_cred_published = false;
+        return;
+    }
+    if (g_cred_published || !g_ssid[0]) return;
+    if (sh->cred_seq != sh->cred_ack) return;   // previous save not consumed
+
+    strncpy((char *)sh->cred_ssid, g_ssid, sizeof(sh->cred_ssid) - 1);
+    sh->cred_ssid[sizeof(sh->cred_ssid) - 1] = 0;
+    strncpy((char *)sh->cred_pass, g_pass, sizeof(sh->cred_pass) - 1);
+    sh->cred_pass[sizeof(sh->cred_pass) - 1] = 0;
+    __dmb();
+    sh->cred_seq = sh->cred_seq + 1;
+    g_cred_published = true;
+    g_link_was_up = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,21 +249,78 @@ static void tcp_send(struct tcp_pcb *pcb, const char *line)
     tcp_output(pcb);
 }
 
-static void ring_push(const char *line)
+static uint32_t rep_free(void)
 {
     uint32_t head = sh->rep_head;
     uint32_t tail = sh->rep_tail;
-    if (head - tail >= WIFI_REP_SLOTS) return;  // drop when the launcher is slow
+    uint32_t used = head - tail;
+    return used >= WIFI_REP_SLOTS ? 0 : WIFI_REP_SLOTS - used;
+}
+
+static bool ring_push(const char *line)
+{
+    uint32_t head = sh->rep_head;
+    uint32_t tail = sh->rep_tail;
+    if (head - tail >= WIFI_REP_SLOTS) return false;  // launcher is slow
     strncpy(sh->rep[head & (WIFI_REP_SLOTS - 1)], line, WIFI_LINE_MAX - 1);
     sh->rep[head & (WIFI_REP_SLOTS - 1)][WIFI_LINE_MAX - 1] = 0;
     __dmb();
     sh->rep_head = head + 1;
+    return true;
 }
 
 static void reply(struct tcp_pcb *pcb, const char *line)
 {
     if (pcb) tcp_send(pcb, line);
-    else ring_push(line);
+    else (void)ring_push(line);
+}
+
+// ---------------------------------------------------------------------------
+// launcher RPC bridge
+//
+// Commands that need core 0 (SD, apps, themes, reboot) are forwarded to the
+// launcher through the reply ring as "#C <conn> <line>". The launcher answers
+// with "#R <conn> <line>" in the command ring; process_commands() delivers it
+// to the TCP connection.
+// ---------------------------------------------------------------------------
+
+static int conn_index(struct tcp_pcb *pcb)
+{
+    for (int i = 0; i < 2; i++)
+        if (g_conns[i].pcb == pcb) return i;
+    return -1;
+}
+
+static conn_t *conn_by_pcb(struct tcp_pcb *pcb)
+{
+    int i = conn_index(pcb);
+    return i >= 0 ? &g_conns[i] : NULL;
+}
+
+static bool line_needs_rpc(const char *line)
+{
+    if (!line || !line[0]) return false;
+    if (!strncmp(line, "FS ", 3)) return true;
+    if (!strcmp(line, "FS")) return true;
+    if (!strcmp(line, "APPS")) return true;
+    if (!strcmp(line, "THEMES")) return true;
+    if (!strncmp(line, "THEME ", 6)) return true;
+    if (!strncmp(line, "LAUNCH ", 7)) return true;
+    if (!strcmp(line, "HOME")) return true;
+    if (!strcmp(line, "REBOOT")) return true;
+    if (!strcmp(line, "BOOTSEL")) return true;
+    if (!strncmp(line, "STORE ", 6)) return true;
+    return false;
+}
+
+static bool rpc_forward(int conn, const char *line)
+{
+    if (conn < 0 || conn >= 2 || !line) return false;
+    if (rep_free() == 0) return false;
+
+    char buf[WIFI_LINE_MAX];
+    snprintf(buf, sizeof(buf), "#C %d %s", conn, line);
+    return ring_push(buf);
 }
 
 // ---------------------------------------------------------------------------
@@ -721,6 +828,16 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         memmove(line, line + 1, strlen(line));
     }
 
+    // Core-0 work (SD, apps, themes, reboot) goes through the RPC bridge.
+    if (pcb && line_needs_rpc(line)) {
+        conn_t *c = conn_by_pcb(pcb);
+        if (c && (!strncmp(line, "FS PUT ", 7) ||
+                  !strncmp(line, "THEME PUT ", 10)))
+            c->rpc_stream = true;
+        (void)rpc_forward(conn_index(pcb), line);
+        return;
+    }
+
     if (!strcmp(line, "PING")) {
         reply(pcb, "PONG");
         return;
@@ -728,9 +845,15 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
 
     if (!strcmp(line, "INFO")) {
         char buf[64];
-        snprintf(buf, sizeof(buf), "INFO %s WIFI", "1.2.21");
+        snprintf(buf, sizeof(buf), "INFO %s WIFI", MODULE_VERSION);
         reply(pcb, buf);
         reply(pcb, "USB relayed");
+        if (wifi_ap_active()) {
+            char hb[96];
+            snprintf(hb, sizeof(hb), "Hotspot %s %s %d",
+                     wifi_ap_ssid(), wifi_ap_ip(), wifi_ap_clients());
+            reply(pcb, hb);
+        }
         return;
     }
 
@@ -741,8 +864,10 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         if (pct < 0) pct = 0;
         if (pct > 100) pct = 100;
         snprintf(buf, sizeof(buf), "STATUS %s %d %d 0 0 %d %s",
-                 "1.2.21", mv, pct, wifi_up() ? 1 : 0,
-                 g_ssid[0] ? g_ssid : "(default)");
+                 MODULE_VERSION, mv, pct,
+                 (wifi_up() || wifi_ap_active()) ? 1 : 0,
+                 wifi_ap_active() ? wifi_ap_ssid() :
+                 (g_ssid[0] ? g_ssid : "(default)"));
         reply(pcb, buf);
         return;
     }
@@ -768,7 +893,10 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         char buf[96];
         char ip[16];
         wifi_ip(ip, sizeof(ip));
-        if (wifi_up())
+        if (wifi_ap_active())
+            snprintf(buf, sizeof(buf), "WIFI hotspot %s %s %d",
+                     wifi_ap_ssid(), wifi_ap_ip(), wifi_ap_clients());
+        else if (wifi_up())
             snprintf(buf, sizeof(buf), "WIFI connected %s %s %d",
                      g_ssid[0] ? g_ssid : "?", ip, wifi_rssi());
         else
@@ -787,6 +915,10 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
     }
 
     if (!strncmp(line, "WIFI CONNECT ", 13)) {
+        if (wifi_ap_active()) {
+            reply(pcb, "ERR hotspot");
+            return;
+        }
         const char *arg = line + 13;
         const char *bar = strchr(arg, '|');
         size_t sl = bar ? (size_t)(bar - arg) : strlen(arg);
@@ -800,6 +932,8 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
             reply(pcb, "ERR ssid");
             return;
         }
+        g_link_was_up = false;
+        g_cred_published = false;
         cyw43_arch_wifi_connect_async(g_ssid, g_pass, CYW43_AUTH_WPA2_AES_PSK);
         g_connected_once = true;
         status_publish();
@@ -808,11 +942,70 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
     }
 
     if (!strcmp(line, "WIFI CLEAR")) {
+        if (wifi_ap_active()) {
+            reply(pcb, "ERR hotspot");
+            return;
+        }
         g_ssid[0] = 0;
         g_pass[0] = 0;
+        g_link_was_up = false;
+        g_cred_published = false;
         cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
         status_publish();
         reply(pcb, "OK");
+        return;
+    }
+
+    if (!strncmp(line, "HOTSPOT START", 13)) {
+        if (wifi_ap_active()) {
+            reply(pcb, "ERR busy");
+            return;
+        }
+        const char *arg = line + 13;
+        while (*arg == ' ') arg++;
+        const char *bar = strchr(arg, '|');
+        size_t sl = bar ? (size_t)(bar - arg) : strlen(arg);
+        if (sl == 0 || sl > 32) {
+            reply(pcb, "ERR ssid");
+            return;
+        }
+        char ssid[33];
+        memcpy(ssid, arg, sl);
+        ssid[sl] = 0;
+        const char *pass = bar ? bar + 1 : "";
+        if (!wifi_ap_start(ssid, pass)) {
+            reply(pcb, "ERR start");
+            return;
+        }
+        status_publish();
+        reply(pcb, "OK hotspot 192.168.4.1");
+        return;
+    }
+
+    if (!strcmp(line, "HOTSPOT STOP")) {
+        if (!wifi_ap_active()) {
+            reply(pcb, "OK stopped");
+            return;
+        }
+        wifi_ap_stop();
+        if (g_ssid[0]) {
+            g_link_was_up = false;
+            g_cred_published = false;
+            cyw43_arch_wifi_connect_async(g_ssid, g_pass, CYW43_AUTH_WPA2_AES_PSK);
+            g_connected_once = true;
+        }
+        status_publish();
+        reply(pcb, "OK stopped");
+        return;
+    }
+
+    if (!strcmp(line, "HOTSPOT STATUS")) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "HOTSPOT %u %d %s %s",
+                 (unsigned)wifi_ap_state(), wifi_ap_clients(),
+                 wifi_ap_active() ? wifi_ap_ip() : "-",
+                 wifi_ap_active() ? wifi_ap_ssid() : "");
+        reply(pcb, buf);
         return;
     }
 
@@ -896,6 +1089,8 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
     if (!strcmp(line, "HELP") || !strcmp(line, "?")) {
         reply(pcb, "PING | INFO | STATUS | WIFI STATUS");
         reply(pcb, "WIFI SCAN | WIFI CONNECT ssid|pass | WIFI CLEAR");
+        reply(pcb, "HOTSPOT START ssid|pass | HOTSPOT STOP | HOTSPOT STATUS");
+        reply(pcb, "FS ... | APPS | THEMES | LAUNCH | REBOOT | BOOTSEL");
         reply(pcb, "LINK STATUS | HELP");
         return;
     }
@@ -919,39 +1114,74 @@ static conn_t *conn_free(void)
     return NULL;
 }
 
+// Process complete lines in a connection buffer. Stops before a line that
+// needs the launcher when the reply ring is full, leaving the bytes queued.
+static void conn_process_lines(conn_t *c)
+{
+    if (!c || !c->pcb) return;
+
+    int start = 0;
+    int i = 0;
+    while (i < c->len) {
+        if (c->buf[i] != '\n') { i++; continue; }
+        int end = i;
+        if (end > start && c->buf[end - 1] == '\r') end--;
+
+        char save = c->buf[end];
+        c->buf[end] = 0;
+        const char *line = c->buf + start;
+        bool need = c->rpc_stream || line_needs_rpc(line);
+        if (need && rep_free() == 0) {
+            c->buf[end] = save;
+            break;                       // retry from the main poll loop
+        }
+        handle_line(line, c->pcb);
+        if (c->rpc_stream && (!strcmp(line, ".") ||
+                              !strncmp(line, "FS ABORT", 8)))
+            c->rpc_stream = false;
+        c->buf[end] = save;
+        start = i + 1;
+        i++;
+    }
+
+    if (start > 0) {
+        memmove(c->buf, c->buf + start, (size_t)(c->len - start));
+        c->len -= start;
+    }
+    if (c->len >= (int)sizeof(c->buf) - 1) c->len = 0;   // runaway line
+}
+
 static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
 {
     conn_t *c = (conn_t *)arg;
     (void)err;
     if (!p) {
+        int ci = conn_index(pcb);
+        if (ci >= 0) {
+            char abort[32];
+            snprintf(abort, sizeof(abort), "#C %d FS ABORT", ci);
+            (void)ring_push(abort);
+        }
         tcp_close(pcb);
-        if (c) { c->pcb = NULL; c->len = 0; }
+        if (c) { c->pcb = NULL; c->len = 0; c->rpc_stream = false; }
+        return ERR_OK;
+    }
+    if (!c || !c->pcb) {
+        pbuf_free(p);
         return ERR_OK;
     }
 
-    tcp_recved(pcb, p->tot_len);
-    u16_t copied = pbuf_copy_partial(p, c->buf + c->len,
-                                     (u16_t)(sizeof(c->buf) - 1 - c->len), 0);
+    // Never copy a partial pbuf: hold it and let lwIP retry later. This is
+    // the backpressure that stops a fast upload from overrunning the ring.
+    u16_t space = (u16_t)(sizeof(c->buf) - 1 - c->len);
+    if (p->tot_len > space) return ERR_MEM;
+
+    u16_t copied = pbuf_copy_partial(p, c->buf + c->len, p->tot_len, 0);
     c->len += copied;
+    tcp_recved(pcb, p->tot_len);
     pbuf_free(p);
     c->buf[c->len] = 0;
-
-    int start = 0;
-    for (int i = 0; i < c->len; i++) {
-        if (c->buf[i] != '\n') continue;
-        int end = i;
-        if (end > start && c->buf[end - 1] == '\r') end--;
-        char save = c->buf[end];
-        c->buf[end] = 0;
-        handle_line(c->buf + start, pcb);
-        c->buf[end] = save;
-        start = i + 1;
-    }
-    if (start > 0) {
-        memmove(c->buf, c->buf + start, c->len - start);
-        c->len -= start;
-    }
-    if (c->len >= (int)sizeof(c->buf) - 1) c->len = 0;
+    conn_process_lines(c);
     return ERR_OK;
 }
 
@@ -966,6 +1196,7 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err)
     }
     c->pcb = pcb;
     c->len = 0;
+    c->rpc_stream = false;
     tcp_arg(pcb, c);
     tcp_recv(pcb, on_recv);
     tcp_nagle_disable(pcb);
@@ -977,7 +1208,23 @@ static void on_error(void *arg, err_t err)
 {
     (void)err;
     conn_t *c = (conn_t *)arg;
-    if (c) { c->pcb = NULL; c->len = 0; }
+    if (c) {
+        int ci = conn_index(c->pcb);
+        if (ci >= 0) {
+            char abort[32];
+            snprintf(abort, sizeof(abort), "#C %d FS ABORT", ci);
+            (void)ring_push(abort);
+        }
+        c->pcb = NULL;
+        c->len = 0;
+        c->rpc_stream = false;
+    }
+}
+
+static void drain_conns(void)
+{
+    for (int i = 0; i < 2; i++)
+        if (g_conns[i].pcb) conn_process_lines(&g_conns[i]);
 }
 
 static void server_start(void)
@@ -1046,6 +1293,25 @@ static void process_commands(void)
         char line[WIFI_LINE_MAX];
         strncpy(line, sh->cmd[tail & (WIFI_CMD_SLOTS - 1)], WIFI_LINE_MAX - 1);
         line[WIFI_LINE_MAX - 1] = 0;
+
+        // Launcher -> TCP reply. Keep the ring entry until the TCP send buffer
+        // can take the line, so a long listing is paced instead of dropped.
+        if (line[0] == '#' && line[1] == 'R' && line[2] == ' ') {
+            int conn = atoi(line + 3);
+            const char *msg = strchr(line + 3, ' ');
+            if (msg) msg++;
+            if (conn >= 0 && conn < 2 && g_conns[conn].pcb && msg) {
+                size_t n = strlen(msg);
+                if (tcp_sndbuf(g_conns[conn].pcb) < (u16_t)(n + 2))
+                    return;                  // retry next poll
+                tcp_send(g_conns[conn].pcb, msg);
+                if (!strncmp(msg, "ERR", 3)) g_conns[conn].rpc_stream = false;
+            }
+            __dmb();
+            sh->cmd_tail = tail + 1;
+            continue;
+        }
+
         __dmb();
         sh->cmd_tail = tail + 1;
         handle_line(line, NULL);
@@ -1169,7 +1435,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010215u;   // 1.2.21
+    WIFI_SHARED->version = 0x010400u;   // 1.4.0
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();
@@ -1194,6 +1460,15 @@ void wifi_module_start(void)
     sh->http_code = 0;
     sh->http_err = 0;
     sh->net_features = 0;
+    sh->ap_state = 0;
+    sh->ap_up = 0;
+    sh->ap_clients = 0;
+    sh->ap_ip[0] = 0;
+    sh->ap_ssid[0] = 0;
+    sh->cred_seq = 0;
+    sh->cred_ack = 0;
+    sh->cred_ssid[0] = 0;
+    sh->cred_pass[0] = 0;
     for (int i = 0; i < NET_SOCKS; i++) {
         sh->net_state[i] = 0;
         sh->net_err[i] = 0;
@@ -1257,6 +1532,7 @@ void wifi_module_start(void)
         if (sh->shutdown_req) {
             if (http_active) http_abort(-7);
             for (int i = 0; i < NET_SOCKS; i++) net_close(i);
+            if (wifi_ap_active()) wifi_ap_stop();
             server_stop();
             cyw43_arch_deinit();
             sh->ready = 0;
@@ -1265,6 +1541,8 @@ void wifi_module_start(void)
         }
 
         process_commands();
+        drain_conns();
+        cred_publish_if_needed();
 
         if (scan_done) {
             scan_done = false;

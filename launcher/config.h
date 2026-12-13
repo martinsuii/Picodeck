@@ -19,8 +19,8 @@
 // Enable USB device CDC for debug output (optional)
 //#define USE_USB_DEV_CDC   1
 
-// Enable screenshot (Y key combo) — useful during development
-#define USE_SCREENSHOT      1
+// Screenshot code is not used by the launcher UI.
+#define USE_SCREENSHOT      0
 
 // Size optimizations — disable PicoLibSDK features the launcher doesn't use.
 // PWM sound IRQ + init (= ~2 KB), random gen, RTC/calendar.

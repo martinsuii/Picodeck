@@ -1024,3 +1024,79 @@ void AppNetClose(int sock)
     __asm volatile ("dmb" ::: "memory");
     sh->net_state[sock] = 0;
 }
+
+// ---------------------------------------------------------------------------
+// Hotspot (module >= 1.4.0)
+// ---------------------------------------------------------------------------
+
+static char g_hotspot_ip[16];
+static char g_hotspot_ssid[33];
+
+int AppHotspotStart(const char* ssid, const char* pass)
+{
+    wifi_shared_t* sh = Sh();
+    if (!sh || sh->magic != WIFI_HDR_MAGIC) return -1;
+    if (!ssid || !ssid[0] || StrLen(ssid) > 32) return -2;
+    if (pass && pass[0] && (StrLen(pass) < 8 || StrLen(pass) > 63)) return -2;
+    if (!AppPermission(APP_PERM_NETWORK, "start a WiFi hotspot")) return -3;
+    if (sh->ap_state == 2) return -4;
+
+    char line[WIFI_LINE_MAX];
+    strcpy(line, "HOTSPOT START ");
+    int at = (int)StrLen(line);
+    for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 2; i++) line[at++] = ssid[i];
+    line[at++] = '|';
+    if (pass)
+        for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = pass[i];
+    line[at] = 0;
+    return WifiSend(line) ? 0 : -5;
+}
+
+void AppHotspotStop(void)
+{
+    WifiSend("HOTSPOT STOP");
+}
+
+int AppHotspotState(void)
+{
+    wifi_shared_t* sh = Sh();
+    return sh ? (int)sh->ap_state : 0;
+}
+
+int AppHotspotClients(void)
+{
+    wifi_shared_t* sh = Sh();
+    return sh ? (int)sh->ap_clients : 0;
+}
+
+const char* AppHotspotIp(void)
+{
+    wifi_shared_t* sh = Sh();
+    g_hotspot_ip[0] = 0;
+    if (sh)
+    {
+        for (int i = 0; i < (int)sizeof(g_hotspot_ip) - 1; i++)
+        {
+            g_hotspot_ip[i] = (char)sh->ap_ip[i];
+            if (!g_hotspot_ip[i]) break;
+        }
+        g_hotspot_ip[sizeof(g_hotspot_ip) - 1] = 0;
+    }
+    return g_hotspot_ip;
+}
+
+const char* AppHotspotSsid(void)
+{
+    wifi_shared_t* sh = Sh();
+    g_hotspot_ssid[0] = 0;
+    if (sh)
+    {
+        for (int i = 0; i < (int)sizeof(g_hotspot_ssid) - 1; i++)
+        {
+            g_hotspot_ssid[i] = (char)sh->ap_ssid[i];
+            if (!g_hotspot_ssid[i]) break;
+        }
+        g_hotspot_ssid[sizeof(g_hotspot_ssid) - 1] = 0;
+    }
+    return g_hotspot_ssid;
+}

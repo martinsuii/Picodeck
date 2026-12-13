@@ -16,6 +16,14 @@ Bool NativeWifiReady(void);
 Bool NativeWifiLinkUp(void);
 int  NativeWifiRssi(void);
 const char* NativeWifiIp(void);
+int  NativeWifiClients(void);
+
+// Hotspot (SoftAP) control. The hotspot is AP-only; starting it drops the
+// station link and stopping it reconnects the saved station network.
+Bool NativeWifiHotspotStart(const char* ssid, const char* pass);
+void NativeWifiHotspotStop(void);
+Bool NativeWifiHotspotUp(void);
+const char* NativeWifiHotspotIp(void);
 
 // Plain HTTP GET (the module has no TLS). Returns a pointer to the module's
 // 4 KB shared response buffer (not NUL-terminated) and sets *outLen. The
@@ -26,6 +34,7 @@ const char* NativeWifiHttpGet(const char* url, int* outLen);
 // Queue a protocol line for the module. Replies come back through
 // NativeWifiPopReply().
 void NativeWifiSend(const char* line);
+Bool NativeWifiSendWait(const char* line, u32 timeout_ms);
 Bool NativeWifiPopReply(char* out, int max);
 
 // Stop core 1 before touching internal flash. Pause parks it in RAM and is
@@ -34,12 +43,26 @@ Bool NativeWifiPause(void);
 void NativeWifiResume(void);
 void NativeWifiShutdown(void);
 
-// /wifi.cnf helpers (two lines: SSID, password).
+// /wifi.cnf helpers (two lines: SSID, password). Kept for the ESP32 bridge;
+// the native firmware also mirrors the newest entry there.
 void WifiSaveCreds(const char* ssid, const char* pass);
 Bool WifiLoadCreds(char* ssid, int ssidlen, char* pass, int passlen);
 
-// Read /wifi.cfg from the (already mounted) SD card and send the credentials.
+// Multi-network store (/wifi_networks.cnf), newest first.
+#define WIFI_MAX_SAVED 16
+typedef struct {
+    char ssid[33];
+    char pass[65];
+} WifiSavedNet;
+
+int  WifiLoadNetworks(WifiSavedNet* out, int max);
+Bool WifiRememberNetwork(const char* ssid, const char* pass);
+void WifiCredentialPoll(void);      // consume the module's saved-credential slot
+
+// Try the saved networks in order at boot / after leaving hotspot mode.
 void NativeWifiSeedFromSd(void);
+void NativeWifiAutoConnectRestart(void);
+void NativeWifiAutoConnectPoll(void);
 
 // Scan the network and wait for the module to publish results.
 typedef struct { char ssid[33]; int rssi; } NativeWifiNet;
@@ -51,7 +74,5 @@ int NativeWifiScan(NativeWifiNet* out, int max, u32 timeout_ms);
 int LauncherBatMv(void);
 void NativeWifiPublishBattery(void);
 
-// Short status for the UI, e.g. "WiFi 10.0.0.5" or "WiFi: off".
-void NativeWifiStatusText(char* out, int max);
 
 #endif
