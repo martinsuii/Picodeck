@@ -704,14 +704,29 @@ static err_t host_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err
     tcp_recved(pcb, p->tot_len);
 
     if (!c->ws) {
+        // An HTTP response can be pumping while the browser finishes sending
+        // headers; discard the extra request bytes.
+        if (c->mode == 2) { pbuf_free(p); return ERR_OK; }
+
         u16_t space = (u16_t)(sizeof(c->req) - 1 - c->req_len);
         u16_t n = pbuf_copy_partial(p, c->req + c->req_len, space, 0);
         c->req_len += n;
         c->req[c->req_len] = 0;
         pbuf_free(p);
 
-        if (c->req_len == sizeof(c->req) - 1) { conn_close(c); return ERR_OK; }
-        if (!strstr(c->req, "\r\n\r\n")) return ERR_OK;
+        if (!strstr(c->req, "\r\n\r\n")) {
+            if (c->req_len < sizeof(c->req) - 1) return ERR_OK;
+            // Long browser header block: a plain GET only needs the request
+            // line. Serve it instead of resetting the socket. WebSocket
+            // upgrades still need the full headers.
+            if (!strncmp(c->req, "GET ", 4) && !strstr(c->req, "pgrade")) {
+                http_serve(c);
+                c->req_len = 0;
+                return ERR_OK;
+            }
+            conn_close(c);
+            return ERR_OK;
+        }
 
         char *up = NULL;
         char upbuf[24];

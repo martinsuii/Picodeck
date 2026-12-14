@@ -70,7 +70,7 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.5.0). The launcher stays on core 0.
+  (`wifi_module`, currently 1.5.1). The launcher stays on core 0.
 - WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
   `192.168.4.1`). It runs in the background after starting and exposes the
@@ -88,7 +88,7 @@ launcher, tool box and small app computer.
 - The module also serves a small HTTP page at `http://192.168.4.1/` and a
   WebSocket status feed at `/ws`; file uploads still use the companion link.
   Apps can switch the same native server to their own page and game WebSocket
-  with `AppHostStart` (module 1.5.0+).
+  with `AppHostStart` (module 1.5.1+).
 - Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
@@ -279,7 +279,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.5.0.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.5.1.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps

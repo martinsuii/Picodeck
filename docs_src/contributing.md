@@ -68,7 +68,7 @@ cd wifi_module
 ```
 
 Uses the Pico SDK (`PICO_SDK_PATH`, default `/usr/share/pico-sdk`) and board
-`pico_w`. Output: `dist/PICODECK_wifimod_1.5.0.uf2`.
+`pico_w`. Output: `dist/PICODECK_wifimod_1.5.1.uf2`.
 
 ### Apps
 

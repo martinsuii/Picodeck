@@ -43,7 +43,7 @@
 #include "wifi_web.h"
 
 #define LINK_PORT 2323
-#define MODULE_VERSION "1.5.0"
+#define MODULE_VERSION "1.5.1"
 
 // ---------------------------------------------------------------------------
 // startup without crt0
@@ -1613,7 +1613,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010500u;   // 1.5.0
+    WIFI_SHARED->version = 0x010501u;   // 1.5.1
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();
@@ -1638,7 +1638,7 @@ void wifi_module_start(void)
     sh->http_code = 0;
     sh->http_err = 0;
     sh->net_features = 0;
-    sh->host_features = WIFI_HOST_FEATURE_HOST;
+    sh->host_features = WIFI_HOST_FEATURE_HOST | WIFI_HOST_FEATURE_GAME;
     sh->host_state = 0;
     sh->host_clients = 0;
     sh->host_snap_seq = 0;

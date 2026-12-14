@@ -102,7 +102,7 @@ re-enables station mode and reconnects the last saved network. DHCP is built
 in. TCP 2323 is reachable at `192.168.4.1`; the companion's FS commands are
 forwarded to core 0 over the shared rings.
 
-## Game host (module 1.5.0)
+## Game host (module 1.5.1)
 
 ```
 HOST SET <page> <page_len> <snap> <stride> <max> <conns> <conns_len>
