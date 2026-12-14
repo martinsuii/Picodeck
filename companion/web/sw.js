@@ -2,7 +2,7 @@
 
 // Offline shell cache. The API is always network-first so SD contents,
 // themes and device state stay live.
-const CACHE = 'multitool-companion-v1';
+const CACHE = 'multitool-companion-v2';
 const SHELL = [
   './',
   'index.html',

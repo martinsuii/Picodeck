@@ -912,6 +912,42 @@ async function refreshLocalArtifact() {
 $('[data-quick="update"]')?.addEventListener('click', refreshLocalArtifact);
 
 // ---------------------------------------------------------------------------
+// Companion update check
+// ---------------------------------------------------------------------------
+
+$('#updCheck').addEventListener('click', async () => {
+  const btn = $('#updCheck');
+  const status = $('#updStatus');
+  const link = $('#updLink');
+  btn.disabled = true;
+  link.hidden = true;
+  status.textContent = 'Checking GitHub…';
+  try {
+    const r = await api('/api/updates/check');
+    $('#updVersion').textContent = r.currentVersion;
+    if (r.updateAvailable) {
+      status.textContent = `Update available: ${r.latestVersion} (installed ${r.currentVersion})${r.cached ? ' · cached' : ''}`;
+      if (r.downloadUrl || r.releaseUrl) {
+        link.href = r.downloadUrl || r.releaseUrl;
+        link.textContent = r.downloadUrl ? 'Download APK' : 'Open release';
+        link.hidden = false;
+      }
+    } else {
+      status.textContent = `Up to date: ${r.currentVersion} is the latest version.${r.cached ? ' (cached)' : ''}`;
+      if (r.releaseUrl) {
+        link.href = r.releaseUrl;
+        link.textContent = 'Release notes';
+        link.hidden = false;
+      }
+    }
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Device
 // ---------------------------------------------------------------------------
 

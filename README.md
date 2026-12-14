@@ -70,8 +70,10 @@ launcher, tool box and small app computer.
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.5.1). The launcher stays on core 0.
-- WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
+  (`wifi_module`, currently 1.6.0). The launcher stays on core 0.
+- WiFi menu: Scan, Connect saved, **Saved networks** (list, connect, forget, reorder), Companion hotspot, Disconnect.
+- **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
+- **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
   `192.168.4.1`). It runs in the background after starting and exposes the
   companion link on TCP 2323.
@@ -232,6 +234,10 @@ writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
 
+**1.0.8** adds the saved-network manager (connect/forget/reorder), mDNS
+`picopad.local` in WiFi module 1.6.0, `AppToast`/`AppFilePicker` app SDK
+helpers and the companion update check (companion 1.2.0).
+
 **1.0.7** fixes overwrite writes. `FileCreate` refuses existing files, so
 app extraction, `apps.cfg`, app configs, credentials, `/wifi.cnf`, themes,
 text-editor/paint saves and store downloads now delete the old file first.
@@ -279,7 +285,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.5.1.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.6.0.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps

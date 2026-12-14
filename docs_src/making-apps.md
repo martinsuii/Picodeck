@@ -242,6 +242,30 @@ AppHotspotStop();
 The station link is dropped while the hotspot runs. Stopping it lets the
 launcher reconnect a saved network.
 
+### Notifications and file picker
+
+```c
+AppToast("Saved", 1200);              // blocks, then redraw your screen
+
+char path[128];
+if (AppFilePicker("/", "BMP", APP_FILE_OPEN, NULL, path, sizeof(path)) > 0) {
+    // load path
+}
+if (AppFilePicker("/", "BMP", APP_FILE_SAVE, "PIC.BMP", path, sizeof(path)) > 0) {
+    // create/write path
+}
+```
+
+- `AppToast(text, duration_ms)` draws a themed, wrapped toast near the bottom
+  and blocks for the duration (0 = ~1.6 s, capped at 5 s). Redraw afterwards.
+- `AppFilePicker(start_dir, ext, mode, suggested_name, out_path, out_size)`
+  shows an SD file dialog with **D-pad** navigation and **A** select / **X**
+  cancel. `ext` filters files by a 1-3 character extension (`NULL` for any).
+  - `APP_FILE_OPEN` selects an existing file.
+  - `APP_FILE_SAVE` chooses a folder and appends `suggested_name`; it does not
+    create the file.
+  - Returns `1` on success, `0` on cancel, negative on error.
+
 ### HTTP GET
 
 ```c

@@ -13,12 +13,14 @@ const theme = require('./lib/theme');
 const store = require('./lib/store');
 const { Device, serialAvailable, serialError } = require('./lib/device');
 const devicefs = require('./lib/devicefs');
+const updates = require('./lib/updates');
 
 const PORT = Number(process.env.PORT || argValue('--port') || 8787);
 const HOST = process.env.HOST || argValue('--host') || '0.0.0.0';
 const WEB = path.join(__dirname, 'web');
 const ASSETS = path.join(__dirname, 'assets');
 const REPO_THEMES = path.join(__dirname, '..', 'themes');
+const VERSION = require('./package.json').version;
 
 const device = new Device();
 const sse = new Set();
@@ -197,6 +199,15 @@ async function api(req, res, url) {
   const q = url.searchParams;
 
   if (p === '/api/health') return sendJson(res, 200, { ok: true, version: 1 });
+
+  if (p === '/api/updates/check') {
+    if (req.method !== 'GET') return error(res, 405, 'Method not allowed');
+    try {
+      return sendJson(res, 200, await updates.checkForUpdate({ currentVersion: VERSION }));
+    } catch (e) {
+      return error(res, 502, e.message);
+    }
+  }
 
   if (p === '/api/state') {
     return sendJson(res, 200, {

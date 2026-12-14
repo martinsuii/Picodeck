@@ -355,6 +355,7 @@ The local server exposes JSON endpoints under `/api` for the browser UI:
 | `POST /api/device/disconnect` | close the link |
 | `POST /api/device/send` | send `{line, target}` |
 | `GET /api/device/events` | SSE `state` and `line` events |
+| `GET /api/updates/check` | compare installed companion against latest GitHub release asset |
 
 The Android app does not run this server. It implements the same routes in
 `web/local-api.js` on top of a Java bridge (`window.PicoAndroid`), so the UI

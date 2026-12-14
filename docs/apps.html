@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.7</span>
+  <span class="version">v1.0.8</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.7</span></div>
+      <div>PicoDeck <span>v1.0.8</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -291,6 +291,28 @@ AppHotspotStop();
 </ul>
 <p>The station link is dropped while the hotspot runs. Stopping it lets the
 launcher reconnect a saved network.</p>
+<h3 id="notifications-and-file-picker">Notifications and file picker<a class="headerlink" href="#notifications-and-file-picker" title="Permanent link"></a></h3>
+<pre><code class="language-c">AppToast(&quot;Saved&quot;, 1200);              // blocks, then redraw your screen
+
+char path[128];
+if (AppFilePicker(&quot;/&quot;, &quot;BMP&quot;, APP_FILE_OPEN, NULL, path, sizeof(path)) &gt; 0) {
+    // load path
+}
+if (AppFilePicker(&quot;/&quot;, &quot;BMP&quot;, APP_FILE_SAVE, &quot;PIC.BMP&quot;, path, sizeof(path)) &gt; 0) {
+    // create/write path
+}
+</code></pre>
+<ul>
+<li><code>AppToast(text, duration_ms)</code> draws a themed, wrapped toast near the bottom
+  and blocks for the duration (0 = ~1.6 s, capped at 5 s). Redraw afterwards.</li>
+<li><code>AppFilePicker(start_dir, ext, mode, suggested_name, out_path, out_size)</code>
+  shows an SD file dialog with <strong>D-pad</strong> navigation and <strong>A</strong> select / <strong>X</strong>
+  cancel. <code>ext</code> filters files by a 1-3 character extension (<code>NULL</code> for any).</li>
+<li><code>APP_FILE_OPEN</code> selects an existing file.</li>
+<li><code>APP_FILE_SAVE</code> chooses a folder and appends <code>suggested_name</code>; it does not
+    create the file.</li>
+<li>Returns <code>1</code> on success, <code>0</code> on cancel, negative on error.</li>
+</ul>
 <h3 id="http-get">HTTP GET<a class="headerlink" href="#http-get" title="Permanent link"></a></h3>
 <pre><code class="language-c">char body[1024];
 int n = AppHttpGet(&quot;http://example.com/&quot;, body, sizeof(body));
@@ -407,6 +429,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#open-with-app">Open with app</a></li>
 <li><a href="#wifi">WiFi</a></li>
 <li><a href="#hotspot">Hotspot</a></li>
+<li><a href="#notifications-and-file-picker">Notifications and file picker</a></li>
 <li><a href="#http-get">HTTP GET</a></li>
 <li><a href="#raw-tcp">Raw TCP</a></li>
 </ul>
@@ -426,7 +449,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.7</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.8</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

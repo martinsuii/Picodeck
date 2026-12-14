@@ -125,6 +125,21 @@ int  AppNetSend(int sock, const void* data, int len);   // 0 ok, negative error
 int  AppNetRecv(int sock, void* buf, int max);          // bytes, 0 none, negative error
 void AppNetClose(int sock);
 
+// --- UI helpers ------------------------------------------------------------
+// Show a brief themed toast. Blocks for duration_ms (0 = ~1.6 s, max 5 s).
+// The app should redraw its screen afterwards.
+void AppToast(const char* text, uint32_t duration_ms);
+
+// File dialog on the SD card.
+// mode: APP_FILE_OPEN selects an existing file; APP_FILE_SAVE chooses a
+// folder and appends suggested_name (no file is created).
+// ext: optional 1-3 char extension filter (e.g. "BMP", NULL for any).
+// Returns 1 on success, 0 on cancel, negative on error.
+#define APP_FILE_OPEN 0
+#define APP_FILE_SAVE 1
+int AppFilePicker(const char* start_dir, const char* ext, int mode,
+                  const char* suggested_name, char* out_path, int out_size);
+
 // --- game host: HTTP + WebSocket over the native hotspot (module >= 1.5.0)
 // The module serves the embedded client page and broadcasts JSON snapshots.
 // If no hotspot is up, AppHostStart starts the native SoftAP with ssid/pass;

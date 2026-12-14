@@ -9,6 +9,7 @@ Manage the PicoDeck from a computer or a phone:
 - check a UF2 before flashing and stage it as `update.uf2`
 - connect to the device over USB or WiFi, read its status, list and launch
   apps, switch themes, reboot, and enter the bootloader
+- check for a newer companion release from GitHub (Help → Companion)
 
 There are three ways to run it:
 
@@ -93,7 +94,7 @@ ELECTRON_DIR=/path/to/electron node desktop/build.js
 ```sh
 cd companion
 node android/build.js
-adb install -r dist/PicoDeckCompanion-android-1.1.1.apk
+adb install -r dist/PicoDeckCompanion-android-1.2.0.apk
 ```
 
 The build script uses the Android SDK directly (no Gradle). It expects
@@ -201,6 +202,17 @@ The Updates tab:
 
 The launcher scans the card root on boot and flashes `update.uf2`
 automatically, then deletes it.
+
+---
+
+## Companion update check
+
+**Help → Companion → Check for updates** asks GitHub for the latest release
+and compares the companion version parsed from the release asset name
+(`PicoDeckCompanion-android-X.Y.Z.apk`). Release tags track the launcher
+version, so they are not used for the comparison. The desktop server uses
+`GET /api/updates/check`; the Android app runs the same HTTPS request in its
+Java bridge, so WebView CORS does not apply. Results are cached for 5 minutes.
 
 ---
 

@@ -1290,3 +1290,281 @@ int AppHostReadInput(AppHostInput* out)
     sh->host_in_tail = tail + 1;
     return 1;
 }
+
+// ---------------------------------------------------------------------------
+// AppToast / AppFilePicker
+// ---------------------------------------------------------------------------
+
+void AppToast(const char* text, uint32_t duration_ms)
+{
+    if (!text || !text[0]) return;
+    if (duration_ms == 0) duration_ms = 1600;
+    if (duration_ms > 5000) duration_ms = 5000;
+
+    char lines[3][40];
+    int nlines = 0;
+    const char* p = text;
+    int max_chars = (WIDTH - 44) / FONTW;
+    if (max_chars > 38) max_chars = 38;
+    while (*p && nlines < 3)
+    {
+        while (*p == ' ' || *p == '\n' || *p == '\r') p++;
+        if (!*p) break;
+        int n = 0;
+        while (p[n] && p[n] != '\n' && p[n] != '\r' && n < max_chars) n++;
+        int take = n;
+        while (take > 0 && p[take] != 0 && p[take] != ' ' && p[take] != '\n' && p[take] != '\r')
+            take--;
+        if (take <= 0) take = n;
+        if (take > (int)sizeof(lines[0]) - 1) take = (int)sizeof(lines[0]) - 1;
+        memcpy(lines[nlines], p, (u32)take);
+        lines[nlines][take] = 0;
+        nlines++;
+        p += take;
+    }
+    if (nlines == 0) return;
+
+    int h = 10 + nlines * 10;
+    int y = HEIGHT - 16 - h;
+    DrawRect(10, y, WIDTH - 20, h, AppTheme(APP_TH_PANEL));
+    DrawFrame(10, y, WIDTH - 20, h, AppTheme(APP_TH_ACCENT));
+    for (int i = 0; i < nlines; i++)
+        DrawText(lines[i], 20, y + 5 + i * 10, AppTheme(APP_TH_TEXT));
+    DispUpdate();
+    WaitMs(duration_ms);
+}
+
+typedef struct {
+    char name[24];
+    u8 is_dir;
+} AppPickEntry;
+
+static AppPickEntry g_pick[32];
+static int g_pick_count;
+static char g_pick_path[128];
+
+static void AppPickLoad(const char* dir, const char* ext)
+{
+    g_pick_count = 0;
+    strncpy(g_pick_path, dir, sizeof(g_pick_path) - 1);
+    g_pick_path[sizeof(g_pick_path) - 1] = 0;
+    if (g_pick_path[0] != '/') strcpy(g_pick_path, "/");
+
+    if (strcmp(g_pick_path, "/") != 0)
+    {
+        strcpy(g_pick[0].name, "..");
+        g_pick[0].is_dir = 1;
+        g_pick_count = 1;
+    }
+
+    sFile find;
+    sFileInfo info;
+
+    FileInit(&find);
+    if (FindOpen(&find, g_pick_path))
+    {
+        while (FindNext(&find, &info, ATTR_DIR_MASK, "*") && g_pick_count < 32)
+        {
+            if (info.namelen == 0 || info.name[0] == '.') continue;
+            if (!(info.attr & ATTR_DIR)) continue;
+            int n = info.namelen; if (n > 23) n = 23;
+            memcpy(g_pick[g_pick_count].name, info.name, (u32)n);
+            g_pick[g_pick_count].name[n] = 0;
+            g_pick[g_pick_count].is_dir = 1;
+            g_pick_count++;
+        }
+        FindClose(&find);
+    }
+
+    FileInit(&find);
+    if (!FindOpen(&find, g_pick_path)) return;
+    while (FindNext(&find, &info, ATTR_ARCH, "*") && g_pick_count < 32)
+    {
+        if (info.namelen == 0 || info.name[0] == '.') continue;
+        if (info.attr & ATTR_DIR) continue;
+        if (ext && ext[0])
+        {
+            const char* dot = NULL;
+            for (int i = 0; i < info.namelen; i++)
+                if (info.name[i] == '.') dot = info.name + i;
+            if (!dot) continue;
+            int k = 0;
+            while (ext[k] && dot[1 + k])
+            {
+                char c = dot[1 + k];
+                char want = ext[k];
+                if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+                if (want >= 'a' && want <= 'z') want = (char)(want - 'a' + 'A');
+                if (c != want) break;
+                k++;
+            }
+            if (ext[k] || dot[1 + k]) continue;
+        }
+        int n = info.namelen; if (n > 23) n = 23;
+        memcpy(g_pick[g_pick_count].name, info.name, (u32)n);
+        g_pick[g_pick_count].name[n] = 0;
+        g_pick[g_pick_count].is_dir = 0;
+        g_pick_count++;
+    }
+    FindClose(&find);
+}
+
+// Returns -1 cancel, -2 "use this folder" (save mode), or a file index.
+static int AppPickChoose(const char* ext, int save_mode, int sel)
+{
+    while (1)
+    {
+        int rows = g_pick_count + (save_mode ? 1 : 0);
+        if (rows <= 0)
+        {
+            DrawClearCol(AppTheme(APP_TH_BG));
+            DrawText2(save_mode ? "Save to folder" : "Open file", 10, 10,
+                      AppTheme(APP_TH_TITLE));
+            DrawText("No files here.", 12, 70, AppTheme(APP_TH_DIM));
+            DrawText("X: back", 12, HEIGHT - 14, AppTheme(APP_TH_DIM));
+            DispUpdate();
+            while (1)
+            {
+                u8 k = KeyGet();
+                if (k == KEY_X) return -1;
+                WaitMs(20);
+            }
+        }
+        if (sel < 0) sel = rows - 1;
+        if (sel >= rows) sel = 0;
+
+        DrawClearCol(AppTheme(APP_TH_BG));
+        DrawText2(save_mode ? "Save to folder" : "Open file", 10, 10,
+                  AppTheme(APP_TH_TITLE));
+        DrawRect(10, 34, WIDTH - 20, 1, AppTheme(APP_TH_DIM));
+        DrawText(g_pick_path, 10, 42, AppTheme(APP_TH_DIM));
+
+        int top = sel - 7;
+        if (top < 0) top = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            int idx = top + i;
+            if (idx >= rows) break;
+            int y = 62 + i * 17;
+            if (idx == sel)
+                DrawRect(8, y - 2, WIDTH - 16, FONTH + 4, AppTheme(APP_TH_HL));
+            char buf[40];
+            const char* label;
+            if (save_mode && idx == 0)
+                label = "[ Use this folder ]";
+            else
+            {
+                int ei = idx - (save_mode ? 1 : 0);
+                if (g_pick[ei].is_dir)
+                {
+                    strcpy(buf, "[");
+                    strncat(buf, g_pick[ei].name, sizeof(buf) - 4);
+                    strcat(buf, "]");
+                }
+                else
+                {
+                    strncpy(buf, g_pick[ei].name, sizeof(buf) - 1);
+                    buf[sizeof(buf) - 1] = 0;
+                }
+                label = buf;
+            }
+            DrawText(label, 18, y, idx == sel ? AppTheme(APP_TH_SEL) : AppTheme(APP_TH_TEXT));
+        }
+        DrawText("A: select  X: cancel", 10, HEIGHT - 14, AppTheme(APP_TH_DIM));
+        DispUpdate();
+
+        u8 k = KeyGet();
+        if (k == NOKEY) { WaitMs(20); continue; }
+        if (k == KEY_X) return -1;
+        if (k == KEY_UP) { sel = (sel + rows - 1) % rows; continue; }
+        if (k == KEY_DOWN) { sel = (sel + 1) % rows; continue; }
+        if (k != KEY_A) continue;
+
+        if (save_mode && sel == 0) return -2;
+        int ei = sel - (save_mode ? 1 : 0);
+        if (ei < 0 || ei >= g_pick_count) continue;
+        if (g_pick[ei].is_dir)
+        {
+            char next[128];
+            if (!strcmp(g_pick[ei].name, ".."))
+            {
+                int len = (int)StrLen(g_pick_path);
+                while (len > 1 && g_pick_path[len - 1] != '/') len--;
+                if (len > 1) len--;
+                if (len < 1) len = 1;
+                memcpy(next, g_pick_path, (u32)len);
+                next[len] = 0;
+            }
+            else
+            {
+                int n = (int)StrLen(g_pick_path);
+                strncpy(next, g_pick_path, sizeof(next) - 1);
+                next[sizeof(next) - 1] = 0;
+                if (n > 1) strncat(next, "/", sizeof(next) - StrLen(next) - 1);
+                strncat(next, g_pick[ei].name, sizeof(next) - StrLen(next) - 1);
+            }
+            AppPickLoad(next, ext);
+            sel = 0;
+            continue;
+        }
+        if (!save_mode) return ei;
+    }
+}
+
+int AppFilePicker(const char* start_dir, const char* ext, int mode,
+                  const char* suggested_name, char* out_path, int out_size)
+{
+    if (!out_path || out_size < 2) return -1;
+    out_path[0] = 0;
+    if (!DiskValid())
+    {
+        SDInit();
+        DiskAutoMount();
+    }
+    if (!DiskValid()) return -2;
+
+    const char* dir = (start_dir && start_dir[0]) ? start_dir : "/";
+    AppPickLoad(dir, ext);
+
+    if (mode == APP_FILE_SAVE)
+    {
+        int sel = AppPickChoose(ext, 1, 0);
+        if (sel == -1) return 0;
+        if (sel != -2) return 0;
+        const char* name = (suggested_name && suggested_name[0]) ? suggested_name : "FILE.BIN";
+        // Validate an 8.3-safe file name (no path separators or wildcards).
+        int base_len = 0, ext_len = 0, seen_dot = 0;
+        for (int i = 0; name[i]; i++)
+        {
+            char c = name[i];
+            if (c == '/' || c == '\\' || c == ':' || c == '*' ||
+                c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                return -4;
+            if (c == '.')
+            {
+                if (seen_dot) return -4;
+                seen_dot = 1;
+                continue;
+            }
+            if (seen_dot) ext_len++; else base_len++;
+            if (ext_len > 3 || base_len > 8) return -4;
+        }
+        if (base_len == 0 || (seen_dot && ext_len == 0)) return -4;
+        int n = (int)StrLen(g_pick_path);
+        if (n + 1 + (int)StrLen(name) >= out_size) return -3;
+        strcpy(out_path, g_pick_path);
+        if (n > 1) strcat(out_path, "/");
+        strncat(out_path, name, (size_t)(out_size - StrLen(out_path) - 1));
+        return 1;
+    }
+
+    int sel = AppPickChoose(ext, 0, 0);
+    if (sel < 0) return 0;
+    if (sel >= g_pick_count) return 0;
+    int n = (int)StrLen(g_pick_path);
+    if (n + 1 + (int)StrLen(g_pick[sel].name) >= out_size) return -3;
+    strcpy(out_path, g_pick_path);
+    if (n > 1) strcat(out_path, "/");
+    strncat(out_path, g_pick[sel].name, (size_t)(out_size - StrLen(out_path) - 1));
+    return 1;
+}

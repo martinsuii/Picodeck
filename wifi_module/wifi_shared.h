@@ -139,7 +139,7 @@ typedef struct {
 #define WIFI_FEATURE_HOTSPOT      1u
 #define WIFI_HOST_FEATURE_HOST    1u
 #define WIFI_HOST_FEATURE_GAME    2u   // 1 KB request buffer + 6 KB app table
-#define WIFI_PROTO_VERSION_STR    "1.5.1"
+#define WIFI_PROTO_VERSION_STR    "1.6.0"
 
 #define WIFI_HTTP_BUF_ADDR  0x20038000u
 #define WIFI_HTTP_BUF_SIZE  0x1000u

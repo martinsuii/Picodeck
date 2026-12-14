@@ -16,6 +16,7 @@
   const CFG_KEY = 'picopad.companion.config';
   const listeners = new Set();
   const pending = new Map();
+  let updateCache = null;
   const lineWaiters = new Set();
   let seq = 0;
 
@@ -323,6 +324,21 @@
     const method = (init && init.method) || 'GET';
 
     if (p === '/api/health') return jsonResponse({ ok: true, version: 1, native: true });
+
+    if (p === '/api/updates/check') {
+      const now = Date.now();
+      if (updateCache && now - updateCache.at < 5 * 60 * 1000) {
+        return jsonResponse(Object.assign({}, updateCache.data, { cached: true }));
+      }
+      try {
+        const currentVersion = await call('appVersion', {});
+        const data = await call('checkUpdate', { currentVersion });
+        updateCache = { at: now, data };
+        return jsonResponse(data);
+      } catch (e) {
+        return errorResponse(e.message, 502);
+      }
+    }
 
     if (p === '/api/state') {
       return jsonResponse({

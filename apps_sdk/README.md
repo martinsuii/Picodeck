@@ -106,6 +106,16 @@ WiFi (native module on core 1):
 - `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
 - `AppHotspotStart/Stop`, `AppHotspotState/Clients/Ip/Ssid` - AP-only SoftAP
   (module 1.4.0+, requires the network permission)
+- `AppHostStart/Stop/Features/State/Clients/Ip/Ssid/Kick/Broadcast/Synced/PollEvent/ReadInput`
+  - app-owned HTTP page + game WebSocket host over the hotspot (module 1.5.0+)
+
+UI helpers:
+- `AppToast(text, duration_ms)` - themed notification overlay; blocks for the
+  duration (0 = ~1.6 s, max 5 s), then redraw
+- `AppFilePicker(start_dir, ext, mode, suggested_name, out_path, out_size)` -
+  SD open/save dialog. `APP_FILE_OPEN` selects a file; `APP_FILE_SAVE` picks a
+  folder and appends `suggested_name` without creating it. Returns 1 success,
+  0 cancel, negative error.
 
 ## Rules for apps
 

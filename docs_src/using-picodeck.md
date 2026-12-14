@@ -124,8 +124,15 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 
 - **SETTINGS → WIFI → Scan networks** lists nearby SSIDs.
 - **Connect saved** cycles through `/wifi_networks.cnf`.
+- **Saved networks** lists the saved networks (`*` marks the active one):
+  **A** connect, **Y** forget, **LEFT/RIGHT** move the network up/down, **X**
+  back. Forgetting the active network clears the link and tries the next saved
+  network.
 - Every successful connection is saved automatically, newest first, up to 16
   networks. The newest is mirrored to `/wifi.cnf` for the ESP32 bridge.
+- **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
+  address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
+  companion's WiFi host field or a browser on the same network.
 - **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
@@ -285,6 +292,8 @@ The desktop and Android companion can:
   `Conf`, `Themes` and the first-boot marker
 - edit themes with a live 320×240 preview
 - inspect UF2 files and stage updates
+- check the installed version and look for a newer companion release
+  (**Help → Companion → Check for updates**)
 - show device status, launch apps, switch themes, reboot, enter BOOTSEL
 
 The PicoPad exposes **USB CDC at boot** and runs the companion service in the

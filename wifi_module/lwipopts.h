@@ -12,6 +12,7 @@ extern void wifi_lwip_assert(const char *msg);
 #define MEM_ALIGNMENT             4
 #define MEM_SIZE                  (4 * 1024)
 
+#define MEMP_NUM_IGMP_GROUP       2
 #define MEMP_NUM_TCP_PCB          7
 #define MEMP_NUM_TCP_PCB_LISTEN   2
 #define MEMP_NUM_TCP_SEG          8
@@ -25,6 +26,7 @@ extern void wifi_lwip_assert(const char *msg);
 #define LWIP_RAW                  1
 #define LWIP_DHCP                 1
 #define LWIP_DNS                  1
+#define LWIP_IGMP                 1
 #define LWIP_UDP                  1
 #define LWIP_TCP                  1
 #define LWIP_TCP_KEEPALIVE        1
