@@ -34,10 +34,10 @@
 
 #define HOST_PORT        80
 #define HOST_MAX_CONN    4
-#define WEB_STATUS_CONNS 2
+#define WEB_STATUS_CONNS 1
 #define WEB_MAX_CONNS    HOST_MAX_CONN
 #define WEB_BODY_MAX     192
-#define HOST_REQ_MAX     320
+#define HOST_REQ_MAX     1024
 #define HOST_FRAME_MAX   128
 #define HOST_WS_GUID     "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 

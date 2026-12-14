@@ -20,7 +20,7 @@
 #define WIFI_HOST_EV_SLOTS  6
 #define WIFI_HOST_IN_SLOTS  8
 #define WIFI_HOST_IN_MAX    120
-#define WIFI_HOST_CONN_BYTES 4096u   // app-owned connection table for the host
+#define WIFI_HOST_CONN_BYTES 6144u   // app-owned connection table for the host
 #define WIFI_HOST_CONN_HDR   16u     // magic + generation at the start of the table
 #define WIFI_HOST_CONN_MAGIC 0x4B474850u // "PHGK"
 
