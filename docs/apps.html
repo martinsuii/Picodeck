@@ -87,7 +87,7 @@ PicoPad: <strong>APPS → App Store → From SD card → myapp → Install</stro
   app.ini
   app.bin
   config.ini      (created on install)
-  data/           (your files, optional)
+  pubdata/        (your files/saves; the only writable folder)
 </code></pre>
 <p><code>app.ini</code>:</p>
 <pre><code class="language-ini">name=My App
@@ -231,10 +231,16 @@ from flash mid-operation. Do not call <code>FlashErase</code>/<code>FlashProgram
 <pre><code class="language-c">char value[48];
 if (AppConfigRead(&quot;host&quot;, value, sizeof(value)) &gt; 0) { /* ... */ }
 AppConfigWrite(&quot;host&quot;, &quot;example.com&quot;);   // 0 = ok
-const char* data = AppDataPath();        // /apps/&lt;id&gt;/data
+const char* data = AppDataPath();        // /apps/&lt;id&gt;/pubdata
 </code></pre>
 <p><code>config.ini</code> is per app and survives reinstall. <code>Clear data</code> in the app
-manager deletes it and the contents of <code>data/</code>.</p>
+manager deletes it and the contents of <code>pubdata/</code> (and legacy <code>data/</code>).</p>
+<p>Filesystem rules enforced by the SDK file wrappers: <code>/Conf</code>, <code>/Apps</code> (except
+your own <code>/apps/&lt;id&gt;/pubdata/</code>) and root <code>/wifi*</code> credential files are blocked;
+all writes/creates/deletes/renames are restricted to <code>/apps/&lt;id&gt;/pubdata/</code>.
+Read-only access to normal SD files remains available (for open dialogs and
+<code>AppArgPath</code>). The wraps cover the standard PicoLibSDK file API; native apps
+can still bypass them, so only install trusted apps.</p>
 <h3 id="theme">Theme<a class="headerlink" href="#theme" title="Permanent link"></a></h3>
 <pre><code class="language-c">u16 bg    = AppTheme(APP_TH_BG);
 u16 text  = AppTheme(APP_TH_TEXT);
@@ -331,9 +337,8 @@ if (n &gt; 0)
 <ul>
 <li><code>http://</code> goes direct. <code>https://</code> works only when an HTTPS proxy is installed
   (<strong>SETTINGS → WIFI → HTTPS setup</strong>); it is fetched through the PC proxy.</li>
-<li><code>AppProxyActive()</code>, <code>AppProxyHost()</code>, <code>AppProxyPort()</code> and <code>AppProxyToken()</code>
-  expose the installed <code>/Conf/PROXY.CFG</code> (host|port|token) for apps that build
-  their own requests.</li>
+<li>The proxy IP and token are never exposed to apps: <code>AppHttpGet("https://...")</code>
+  goes to the module, which parses the request and adds them itself.</li>
 <li>The first use asks for <code>APP_PERM_NETWORK</code> approval.</li>
 <li>The response is capped at the module's 4 KB network buffer.</li>
 <li>Do not use HTTP and raw TCP at the same time; they share the buffer.</li>
@@ -380,7 +385,7 @@ launcher handoff and the module's 4 KB network buffer sit above it.</p>
 <li>Files must be 8.3 (<code>APP.BIN</code>, <code>APP.INI</code>, assets).</li>
 <li>The package file extension is <code>.pap</code> (3 characters) because the PicoPad's FAT
   cannot handle 4-character extensions.</li>
-<li><code>config.ini</code> and <code>data/</code> are not packed.</li>
+<li><code>config.ini</code> and <code>pubdata/</code>/<code>data/</code> are not packed.</li>
 </ul>
 <h2 id="crashes-and-debugging">Crashes and debugging<a class="headerlink" href="#crashes-and-debugging" title="Permanent link"></a></h2>
 <ul>

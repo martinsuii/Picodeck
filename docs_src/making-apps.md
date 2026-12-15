@@ -27,7 +27,7 @@ PicoPad: **APPS → App Store → From SD card → myapp → Install**.
   app.ini
   app.bin
   config.ini      (created on install)
-  data/           (your files, optional)
+  pubdata/        (your files/saves; the only writable folder)
 ```
 
 `app.ini`:
@@ -163,11 +163,18 @@ from flash mid-operation. Do not call `FlashErase`/`FlashProgram` directly.
 char value[48];
 if (AppConfigRead("host", value, sizeof(value)) > 0) { /* ... */ }
 AppConfigWrite("host", "example.com");   // 0 = ok
-const char* data = AppDataPath();        // /apps/<id>/data
+const char* data = AppDataPath();        // /apps/<id>/pubdata
 ```
 
 `config.ini` is per app and survives reinstall. `Clear data` in the app
-manager deletes it and the contents of `data/`.
+manager deletes it and the contents of `pubdata/` (and legacy `data/`).
+
+Filesystem rules enforced by the SDK file wrappers: `/Conf`, `/Apps` (except
+your own `/apps/<id>/pubdata/`) and root `/wifi*` credential files are blocked;
+all writes/creates/deletes/renames are restricted to `/apps/<id>/pubdata/`.
+Read-only access to normal SD files remains available (for open dialogs and
+`AppArgPath`). The wraps cover the standard PicoLibSDK file API; native apps
+can still bypass them, so only install trusted apps.
 
 ### Theme
 
@@ -287,9 +294,8 @@ if (n > 0)
 
 - `http://` goes direct. `https://` works only when an HTTPS proxy is installed
   (**SETTINGS → WIFI → HTTPS setup**); it is fetched through the PC proxy.
-- `AppProxyActive()`, `AppProxyHost()`, `AppProxyPort()` and `AppProxyToken()`
-  expose the installed `/Conf/PROXY.CFG` (host|port|token) for apps that build
-  their own requests.
+- The proxy IP and token are never exposed to apps: `AppHttpGet("https://...")`
+  goes to the module, which parses the request and adds them itself.
 - The first use asks for `APP_PERM_NETWORK` approval.
 - The response is capped at the module's 4 KB network buffer.
 - Do not use HTTP and raw TCP at the same time; they share the buffer.
@@ -345,7 +351,7 @@ python3 pack.py examples/hello
 - Files must be 8.3 (`APP.BIN`, `APP.INI`, assets).
 - The package file extension is `.pap` (3 characters) because the PicoPad's FAT
   cannot handle 4-character extensions.
-- `config.ini` and `data/` are not packed.
+- `config.ini` and `pubdata/`/`data/` are not packed.
 
 ## Crashes and debugging
 

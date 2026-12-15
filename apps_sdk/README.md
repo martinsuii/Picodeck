@@ -15,7 +15,7 @@ running on core 1.
                             version=1.0
     app.bin                 built by ./build.sh
     config.ini              created on install, use AppConfig*
-    data/                   optional, your files and saves
+    pubdata/                optional, your files/saves (only writable folder)
 ```
 
 The launcher copies `app.bin` into a 248 KB flash strip when you launch it.
@@ -91,7 +91,7 @@ System:
 
 Config / data:
 - `AppConfigRead(key, buf, max)` / `AppConfigWrite(key, value)`
-- `AppDataPath()` -> `/apps/<id>/data`
+- `AppDataPath()` -> `/apps/<id>/pubdata` (the only writable folder)
 
 USB and flash:
 - `AppUsbInit(setup_desc)` - take over USB (requires approval)
@@ -103,7 +103,6 @@ WiFi (native module on core 1):
 - `AppWifiIp()`, `AppWifiRssi()`, `AppWifiSsid()`
 - `AppWifiScan()`, `AppWifiConnect()`, `AppWifiDisconnect()`
 - `AppHttpGet(url, buf, max)` - plain HTTP, or `https://` through the installed SD proxy (requires approval)
-- `AppProxyActive()`, `AppProxyHost()`, `AppProxyPort()`, `AppProxyToken()` - installed HTTPS proxy config from `/Conf/PROXY.CFG`
 - `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
 - `AppHotspotStart/Stop`, `AppHotspotState/Clients/Ip/Ssid` - AP-only SoftAP
   (module 1.4.0+, requires the network permission)
@@ -123,9 +122,15 @@ UI helpers:
 
 ## Rules for apps
 
-- **There is no sandbox.** Apps are normal PicoLibSDK programs. The permission
-  prompts only cover the API wrappers; an app can call the SDK directly. Only
-  install apps you trust.
+- **Filesystem guard (not an MPU sandbox).** The SDK wraps the SD file APIs:
+  apps can read normal SD files, but `/Conf`, `/Apps` (except their own
+  `/apps/<id>/pubdata/`) and root `/wifi*` credential files are hidden, and all
+  creates/writes/deletes are limited to `/apps/<id>/pubdata/`. Native PicoLibSDK
+  programs can still bypass SDK wrappers; only install apps you trust.
+- HTTPS through the installed proxy is transparent: `AppHttpGet("https://...")`
+  works, but the proxy IP and token are never exposed to the app.
+- **Consent prompts only** cover the API wrappers; an app can call trusted SDK
+  functions directly. Only install apps you trust.
 - **Do not reset peripherals, change clocks, or touch core 1.** The WiFi
   module owns the radio and its PIO/SPI setup. The SDK runtime in this folder
   already skips `RuntimeInit`/`DeviceInit` for that reason.
@@ -165,7 +170,7 @@ Copy `hello.pap` to `/apps` on the SD, then install it from
 Rules:
 - The package filename base must be 8 chars or less (`WIFISCAN.PAP`).
 - Files inside must be 8.3 (`APP.BIN`, `APP.INI`, `ICON.BMP`, ...).
-- `config.ini` and `data/` are never packed.
+- `config.ini` and `pubdata/` (and legacy `data/`) are never packed.
 
 ## Open with app
 

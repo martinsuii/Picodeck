@@ -116,7 +116,7 @@ launcher, tool box and small app computer.
                              open=txt            (optional file types)
       app.bin                compiled app
       config.ini             per-app settings
-      data/                  per-app files
+      pubdata/               per-app files (the only writable folder)
   ```
 
 - **APPS → App Store → From SD card** installs folders or single-file `.pap`

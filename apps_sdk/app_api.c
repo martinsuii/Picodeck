@@ -18,6 +18,14 @@ static char g_wifi_ssid[33];
 // Handoff / identity
 // ---------------------------------------------------------------------------
 
+extern Bool __real_FileOpen(sFile* file, const char* path);
+extern Bool __real_FileCreate(sFile* file, const char* path);
+extern Bool __real_FileDelete(const char* path);
+extern u32  __real_FileWrite(sFile* file, const void* buf, u32 num);
+extern Bool __real_FileClose(sFile* file);
+extern Bool AppFsPathReadable(const char* path);
+extern Bool AppFsPathWritable(const char* path);
+
 static const app_info_t* Info(void)
 {
     const app_info_t* ai = (const app_info_t*)APP_INFO_ADDR;
@@ -104,7 +112,7 @@ const char* AppThemeName(void)
 const char* AppDataPath(void)
 {
     const app_info_t* ai = Info();
-    return ai ? ai->data_path : "/apps";
+    return ai ? ai->data_path : "";
 }
 
 // ---------------------------------------------------------------------------
@@ -545,9 +553,9 @@ static int ReadConfig(char* buf, int max)
 
     sFile f;
     FileInit(&f);
-    if (!FileOpen(&f, ai->config_path)) { buf[0] = 0; return 0; }
+    if (!__real_FileOpen(&f, ai->config_path)) { buf[0] = 0; return 0; }
     int n = (int)FileRead(&f, buf, (u32)(max - 1));
-    FileClose(&f);
+    __real_FileClose(&f);
     if (n < 0) n = 0;
     buf[n] = 0;
     return n;
@@ -611,9 +619,10 @@ int AppConfigWrite(const char* key, const char* value)
 
     sFile f;
     FileInit(&f);
-    if (!FileCreate(&f, ai->config_path)) return -1;
-    Bool ok = (FileWrite(&f, out, (u32)o) == (u32)o);
-    FileClose(&f);
+    __real_FileDelete(ai->config_path);
+    if (!__real_FileCreate(&f, ai->config_path)) return -1;
+    Bool ok = (__real_FileWrite(&f, out, (u32)o) == (u32)o);
+    __real_FileClose(&f);
     return ok ? 0 : -1;
 }
 
@@ -968,64 +977,6 @@ void AppWifiDisconnect(void)
 // HTTP GET
 // ---------------------------------------------------------------------------
 
-static char g_px_host[16];
-static char g_px_tok[17];
-static int  g_px_port;
-static Bool g_px_active;
-
-static void AppProxyLoad(void)
-{
-    g_px_active = False;
-    sFile f;
-    FileInit(&f);
-    if (!FileOpen(&f, "/Conf/PROXY.CFG")) return;
-    char buf[64];
-    int n = (int)FileRead(&f, buf, sizeof(buf) - 1);
-    FileClose(&f);
-    if (n <= 0) return;
-    buf[n] = 0;
-    char* p = buf;
-    int i = 0;
-    while (*p && *p != '|' && i < 15) g_px_host[i++] = *p++;
-    g_px_host[i] = 0;
-    if (*p++ != '|' || !g_px_host[0]) return;
-    g_px_port = 0;
-    int d = 0;
-    while (*p >= '0' && *p <= '9') { g_px_port = g_px_port * 10 + (*p++ - '0'); d++; }
-    if (!d || *p++ != '|' || g_px_port <= 0) return;
-    for (i = 0; i < 16; i++)
-    {
-        if (!*p || *p == '\n' || *p == '\r') return;
-        g_px_tok[i] = *p++;
-    }
-    g_px_tok[16] = 0;
-    g_px_active = True;
-}
-
-int AppProxyActive(void)
-{
-    AppProxyLoad();
-    return g_px_active ? 1 : 0;
-}
-
-const char* AppProxyHost(void)
-{
-    AppProxyLoad();
-    return g_px_active ? g_px_host : "";
-}
-
-int AppProxyPort(void)
-{
-    AppProxyLoad();
-    return g_px_active ? g_px_port : 0;
-}
-
-const char* AppProxyToken(void)
-{
-    AppProxyLoad();
-    return g_px_active ? g_px_tok : "";
-}
-
 int AppHttpGet(const char* url, char* out, int max)
 {
     wifi_shared_t* sh = Sh();
@@ -1037,7 +988,7 @@ int AppHttpGet(const char* url, char* out, int max)
     Bool is_https = (url[0] == 'h' && url[1] == 't' && url[2] == 't' &&
                      url[3] == 'p' && url[4] == 's' && url[5] == ':' &&
                      url[6] == '/' && url[7] == '/');
-    if (!is_http && !(is_https && AppProxyActive())) return -2;
+    if (!is_http && !is_https) return -2;
     if (StrLen(url) > WIFI_LINE_MAX - 12) return -3;
 
     char line[WIFI_LINE_MAX];
@@ -1676,6 +1627,8 @@ static int AppPickChoose(const char* ext, int save_mode, int sel)
                 if (n > 1) strncat(next, "/", sizeof(next) - StrLen(next) - 1);
                 strncat(next, g_pick[ei].name, sizeof(next) - StrLen(next) - 1);
             }
+            if (save_mode ? !AppFsPathWritable(next) : !AppFsPathReadable(next))
+                continue;
             AppPickLoad(next, ext);
             sel = 0;
             continue;
@@ -1697,6 +1650,11 @@ int AppFilePicker(const char* start_dir, const char* ext, int mode,
     if (!DiskValid()) return -2;
 
     const char* dir = (start_dir && start_dir[0]) ? start_dir : "/";
+    if (mode == APP_FILE_SAVE)
+    {
+        DirCreate(AppDataPath());
+        if (!AppFsPathWritable(dir)) dir = AppDataPath();
+    }
     AppPickLoad(dir, ext);
 
     if (mode == APP_FILE_SAVE)

@@ -726,7 +726,8 @@ static Bool AppInstallPapp(const char* pappName)
             ok = False;
             break;
         }
-        if (strcmp(fn, "CONFIG.INI") == 0 || strcmp(fn, "DATA") == 0)
+        if (strcmp(fn, "CONFIG.INI") == 0 || strcmp(fn, "DATA") == 0 ||
+            strcmp(fn, "PUBDATA") == 0)
             continue;
 
         char outpath[128];
@@ -1406,7 +1407,7 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
         JoinPath3(ai->config_path, sizeof(ai->config_path),
                   APPS_DIR, e->id, "config.ini");
         JoinPath3(ai->data_path, sizeof(ai->data_path),
-                  APPS_DIR, e->id, "data");
+                  APPS_DIR, e->id, "pubdata");
 
         ai->ext_magic = APP_INFO_EXT_MAGIC;
         if (arg) CopyStr(ai->arg_path, arg, sizeof(ai->arg_path));
@@ -1734,6 +1735,8 @@ static void AppClearData(const AppEntry* e)
     AppConfigPath(e->id, g_path, sizeof(g_path));
     FileDelete(g_path);
 
+    JoinPath3(g_path, sizeof(g_path), APPS_DIR, e->id, "pubdata");
+    AppsDeleteDirContents(g_path, 0);
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, e->id, "data");
     AppsDeleteDirContents(g_path, 0);
 

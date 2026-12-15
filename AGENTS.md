@@ -166,7 +166,11 @@ The launcher has a hard 112 KB region and tight RAM.
 - Keep `app_info_t` out of app RAM (app heap ends at `0x20037800`).
 - Do not call `RuntimeInit`/`DeviceInit`/`BatInit`/`DispInit` or touch core 1 /
   radio pins from an app. Use `AppBatteryMv()`, `AppFlash*`, etc.
-- Runtime rules: apps are not sandboxed; permission prompts are consent UI only.
+- Runtime rules: permission prompts are consent UI only; app SDK file wrappers
+  block `/Conf`, `/Apps` (except own `pubdata`) and root `/wifi*`, and allow
+  writes only under `/apps/<id>/pubdata/`. No app may see proxy IP/token.
+- `wifi_module` holds proxy config only in module BSS; `AppHttpGet` sends the
+  URL to the module, which rewrites with the token.
 
 ## Coding style and UI
 

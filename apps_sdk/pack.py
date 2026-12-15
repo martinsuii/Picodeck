@@ -18,7 +18,7 @@ MAGIC = b"PAPP"
 VERSION = 1
 TOC_SIZE = 40
 
-SKIP_NAMES = {"config.ini", "data"}
+SKIP_NAMES = {"config.ini", "data", "pubdata"}
 SKIP_EXTS = {".c", ".cpp", ".h", ".hpp", ".md", ".py"}
 
 

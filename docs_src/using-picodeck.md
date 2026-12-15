@@ -213,7 +213,7 @@ companion can proxy HTTPS if you run a different store.
   - **Launch**
   - **Reinstall** (force the app back into the flash slot)
   - **Edit config** (key/value editor for `config.ini`)
-  - **Clear data** (delete config + data, keep the app)
+  - **Clear data** (delete config + pubdata, keep the app)
   - **Remove** (remove from the list, keep the files)
 - Leaving an app returns to the menu **without rebooting**. The launcher
   snapshots its RAM before the app starts and restores it on exit.
