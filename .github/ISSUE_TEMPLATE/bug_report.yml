@@ -6,9 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please include the version and a crash log when
-        possible. Do **not** paste your WiFi password or the contents of
-        `/wifi.cnf`.
+        Thanks for reporting. Please include the version and the crash QR
+        report when possible. Do **not** paste your WiFi password or the
+        contents of `/wifi.cnf`.
 
         Docs: https://github.com/martinsuii/Picodeck/tree/main/docs
   - type: dropdown
@@ -87,10 +87,10 @@ body:
   - type: textarea
     id: crashlog
     attributes:
-      label: Crash log
+      label: Crash QR report
       description: |
-        If a BSOD appeared, press **Y** and paste or attach
-        `/crash/CRASHnnn.TXT`. Also include the BSOD stop code/stage.
+        If a BSOD appeared, press **Y**, scan the QR code, and paste the
+        plaintext report or URL. Also include the BSOD stop code/stage.
       render: text
   - type: textarea
     id: extra

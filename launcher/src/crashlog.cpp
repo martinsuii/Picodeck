@@ -1,80 +1,123 @@
 // ****************************************************************************
 //
-//                  PicoDeck — crash log writer
+//                  PicoDeck — crash QR helpers
 //
 // ****************************************************************************
 
 #include "../include.h"
 #include "crashlog.h"
+#include "qrcode.h"
 
-static char g_path[32];
+#define CRASH_QR_PREFIX "https://pico.msuii.dev/crash?d="
 
-static int Append(char* buf, int o, int max, const char* s)
+static const char B64url[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+static const char Prefix[] = CRASH_QR_PREFIX;
+
+static int Put16(u8* p, int o, u32 v)
 {
-    while (*s && o < max - 1) buf[o++] = *s++;
-    buf[o] = 0;
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
     return o;
 }
 
-static void Put3(char* p, int v)
+static int Put32(u8* p, int o, u32 v)
 {
-    p[0] = (char)('0' + (v / 100) % 10);
-    p[1] = (char)('0' + (v / 10) % 10);
-    p[2] = (char)('0' + v % 10);
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
+    p[o++] = (u8)((v >> 16) & 0xFF);
+    p[o++] = (u8)((v >> 24) & 0xFF);
+    return o;
 }
 
-Bool CrashLogSave(const char* title, const char* body)
+static Bool BuildUrl(const u8* p, int n, char* url, int max)
 {
-    g_path[0] = 0;
-
-    // A crash can happen before the SD was mounted (or after SDTerm), even
-    // though the card is physically present. Try a fresh mount before
-    // declaring there is no card.
-    if (!DiskValid())
-    {
-        SDInit();
-        DiskAutoMount();
-    }
-    if (!DiskValid()) return False;
-
-    DirCreate("/crash");
-
-    char path[32];
-    Bool found = False;
-
-    for (int i = 1; i < 1000; i++)
-    {
-        strcpy(path, "/crash/CRASH");
-        Put3(path + 12, i);
-        strcat(path, ".TXT");
-        if (!FileExist(path)) { found = True; break; }
-    }
-    if (!found) strcpy(path, "/crash/CRASH999.TXT");
-
-    char buf[512];
     int o = 0;
-    o = Append(buf, o, sizeof(buf), title ? title : "CRASH");
-    o = Append(buf, o, sizeof(buf), "\nPicoDeck ");
-    o = Append(buf, o, sizeof(buf), LAUNCHER_VERSION_STR);
-    o = Append(buf, o, sizeof(buf), "\n");
-    if (body) o = Append(buf, o, sizeof(buf), body);
-    o = Append(buf, o, sizeof(buf), "\n");
-
-    sFile f;
-    FileInit(&f);
-    if (!FileCreate(&f, path)) return False;
-    Bool ok = (FileWrite(&f, buf, (u32)o) == (u32)o);
-    FileClose(&f);
-    DiskFlush();
-
-    if (!ok) return False;
-
-    strncpy(g_path, path, sizeof(g_path) - 1);
-    g_path[sizeof(g_path) - 1] = 0;
-    return True;
+    for (int i = 0; Prefix[i]; i++)
+    {
+        if (o >= max - 1) return False;
+        url[o++] = Prefix[i];
+    }
+    int need = ((n + 2) / 3) * 4 - ((n % 3) ? (3 - n % 3) : 0);
+    if (o + need >= max) return False;
+    for (int i = 0; i < n; i += 3)
+    {
+        u32 v = (u32)p[i] << 16;
+        if (i + 1 < n) v |= (u32)p[i + 1] << 8;
+        if (i + 2 < n) v |= (u32)p[i + 2];
+        url[o++] = B64url[(v >> 18) & 63];
+        url[o++] = B64url[(v >> 12) & 63];
+        if (i + 1 < n) url[o++] = B64url[(v >> 6) & 63];
+        if (i + 2 < n) url[o++] = B64url[v & 63];
+    }
+    url[o] = 0;
+    return o <= 106;   // QR version 5-L byte mode limit
 }
 
-const char* CrashLogLastPath(void)
+Bool CrashQrLauncherUrl(const sFatalFrame* f, char* url, int max)
 {
-    return g_path;
+    u8 p[50];
+    int o = 0;
+    p[o++] = 'L';
+    p[o++] = (u8)LAUNCHER_VERSION_MAJOR;
+    p[o++] = (u8)LAUNCHER_VERSION_MINOR;
+    p[o++] = (u8)LAUNCHER_VERSION_PATCH;
+    o = Put16(p, o, f ? (u32)f->irq : 0);
+
+    u32 cfsr = *(volatile u32*)0xE000ED28u;
+    u32 hfsr = *(volatile u32*)0xE000ED2Cu;
+    u32 vals[11] = {
+        f ? f->pc : 0, cfsr, hfsr,
+        f ? f->r0 : 0, f ? f->r1 : 0, f ? f->r2 : 0, f ? f->r3 : 0,
+        f ? f->r12 : 0, f ? f->lr : 0, f ? f->xpsr : 0, f ? f->sp : 0
+    };
+    for (int i = 0; i < 11; i++) o = Put32(p, o, vals[i]);
+    return BuildUrl(p, o, url, max);
+}
+
+Bool CrashQrWifiUrl(u32 stage, char* url, int max)
+{
+    u8 p[3];
+    p[0] = 'W';
+    Put16(p, 1, stage);
+    return BuildUrl(p, 3, url, max);
+}
+
+Bool CrashQrDraw(const char* text)
+{
+    const u8* m = NULL;
+    int size = 0;
+    if (!text || !QrEncode(text, &m, &size)) return False;
+
+    const int scale = 4;
+    const int total = size * scale;
+    const int margin = 4 * scale;
+    const int x0 = (WIDTH - total) / 2;
+    int y0 = (HEIGHT - total) / 2 - 8;
+    if (y0 < margin + 16) y0 = margin + 16;
+
+    int wx = x0 - margin;
+    int wy = y0 - margin;
+    int ww = total + margin * 2;
+    if (wx < 0 || wy < 0 || wx + ww > WIDTH || wy + ww > HEIGHT) return False;
+
+    DispStartImg((u16)wx, (u16)(wx + ww), (u16)wy, (u16)(wy + ww));
+    for (int py = 0; py < ww; py++)
+    {
+        for (int px = 0; px < ww; px++)
+        {
+            Bool dark = False;
+            if (px >= margin && px < margin + total &&
+                py >= margin && py < margin + total)
+            {
+                int r = (py - margin) / scale;
+                int c = (px - margin) / scale;
+                dark = m[r * size + c] != 0;
+            }
+            DispSendImg2(dark ? COL_BLACK : COL_WHITE);
+        }
+    }
+    DispStopImg();
+    return True;
 }

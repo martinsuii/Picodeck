@@ -139,7 +139,7 @@ and can call the SDK directly. Only install apps you trust.
 | `AppReboot()` | full restart |
 | `AppRecovery()` | reboot into recovery (asks first) |
 | `AppBootsel()` | reboot to the `RPI-RP2` USB drive (asks first) |
-| `AppBsod(title, line1, line2, code)` | themed crash screen |
+| `AppBsod(title, line1, line2, code)` | themed crash screen (Y shows a crash QR) |
 | `AppBatteryMv()` | last battery reading from the launcher |
 | `AppId()` | app folder id |
 | `AppApiVersion()` | API version (1) |
@@ -347,7 +347,8 @@ python3 pack.py examples/hello
 
 - A hard fault or unhandled IRQ shows a full-screen BSOD with IRQ, PC, CFSR,
   HFSR and registers.
-- Press **Y** to save `/crash/CRASHnnn.TXT` on the SD card.
+- Press **Y** to show a QR code with the crash report URL (works without an SD
+  card); scanning it opens plaintext on `pico.msuii.dev/crash`.
 - Press **A** to return to the launcher, **X** to restart.
 - The BSOD uses direct display writes, so it works even if the app's runtime is
   broken.

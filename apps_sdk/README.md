@@ -86,7 +86,7 @@ System:
 - `AppReboot()` - restart
 - `AppRecovery()` - reboot into the recovery menu (requires approval)
 - `AppBootsel()` - reboot to the `RPI-RP2` USB drive (requires approval)
-- `AppBsod(title, line1, line2, code)` - themed crash screen
+- `AppBsod(title, line1, line2, code)` - themed crash screen; **Y** shows a crash QR
 - `AppBatteryMv()`, `AppId()`
 
 Config / data:
@@ -136,7 +136,7 @@ UI helpers:
   the wrappers park core 1, ask the user, and restrict writes to
   `0x10000100..0x100A0000` (game/WiFi area). Raw calls can corrupt the running
   WiFi module.
-- A hard fault shows the app BSOD. A hang needs a RESET press.
+- A hard fault shows the app BSOD; **Y** shows a QR code that opens the plaintext crash report without an SD card. A hang needs a RESET press.
 
 ## How the flash strip is protected
 

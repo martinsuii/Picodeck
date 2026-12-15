@@ -64,8 +64,9 @@ launcher, tool box and small app computer.
 - Game flashes write **boot2 first**, verify it, then write the game.
 - **Flasher trasher** never erases sector 0; it invalidates the game vector and
   keeps boot2.
-- Full-screen BSODs for the launcher, apps and WiFi module. **Y saves a crash
-  log** to `/crash/CRASHnnn.TXT` on the SD card.
+- Full-screen BSODs for the launcher, apps and WiFi module. **Y shows a QR
+  code** linking to a plaintext crash report at `pico.msuii.dev/crash`, so it
+  works even with no SD card.
 
 ### Native WiFi
 
@@ -121,7 +122,7 @@ launcher, tool box and small app computer.
 - **APPS** lists installed apps and launches them; **Y** opens the app manager:
   Launch, Reinstall, Edit config, Clear data, Remove.
 - Apps can use the PicoLibSDK display/input/SD APIs plus:
-  - system: exit, reboot, recovery, BOOTSEL, custom BSOD, crash log
+  - system: exit, reboot, recovery, BOOTSEL, custom BSOD (Y shows crash QR)
   - config: `AppConfigRead/Write`, `AppDataPath`
   - WiFi: status, scan, connect, disconnect, `AppHttpGet`
   - raw TCP: `AppNetOpen/Send/Recv/Close` (module 1.2.18+)
@@ -233,6 +234,10 @@ MSC class. Existing apps under 248 KB keep working.
 writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
+
+**1.0.10** replaces SD-card crash logs with crash QR codes (launcher, app and
+WiFi BSOD screens) served as plaintext at `https://pico.msuii.dev/crash`, and
+adds the storefront decoder for those reports.
 
 **1.0.9** adds theme schema `version=1` with line-numbered validation
 (`ThemeValidate()` and `/api/themes/validate`), rich theme metadata (`name`,

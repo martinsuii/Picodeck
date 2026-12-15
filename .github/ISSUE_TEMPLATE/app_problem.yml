@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         For an app problem, include the app name, where it came from, and the
-        exact error text. If it crashed, press **Y** on the BSOD and attach
-        `/crash/CRASHnnn.TXT`.
+        exact error text. If it crashed, press **Y** on the BSOD, scan the QR
+        code, and paste the plaintext report URL/text.
   - type: input
     id: app
     attributes:
@@ -60,8 +60,8 @@ body:
   - type: textarea
     id: crashlog
     attributes:
-      label: Crash log / BSOD details
-      description: Press Y on the BSOD and attach `/crash/CRASHnnn.TXT`.
+      label: Crash QR / BSOD details
+      description: Press Y on the BSOD, scan the QR, and paste the report or URL.
       render: text
   - type: input
     id: version

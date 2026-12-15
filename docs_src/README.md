@@ -1,7 +1,7 @@
 # PicoDeck documentation
 
 - **[Using PicoDeck](using-picodeck.md)** — install, update, games, WiFi, apps,
-  the store, the companion, recovery and crash logs.
+  the store, the companion, recovery and crash QR reports.
 - **[Making apps](making-apps.md)** — build a custom app, the app API, packages,
   examples and limits.
 - **[Contributing](contributing.md)** — build the launcher, module, apps and

@@ -12,6 +12,7 @@ unflagged from 22.13/23.4. `package.json` records the minimum in `engines`.
 ```
 pico.msuii.dev
   /                         public catalogue (no account needed)
+  /crash                    plaintext BSOD QR report decoder (no storage)
   /apps  /themes            listings
   /apps/:slug               details, versions, download
   /download/...             package download for browsers
@@ -27,6 +28,11 @@ The PicoPad has no TLS and a 4 KB HTTP buffer, so the firmware downloads
 packages over plain HTTP in 3 KB chunks. `lib/publish.js` writes those chunks
 and the `index.txt` files whenever a moderator approves something. nginx
 serves that tree directly; the Node process is never in the download path.
+
+`GET /crash?d=<base64url>` decodes the compact register payload from a
+PicoDeck BSOD QR code and serves it as `text/plain` with no database or login.
+Other query parameters (for example `/crash?text=hello`) are echoed as plain
+text.
 
 `index.txt` keeps the original format, so the tree can also be exposed at
 `assets.msuii.dev/picopadapps/` for firmware 1.0.0:

@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.9</span>
+  <span class="version">v1.0.10</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.9</span></div>
+      <div>PicoDeck <span>v1.0.10</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -203,7 +203,7 @@ and can call the SDK directly. Only install apps you trust.</p>
 </tr>
 <tr>
 <td><code>AppBsod(title, line1, line2, code)</code></td>
-<td>themed crash screen</td>
+<td>themed crash screen (Y shows a crash QR)</td>
 </tr>
 <tr>
 <td><code>AppBatteryMv()</code></td>
@@ -382,7 +382,8 @@ launcher handoff and the module's 4 KB network buffer sit above it.</p>
 <ul>
 <li>A hard fault or unhandled IRQ shows a full-screen BSOD with IRQ, PC, CFSR,
   HFSR and registers.</li>
-<li>Press <strong>Y</strong> to save <code>/crash/CRASHnnn.TXT</code> on the SD card.</li>
+<li>Press <strong>Y</strong> to show a QR code with the crash report URL (works without an SD
+  card); scanning it opens plaintext on <code>pico.msuii.dev/crash</code>.</li>
 <li>Press <strong>A</strong> to return to the launcher, <strong>X</strong> to restart.</li>
 <li>The BSOD uses direct display writes, so it works even if the app's runtime is
   broken.</li>
@@ -454,7 +455,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.9</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.10</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

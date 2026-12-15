@@ -21,6 +21,7 @@ const rl = require('./lib/ratelimit');
 const validate = require('./lib/validate');
 const devtoken = require('./lib/token');
 const publish = require('./lib/publish');
+const crash = require('./lib/crash');
 const view = require('./lib/html');
 
 const { esc, bytes, when } = view;
@@ -898,6 +899,26 @@ async function route(req, res) {
       if (file.startsWith(cfg.ASSETS_DIR) && serveFile(res, file, 'public, max-age=60')) return;
       return notFound(res);
     }
+  }
+
+  // Plaintext crash viewer for BSOD QR codes. /crash?d=<base64url> decodes
+  // the compact report; any other ?param=value is echoed as plain text.
+  if (method === 'GET' && pathname === '/crash') {
+    let body = 'No crash data.\n';
+    if (url.searchParams.has('d')) {
+      const raw = url.searchParams.get('d') || '';
+      const decoded = crash.decodeCrash(raw);
+      body = decoded.ok ? decoded.text : raw || 'Invalid crash data.\n';
+    } else {
+      const first = [...url.searchParams.values()][0];
+      if (first != null) body = first;
+    }
+    body = String(body).replace(/\r\n?/g, '\n').slice(0, 4000);
+    return send(res, 200, body, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+    });
   }
 
   // Pages

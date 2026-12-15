@@ -7,6 +7,7 @@
 #include "include.h"
 #include "../app_shared.h"
 #include "../wifi_module/wifi_shared.h"
+#include "qrcode.h"
 
 #define CFG_BUF_LEN 1024
 
@@ -186,16 +187,145 @@ void AppBootsel(void)
 }
 
 // ---------------------------------------------------------------------------
-// Crash screens
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Crash screen (full-screen BSOD style, direct display rows)
+// Crash screens (with QR report URL, no SD card required)
 // ---------------------------------------------------------------------------
 
 #define BSOD_BG   RGBTO16(96, 0, 0)
 #define BSOD_HDR  RGBTO16(48, 0, 0)
 #define BSOD_DIM  RGBTO16(255, 190, 190)
+
+#define CRASH_QR_PREFIX "https://pico.msuii.dev/crash?d="
+
+static const char CrashB64[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+static int CrashPut16(u8* p, int o, u32 v)
+{
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
+    return o;
+}
+
+static int CrashPut32(u8* p, int o, u32 v)
+{
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
+    p[o++] = (u8)((v >> 16) & 0xFF);
+    p[o++] = (u8)((v >> 24) & 0xFF);
+    return o;
+}
+
+static Bool CrashUrl(const u8* p, int n, char* url, int max)
+{
+    const char* pre = CRASH_QR_PREFIX;
+    int o = 0;
+    for (int i = 0; pre[i]; i++)
+    {
+        if (o >= max - 1) return False;
+        url[o++] = pre[i];
+    }
+    int need = ((n + 2) / 3) * 4 - ((n % 3) ? (3 - n % 3) : 0);
+    if (o + need >= max) return False;
+    for (int i = 0; i < n; i += 3)
+    {
+        u32 v = (u32)p[i] << 16;
+        if (i + 1 < n) v |= (u32)p[i + 1] << 8;
+        if (i + 2 < n) v |= (u32)p[i + 2];
+        url[o++] = CrashB64[(v >> 18) & 63];
+        url[o++] = CrashB64[(v >> 12) & 63];
+        if (i + 1 < n) url[o++] = CrashB64[(v >> 6) & 63];
+        if (i + 2 < n) url[o++] = CrashB64[v & 63];
+    }
+    url[o] = 0;
+    return o <= 106;   // QR version 5-L byte mode limit
+}
+
+static int CrashPutId(u8* p, int o)
+{
+    const char* id = AppId();
+    int i = 0;
+    for (; i < 8 && id[i]; i++) p[o++] = (u8)id[i];
+    while (i++ < 8) p[o++] = 0;
+    return o;
+}
+
+static Bool AppBsodUrl(const char* title, const char* line1,
+                       const char* line2, u32 code,
+                       char* url, int max)
+{
+    u8 p[53];
+    int o = 0;
+    p[o++] = 'A';
+    o = CrashPutId(p, o);
+    o = CrashPut32(p, o, code);
+    const char* parts[3] = { title, line1, line2 };
+    for (int s = 0; s < 3; s++)
+    {
+        if (s > 0 && o < (int)sizeof(p)) p[o++] = 0x1F;
+        if (parts[s])
+        {
+            const char* c = parts[s];
+            while (*c && o < (int)sizeof(p)) p[o++] = (u8)*c++;
+        }
+    }
+    return CrashUrl(p, o, url, max);
+}
+
+static Bool AppFatalUrl(const sFatalFrame* f, char* url, int max)
+{
+    u8 p[55];
+    int o = 0;
+    p[o++] = 'F';
+    o = CrashPutId(p, o);
+    o = CrashPut16(p, o, f ? (u32)f->irq : 0);
+    u32 cfsr = *(volatile u32*)0xE000ED28u;
+    u32 hfsr = *(volatile u32*)0xE000ED2Cu;
+    u32 vals[11] = {
+        f ? f->pc : 0, cfsr, hfsr,
+        f ? f->r0 : 0, f ? f->r1 : 0, f ? f->r2 : 0, f ? f->r3 : 0,
+        f ? f->r12 : 0, f ? f->lr : 0, f ? f->xpsr : 0, f ? f->sp : 0
+    };
+    for (int i = 0; i < 11; i++) o = CrashPut32(p, o, vals[i]);
+    return CrashUrl(p, o, url, max);
+}
+
+static Bool CrashQrDraw(const char* text)
+{
+    const u8* m = NULL;
+    int size = 0;
+    if (!text || !QrEncode(text, &m, &size)) return False;
+
+    const int scale = 4;
+    const int total = size * scale;
+    const int margin = 4 * scale;
+    const int x0 = (WIDTH - total) / 2;
+    int y0 = (HEIGHT - total) / 2 - 8;
+    if (y0 < margin + 16) y0 = margin + 16;
+
+    int wx = x0 - margin;
+    int wy = y0 - margin;
+    int ww = total + margin * 2;
+    if (wx < 0 || wy < 0 || wx + ww > WIDTH || wy + ww > HEIGHT) return False;
+
+    DispStartImg((u16)wx, (u16)(wx + ww), (u16)wy, (u16)(wy + ww));
+    for (int py = 0; py < ww; py++)
+    {
+        for (int px = 0; px < ww; px++)
+        {
+            Bool dark = False;
+            if (px >= margin && px < margin + total &&
+                py >= margin && py < margin + total)
+            {
+                int r = (py - margin) / scale;
+                int c = (px - margin) / scale;
+                dark = m[r * size + c] != 0;
+            }
+            DispSendImg2(dark ? COL_BLACK : COL_WHITE);
+        }
+    }
+    DispStopImg();
+    return True;
+}
 
 static void BsodFill(u16 bg)
 {
@@ -218,59 +348,6 @@ static void BsodHeader(const char* title)
     DispDrawTextRow(":(", WIDTH - 24, 0, COL_WHITE, BSOD_HDR);
 }
 
-static char g_crash_path[32];
-
-static Bool AppSaveCrashLog(const char* title, const char* body)
-{
-    g_crash_path[0] = 0;
-
-    // App runtime init zeroes the SDK state (including SDType). If the crash
-    // happened before SDInit, the card is still there; mount it now.
-    if (!DiskValid())
-    {
-        SDInit();
-        DiskAutoMount();
-    }
-    if (!DiskValid()) return False;
-
-    DirCreate("/crash");
-
-    char path[32];
-    Bool found = False;
-    for (int i = 1; i < 1000; i++)
-    {
-        strcpy(path, "/crash/CRASH");
-        path[12] = (char)('0' + (i / 100) % 10);
-        path[13] = (char)('0' + (i / 10) % 10);
-        path[14] = (char)('0' + i % 10);
-        strcat(path, ".TXT");
-        if (!FileExist(path)) { found = True; break; }
-    }
-    if (!found) strcpy(path, "/crash/CRASH999.TXT");
-
-    char buf[512];
-    int o = 0;
-    const char* a = title ? title : "APP CRASH";
-    while (*a && o < 511) buf[o++] = *a++;
-    buf[o++] = '\n';
-    const char* b = "PicoDeck app log\n";
-    while (*b && o < 511) buf[o++] = *b++;
-    if (body) { const char* c = body; while (*c && o < 511) buf[o++] = *c++; }
-    if (o < 511) buf[o++] = '\n';
-    buf[o] = 0;
-
-    sFile f;
-    FileInit(&f);
-    if (!FileCreate(&f, path)) return False;
-    Bool ok = (FileWrite(&f, buf, (u32)o) == (u32)o);
-    FileClose(&f);
-    if (!ok) return False;
-
-    strncpy(g_crash_path, path, sizeof(g_crash_path) - 1);
-    g_crash_path[sizeof(g_crash_path) - 1] = 0;
-    return True;
-}
-
 // Direct GPIO read: in a fault the SysTick key scan is dead.
 static int BsodKey(void)
 {
@@ -281,23 +358,12 @@ static int BsodKey(void)
     return 0;
 }
 
-static __attribute__((noreturn)) void BsodWait(const char* body)
+static void BsodQrScreen(const char* url)
 {
-    for (;;)
-    {
-        int k = BsodKey();
-        if (k == 3) AppRecovery();
-        if (k == 1) AppExit();
-        if (k == 2) AppReboot();
-        if (k == 4)
-        {
-            Bool ok = AppSaveCrashLog("APP CRASH", body);
-            BsodRow(200, ok ? g_crash_path : "No SD card - log not saved",
-                    ok ? COL_WHITE : BSOD_DIM, BSOD_BG);
-            while (BsodKey() == 4) WaitMs(20);
-        }
-        WaitMs(30);
-    }
+    BsodHeader("CRASH QR");
+    if (!url || !CrashQrDraw(url))
+        BsodRow(100, "Could not build QR code.", COL_WHITE, BSOD_BG);
+    BsodRow(220, "Scan  Y: back  A: menu  X: reboot", COL_WHITE, BSOD_BG);
 }
 
 static void BsodFooter(void)
@@ -305,7 +371,7 @@ static void BsodFooter(void)
     BsodRow(152, "A: launcher", COL_WHITE, BSOD_BG);
     BsodRow(168, "X: restart", COL_WHITE, BSOD_BG);
     BsodRow(184, "UP+X: recovery", COL_WHITE, BSOD_BG);
-    BsodRow(200, "Y: save crash log", COL_WHITE, BSOD_BG);
+    BsodRow(200, "Y: crash QR code", COL_WHITE, BSOD_BG);
     BsodRow(224, "Press RESET if buttons do nothing", BSOD_DIM, BSOD_BG);
 }
 
@@ -315,29 +381,45 @@ void AppBsod(const char* title, const char* line1,
     SelFont8x8();
     DispBacklight(255);
 
-    BsodHeader(title ? title : "APP CRASH");
+    char url[112];
+    Bool have_url = AppBsodUrl(title, line1, line2, code, url, sizeof(url));
+    Bool qr = False;
 
-    char buf[40];
-    strcpy(buf, "App: ");
-    strcat(buf, AppId());
-    BsodRow(24, buf, COL_WHITE, BSOD_BG);
+    for (;;)
+    {
+        if (qr)
+        {
+            BsodQrScreen(have_url ? url : NULL);
+        }
+        else
+        {
+            BsodHeader(title ? title : "APP CRASH");
 
-    if (line1) BsodRow(40, line1, COL_WHITE, BSOD_BG);
-    if (line2) BsodRow(56, line2, BSOD_DIM, BSOD_BG);
+            char buf[40];
+            strcpy(buf, "App: ");
+            strcat(buf, AppId());
+            BsodRow(24, buf, COL_WHITE, BSOD_BG);
 
-    strcpy(buf, "CODE ");
-    DecHexNum(buf + 5, code, 8);
-    BsodRow(80, buf, COL_WHITE, BSOD_BG);
+            if (line1) BsodRow(40, line1, COL_WHITE, BSOD_BG);
+            if (line2) BsodRow(56, line2, BSOD_DIM, BSOD_BG);
 
-    // Text log body.
-    char body[256];
-    strcpy(body, "App: ");
-    strcat(body, AppId());
-    strcat(body, "\nCode: 0x");
-    DecHexNum(body + StrLen(body), code, 8);
+            strcpy(buf, "CODE ");
+            DecHexNum(buf + 5, code, 8);
+            BsodRow(80, buf, COL_WHITE, BSOD_BG);
 
-    BsodFooter();
-    BsodWait(body);
+            BsodFooter();
+        }
+
+        for (;;)
+        {
+            int k = BsodKey();
+            if (k == 3) AppRecovery();
+            if (k == 1) AppExit();
+            if (k == 2) AppReboot();
+            if (k == 4) { qr = !qr; break; }
+            WaitMs(30);
+        }
+    }
 }
 
 // Called by the crt0 unhandled-IRQ path.
@@ -347,58 +429,58 @@ void FatalErrorMsg(sFatalFrame* f)
     SelFont8x8();
     DispBacklight(255);
 
-    BsodHeader("APP CRASH");
-
-    char buf[48];
-    strcpy(buf, "App: ");
-    strcat(buf, AppId());
-    BsodRow(24, buf, COL_WHITE, BSOD_BG);
-    BsodRow(40, "Unhandled IRQ or hard fault", BSOD_DIM, BSOD_BG);
+    char url[112];
+    Bool have_url = AppFatalUrl(f, url, sizeof(url));
+    Bool qr = False;
 
     u32 irq = f ? (u32)f->irq : 0;
     u32 pc  = f ? f->pc : 0;
     u32 cfsr = *(volatile u32*)0xE000ED28u;
     u32 hfsr = *(volatile u32*)0xE000ED2Cu;
 
-    strcpy(buf, "IRQ ");
-    DecHexNum(buf + 4, irq, 2);
-    strcat(buf, "   PC ");
-    DecHexNum(buf + StrLen(buf), pc, 8);
-    BsodRow(64, buf, COL_WHITE, BSOD_BG);
-
-    strcpy(buf, "CFSR ");
-    DecHexNum(buf + 5, cfsr, 8);
-    BsodRow(80, buf, BSOD_DIM, BSOD_BG);
-
-    strcpy(buf, "HFSR ");
-    DecHexNum(buf + 5, hfsr, 8);
-    BsodRow(96, buf, BSOD_DIM, BSOD_BG);
-
-    char body[320];
-    strcpy(body, "App: ");
-    strcat(body, AppId());
-    strcat(body, "\nIRQ: ");
-    DecHexNum(body + StrLen(body), irq, 2);
-    strcat(body, "\nPC: 0x");
-    DecHexNum(body + StrLen(body), pc, 8);
-    strcat(body, "\nCFSR: 0x");
-    DecHexNum(body + StrLen(body), cfsr, 8);
-    strcat(body, "\nHFSR: 0x");
-    DecHexNum(body + StrLen(body), hfsr, 8);
-    if (f)
+    for (;;)
     {
-        strcat(body, "\nR0: 0x");
-        DecHexNum(body + StrLen(body), f->r0, 8);
-        strcat(body, " R1: 0x");
-        DecHexNum(body + StrLen(body), f->r1, 8);
-        strcat(body, "\nLR: 0x");
-        DecHexNum(body + StrLen(body), f->lr, 8);
-        strcat(body, " SP: 0x");
-        DecHexNum(body + StrLen(body), f->sp, 8);
-    }
+        if (qr)
+        {
+            BsodQrScreen(have_url ? url : NULL);
+        }
+        else
+        {
+            BsodHeader("APP CRASH");
 
-    BsodFooter();
-    BsodWait(body);
+            char buf[48];
+            strcpy(buf, "App: ");
+            strcat(buf, AppId());
+            BsodRow(24, buf, COL_WHITE, BSOD_BG);
+            BsodRow(40, "Unhandled IRQ or hard fault", BSOD_DIM, BSOD_BG);
+
+            strcpy(buf, "IRQ ");
+            DecHexNum(buf + 4, irq, 2);
+            strcat(buf, "   PC ");
+            DecHexNum(buf + StrLen(buf), pc, 8);
+            BsodRow(64, buf, COL_WHITE, BSOD_BG);
+
+            strcpy(buf, "CFSR ");
+            DecHexNum(buf + 5, cfsr, 8);
+            BsodRow(80, buf, BSOD_DIM, BSOD_BG);
+
+            strcpy(buf, "HFSR ");
+            DecHexNum(buf + 5, hfsr, 8);
+            BsodRow(96, buf, BSOD_DIM, BSOD_BG);
+
+            BsodFooter();
+        }
+
+        for (;;)
+        {
+            int k = BsodKey();
+            if (k == 3) AppRecovery();
+            if (k == 1) AppExit();
+            if (k == 2) AppReboot();
+            if (k == 4) { qr = !qr; break; }
+            WaitMs(30);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -203,7 +203,7 @@ Before a release, on real hardware:
 - [ ] App install from SD folder and `.pap`; launch; exit without reboot.
 - [ ] App manager: reinstall, edit config, clear data, remove.
 - [ ] App store online (HTTP) install/update.
-- [ ] Crash log: force a BSOD, Y writes `/crash/CRASHnnn.TXT`.
+- [ ] Crash QR: force a BSOD, Y shows a QR that opens a plaintext report on `/crash`.
 - [ ] Companion connects without the Companion Link screen; Prepare SD on a
   spare card.
 - [ ] Recovery: UP+X at power-on; BOOTSEL.
@@ -260,7 +260,7 @@ Use the GitHub issue templates:
 - **Feature request** — ideas.
 
 Include the PicoDeck version, module version, hardware (Pico W?), SD size and
-the crash log when there is one. Please don't paste secrets from `/wifi.cnf`.
+the crash QR report when there is one. Please don't paste secrets from `/wifi.cnf`.
 
 ## Credits
 

@@ -153,7 +153,7 @@ shortened to 8.3, and the saved name is shown after the upload.
 - No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.
 - If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage /
-  crash log to diagnose. A missing or half-flashed module is the usual cause.
+  crash QR to diagnose. A missing or half-flashed module is the usual cause.
 
 ## Apps
 
@@ -319,17 +319,18 @@ background. You do **not** need to open the Companion Link screen.
 - Recovery menu: **Boot launcher**, **Boot to BOOTSEL**, **Restart**.
 - If recovery itself is broken, use **BOOTSEL** and flash the install image.
 
-## Crash logs
+## Crash QR reports
 
-On a launcher, app or WiFi BSOD press **Y**:
+On a launcher, app or WiFi BSOD press **Y** to show a QR code. Scan it with a
+phone to open a plaintext crash report at `https://pico.msuii.dev/crash`:
 
-- Launcher: IRQ, PC, CFSR, HFSR and registers
-- App: app id + the same fault details
-- WiFi: stage, reason, module version, fault registers
+- Launcher: version, IRQ, PC, CFSR, HFSR, R0–R3, R12, LR, xPSR and SP
+- App: app id, custom crash lines/code, and full fault registers on hard faults
+- WiFi: the module failure stage
 
-Logs are written to `/crash/CRASHnnn.TXT` on the SD card. If the card is
-read-only or missing, the screen says so. The crash log tries to re-mount the
-card first, so a crash before the app initialised the SD can still be saved.
+Press **Y** again to return to the BSOD, or **A/X** to restart. No SD card is
+needed. The site simply decodes the report from the URL query parameter and
+returns it as `text/plain`; `/crash?text=hello` echoes any plain query text.
 
 ## Troubleshooting
 
@@ -339,7 +340,7 @@ card first, so a crash before the app initialised the SD can still be saved.
 | app install fails / SD write error | card is read-only/full or the FAT is damaged; backup, `fsck`, retry |
 | WiFi scan times out | check **SETTINGS → WIFI → Status**, reinstall the module, check the BSOD |
 | WiFi says wrong password / no network | verify `/wifi.cnf`, 2.4 GHz network, WPA2 |
-| app crashes | press **Y** and read `/crash/CRASHnnn.TXT` |
+| app crashes | press **Y** and scan the crash QR code |
 | device won't boot | **UP + X** for recovery, or **BOOTSEL** + install UF2 |
 | app shows `(update)` forever | bump `version=` in the app's `app.ini` and the index together |
 

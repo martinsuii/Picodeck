@@ -1,9 +1,15 @@
 // ****************************************************************************
 //
-//                  PicoDeck — crash log writer
+//                  PicoDeck — crash QR helpers
 //
-//   Writes a text log to /crash/CRASHnnn.TXT on the SD card. Used by the
-//   launcher BSOD, the WiFi stop screen and (a copy in the app SDK) by apps.
+//   Builds a compact URL for https://pico.msuii.dev/crash?d=<base64url> from
+//   a crash frame and draws the QR code directly on the ST7789 (works even
+//   when the SD card is missing or the filesystem is unusable).
+//
+//   Payload format (little-endian, base64url without padding):
+//     'L' launcher: version major/minor/patch, IRQ u16, then 11 u32:
+//                   PC CFSR HFSR R0 R1 R2 R3 R12 LR xPSR SP
+//     'W' WiFi:     stage u16
 //
 // ****************************************************************************
 
@@ -16,11 +22,13 @@
 extern "C" {
 #endif
 
-// Save title + body. Returns False when no SD card / write failed.
-Bool CrashLogSave(const char* title, const char* body);
+// Build URLs. Return False if the buffer is too small.
+Bool CrashQrLauncherUrl(const sFatalFrame* f, char* url, int max);
+Bool CrashQrWifiUrl(u32 stage, char* url, int max);
 
-// Path of the last successfully written log, or "".
-const char* CrashLogLastPath(void);
+// Encode text as a QR code and draw it centred with a white quiet zone.
+// Uses direct SPI display writes (safe in a fault handler with IRQs off).
+Bool CrashQrDraw(const char* text);
 
 #ifdef __cplusplus
 }
