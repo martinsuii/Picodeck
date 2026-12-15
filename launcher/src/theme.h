@@ -240,8 +240,6 @@ int ThemeValidate(const char* text, ThemeIssue* out, int max);
 // Issues found while loading the active theme.
 int ThemeGetIssues(ThemeIssue* out, int max);
 
-// Short human-readable issue code name.
-const char* ThemeIssueText(u8 code);
 
 // Draw one element / a whole element list with the given context.
 void ThemeDrawElem(const ThemeElem* e, const ThemeDrawCtx* c);

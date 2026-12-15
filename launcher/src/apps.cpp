@@ -796,7 +796,7 @@ static Bool AppInstallPapp(const char* pappName)
         DiskAutoMount();
         if (!AppsCfgAdd(id) || !AppCreateConfig(id))
         {
-            AppMessage("Files installed, but apps.cfg write failed.", id);
+            AppMessage("apps.cfg write failed.", id);
             return False;
         }
     }

@@ -152,8 +152,8 @@ shortened to 8.3, and the saved name is shown after the upload.
 - **PLAY is disabled** while the module is installed.
 - No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.
-- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage /
-  crash QR to diagnose. A missing or half-flashed module is the usual cause.
+- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage
+  to diagnose. A missing or half-flashed module is the usual cause.
 
 ## Apps
 
@@ -226,8 +226,8 @@ for the file format.
 **SETTINGS → Themes** lists `Default` plus every `.thm` file on the card
 (deduplicated when `/themes` and `/Themes` are the same FAT folder).
 **A** applies the highlighted theme, **X** goes back. The active theme is
-marked with `*`. A theme with schema/validation issues still loads but shows
-the first issue with its line number. Theme metadata (`name=`, `author=`,
+marked with `*`. Theme validation issues are reported with line numbers by the
+companion theme studio and storefront. Theme metadata (`name=`, `author=`,
 `description=`, `tags=`, `min_launcher=`, `preview=`, `version=1`) is shown in
 the companion theme list and used by the theme store.
 
@@ -321,12 +321,11 @@ background. You do **not** need to open the Companion Link screen.
 
 ## Crash QR reports
 
-On a launcher, app or WiFi BSOD press **Y** to show a QR code. Scan it with a
-phone to open a plaintext crash report at `https://pico.msuii.dev/crash`:
+On a launcher or app BSOD press **Y** to show a QR code. Scan it with a phone
+to open a plaintext crash report at `https://pico.msuii.dev/crash`:
 
 - Launcher: version, IRQ, PC, CFSR, HFSR, R0–R3, R12, LR, xPSR and SP
 - App: app id, custom crash lines/code, and full fault registers on hard faults
-- WiFi: the module failure stage
 
 Press **Y** again to return to the BSOD, or **A/X** to restart. No SD card is
 needed. The site simply decodes the report from the URL query parameter and

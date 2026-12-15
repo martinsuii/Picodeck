@@ -116,7 +116,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         WaitMs(50);
     }
 
-    strcpy(g_last_wifi_reason, "Timed out. Check signal and password.");
+    strcpy(g_last_wifi_reason, "Timed out. Check signal/password.");
     return NativeWifiLinkUp();
 }
 
@@ -130,52 +130,22 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
 void WifiBsodShow(void)
 {
     u32 stage = NativeWifiFailStage();
-    char url[112];
-    Bool have_url = CrashQrWifiUrl(stage, url, sizeof(url));
-    Bool qr = False;
+    DrawClearCol(RGBTO16(0, 16, 110));
+    DrawRect(0, 0, WIDTH, 26, RGBTO16(0, 8, 64));
+    DrawText("PICOPAD WIFI", 10, 8, COL_WHITE);
+    DrawText2(":(", 18, 40, COL_WHITE);
+    DrawText("The radio module stopped.", 18, 88, COL_WHITE);
+    DrawText("Launcher is fine. WiFi is off.", 18, 106, RGBTO16(180, 205, 255));
 
-    for (;;)
-    {
-        if (qr)
-        {
-            u16 bg = RGBTO16(0, 16, 110);
-            u16 hdr = RGBTO16(0, 8, 64);
-            for (int y = 0; y < HEIGHT; y += FONTH)
-                DispDrawTextRow("", 0, y, COL_WHITE, bg);
-            for (int y = 0; y < 16; y += FONTH)
-                DispDrawTextRow("", 0, y, COL_WHITE, hdr);
-            DispDrawTextRow("WIFI CRASH QR", 8, 0, COL_WHITE, hdr);
-            if (!have_url || !CrashQrDraw(url))
-                DispDrawTextRow("Could not build QR code.", 8, 100, COL_WHITE, bg);
-            DispDrawTextRow("Scan  Y: back  X: continue", 8, 220, COL_WHITE, bg);
-        }
-        else
-        {
-            DrawClearCol(RGBTO16(0, 16, 110));
-            DrawRect(0, 0, WIDTH, 26, RGBTO16(0, 8, 64));
-            DrawText("PICOPAD WIFI", 10, 8, COL_WHITE);
-            DrawText2(":(", 18, 40, COL_WHITE);
-            DrawText("The radio module stopped.", 18, 88, COL_WHITE);
-            DrawText("Launcher is fine. WiFi is off.", 18, 106, RGBTO16(180, 205, 255));
-
-            char buf[64];
-            strcpy(buf, "STAGE: 0x");
-            DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
-            DrawText(buf, 18, 140, COL_WHITE);
-            DrawText("SETTINGS > WIFI to reinstall,", 18, 170, RGBTO16(180, 205, 255));
-            DrawText("or LOAD from SD.", 18, 186, RGBTO16(180, 205, 255));
-            DrawText("Y: crash QR   X: continue", 18, 216, COL_WHITE);
-            DispUpdate();
-        }
-
-        for (;;)
-        {
-            u8 k = KeyGet();
-            if (k == KEY_X) return;
-            if (k == KEY_Y) { qr = !qr; break; }
-            WaitMs(30);
-        }
-    }
+    char buf[64];
+    strcpy(buf, "STAGE: 0x");
+    DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
+    DrawText(buf, 18, 140, COL_WHITE);
+    DrawText("SETTINGS > WIFI to reinstall,", 18, 170, RGBTO16(180, 205, 255));
+    DrawText("or LOAD from SD.", 18, 186, RGBTO16(180, 205, 255));
+    DrawText("X: continue", 18, 216, COL_WHITE);
+    DispUpdate();
+    while (KeyGet() != KEY_X) WaitMs(50);
 }
 
 static const char* FindModuleUf2(void)
@@ -313,17 +283,17 @@ static void WifiScanMenu(void)
     int n = NativeWifiScan(nets, WIFI_NET_MAX, 20000);
     if (n == -2)
     {
-        WifiMessage("Scan timed out.", "Try again.");
+        WifiMessage("Scan timed out.", NULL);
         return;
     }
     if (n < 0)
     {
-        WifiMessage("Module is not ready.", "Check SETTINGS > WIFI status.");
+        WifiMessage("Module not ready.", "See WIFI status.");
         return;
     }
     if (n == 0)
     {
-        WifiMessage("No networks found.", "Move closer to the router.");
+        WifiMessage("No networks.", "Move closer to router.");
         return;
     }
 

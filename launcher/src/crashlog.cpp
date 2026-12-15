@@ -76,14 +76,6 @@ Bool CrashQrLauncherUrl(const sFatalFrame* f, char* url, int max)
     return BuildUrl(p, o, url, max);
 }
 
-Bool CrashQrWifiUrl(u32 stage, char* url, int max)
-{
-    u8 p[3];
-    p[0] = 'W';
-    Put16(p, 1, stage);
-    return BuildUrl(p, 3, url, max);
-}
-
 Bool CrashQrDraw(const char* text)
 {
     const u8* m = NULL;

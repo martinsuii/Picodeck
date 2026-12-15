@@ -9,7 +9,6 @@
 //   Payload format (little-endian, base64url without padding):
 //     'L' launcher: version major/minor/patch, IRQ u16, then 11 u32:
 //                   PC CFSR HFSR R0 R1 R2 R3 R12 LR xPSR SP
-//     'W' WiFi:     stage u16
 //
 // ****************************************************************************
 
@@ -24,7 +23,6 @@ extern "C" {
 
 // Build URLs. Return False if the buffer is too small.
 Bool CrashQrLauncherUrl(const sFatalFrame* f, char* url, int max);
-Bool CrashQrWifiUrl(u32 stage, char* url, int max);
 
 // Encode text as a QR code and draw it centred with a white quiet zone.
 // Uses direct SPI display writes (safe in a fault handler with IRQs off).

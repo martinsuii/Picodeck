@@ -48,20 +48,6 @@ static void Issue(u8 code)
     g_issue_n++;
 }
 
-const char* ThemeIssueText(u8 code)
-{
-    switch (code)
-    {
-    case THEME_ISSUE_UNKNOWN_KEY:       return "unknown key";
-    case THEME_ISSUE_BAD_COLOR:         return "bad colour";
-    case THEME_ISSUE_BAD_ELEM:          return "bad/unsupported element";
-    case THEME_ISSUE_LIMIT:             return "too many items";
-    case THEME_ISSUE_VERSION:           return "unsupported version";
-    case THEME_ISSUE_MISSING_VERSION:   return "missing version=1";
-    default:                            return "invalid theme";
-    }
-}
-
 static int HexVal(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';

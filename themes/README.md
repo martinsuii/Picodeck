@@ -32,8 +32,7 @@ useful entries:
 
 `version=1` themes are validated line by line. Unknown keys, invalid colours
 and unknown/malformed elements are reported with 1-based line numbers instead
-of being silently ignored. The launcher shows a warning after applying a theme
-with issues; the companion editor shows warnings live. The C API exposes
+of being silently ignored by the companion editor and storefront. The C API exposes
 `ThemeValidate(text, issues, max)`, `ThemeGetIssues()`, `ThemeIssueText()`, and
 the companion server exposes `POST /api/themes/validate`.
 

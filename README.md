@@ -64,9 +64,9 @@ launcher, tool box and small app computer.
 - Game flashes write **boot2 first**, verify it, then write the game.
 - **Flasher trasher** never erases sector 0; it invalidates the game vector and
   keeps boot2.
-- Full-screen BSODs for the launcher, apps and WiFi module. **Y shows a QR
-  code** linking to a plaintext crash report at `pico.msuii.dev/crash`, so it
-  works even with no SD card.
+- Full-screen BSODs for the launcher, apps and WiFi module. On launcher/app
+  BSODs **Y shows a QR code** linking to a plaintext crash report at
+  `pico.msuii.dev/crash`, so it works even with no SD card.
 
 ### Native WiFi
 
@@ -235,13 +235,17 @@ writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
 
+**1.0.12** trims launcher flash use so the GCC 13 CI release build also fits
+the 112 KB partition, and keeps the crash QR flow on launcher/app BSODs
+(WiFi BSOD QR was dropped to make room).
+
 **1.0.11** hardens WiFi module detection so an erased/corrupt module left by
 a fresh install UF2 (or a game flash) is treated as missing instead of jumping
 to erased flash and crashing.
 
-**1.0.10** replaces SD-card crash logs with crash QR codes (launcher, app and
-WiFi BSOD screens) served as plaintext at `https://pico.msuii.dev/crash`, and
-adds the storefront decoder for those reports.
+**1.0.10** replaces SD-card crash logs with crash QR codes on launcher/app
+BSOD screens served as plaintext at `https://pico.msuii.dev/crash`, and adds
+the storefront decoder for those reports.
 
 **1.0.9** adds theme schema `version=1` with line-numbered validation
 (`ThemeValidate()` and `/api/themes/validate`), rich theme metadata (`name`,

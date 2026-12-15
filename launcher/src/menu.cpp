@@ -1120,10 +1120,10 @@ void MenuRun(void)
         DrawCenteredText2("No SD card", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
-        DrawCenteredText("Games, themes and apps need one.", 100, g_theme.menu_text);
-        DrawCenteredText("Insert a card and restart, or carry on", 122, g_theme.menu_dim);
+        DrawCenteredText("or carry on without it.", 100, g_theme.menu_text);
+        DrawCenteredText("Insert a card and restart,", 122, g_theme.menu_dim);
         DrawCenteredText("without it.", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi and built-in tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("WiFi and tools still work.", 168, g_theme.menu_text);
         DrawCenteredText("Press any button", 210, g_theme.menu_dim);
         DispUpdate();
 

@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.11</span>
+  <span class="version">v1.0.12</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.11</span></div>
+      <div>PicoDeck <span>v1.0.12</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -202,8 +202,8 @@ shortened to 8.3, and the saved name is shown after the upload.</p>
 <li><strong>PLAY is disabled</strong> while the module is installed.</li>
 <li>No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.</li>
-<li>If WiFi fails, use <strong>SETTINGS → WIFI → Status</strong> and the WiFi BSOD stage /
-  crash QR to diagnose. A missing or half-flashed module is the usual cause.</li>
+<li>If WiFi fails, use <strong>SETTINGS → WIFI → Status</strong> and the WiFi BSOD stage
+  to diagnose. A missing or half-flashed module is the usual cause.</li>
 </ul>
 <h2 id="apps">Apps<a class="headerlink" href="#apps" title="Permanent link"></a></h2>
 <p>Custom apps live on the SD card.</p>
@@ -258,8 +258,8 @@ for the file format.</p>
 <p><strong>SETTINGS → Themes</strong> lists <code>Default</code> plus every <code>.thm</code> file on the card
 (deduplicated when <code>/themes</code> and <code>/Themes</code> are the same FAT folder).
 <strong>A</strong> applies the highlighted theme, <strong>X</strong> goes back. The active theme is
-marked with <code>*</code>. A theme with schema/validation issues still loads but shows
-the first issue with its line number. Theme metadata (<code>name=</code>, <code>author=</code>,
+marked with <code>*</code>. Theme validation issues are reported with line numbers by the
+companion theme studio and storefront. Theme metadata (<code>name=</code>, <code>author=</code>,
 <code>description=</code>, <code>tags=</code>, <code>min_launcher=</code>, <code>preview=</code>, <code>version=1</code>) is shown in
 the companion theme list and used by the theme store.</p>
 <h3 id="install-from-the-internet_1">Install from the internet<a class="headerlink" href="#install-from-the-internet_1" title="Permanent link"></a></h3>
@@ -348,12 +348,11 @@ PicoPad.</p>
 <li>If recovery itself is broken, use <strong>BOOTSEL</strong> and flash the install image.</li>
 </ul>
 <h2 id="crash-qr-reports">Crash QR reports<a class="headerlink" href="#crash-qr-reports" title="Permanent link"></a></h2>
-<p>On a launcher, app or WiFi BSOD press <strong>Y</strong> to show a QR code. Scan it with a
-phone to open a plaintext crash report at <code>https://pico.msuii.dev/crash</code>:</p>
+<p>On a launcher or app BSOD press <strong>Y</strong> to show a QR code. Scan it with a phone
+to open a plaintext crash report at <code>https://pico.msuii.dev/crash</code>:</p>
 <ul>
 <li>Launcher: version, IRQ, PC, CFSR, HFSR, R0–R3, R12, LR, xPSR and SP</li>
 <li>App: app id, custom crash lines/code, and full fault registers on hard faults</li>
-<li>WiFi: the module failure stage</li>
 </ul>
 <p>Press <strong>Y</strong> again to return to the BSOD, or <strong>A/X</strong> to restart. No SD card is
 needed. The site simply decodes the report from the URL query parameter and
@@ -465,7 +464,7 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.11</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.12</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

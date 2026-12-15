@@ -42,7 +42,7 @@ static void ThProgress(u32 done, u32 total)
 {
     DrawClearCol(g_theme.menu_bg);
     DrawText2("Themes", (WIDTH - 6 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Downloading theme...", 20, 74, g_theme.menu_text);
+    DrawText("Downloading...", 20, 74, g_theme.menu_text);
 
     int bx = 20, by = 110, bw = WIDTH - 40, bh = 16;
     DrawRect(bx, by, bw, bh, g_theme.menu_dim);
@@ -90,16 +90,7 @@ static void ThRender(const char* const* labels, int count, int selected,
         if (is_active) DrawText("*", WIDTH - 20, y, g_theme.ok_color);
     }
 
-    const char* info = g_theme.meta_preview[0] ? g_theme.meta_preview : g_theme.meta_name;
-    if (info[0])
-    {
-        char line[37];
-        int i = 0;
-        while (info[i] && i < 36) { line[i] = info[i]; i++; }
-        line[i] = 0;
-        DrawText(line, 10, 210, g_theme.menu_dim);
-    }
-    DrawText("A: select   X: back", 10, 224, g_theme.menu_dim);
+    DrawText("A:select X:back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -111,20 +102,20 @@ static void ThOnlineRun(char* installed)
     if (!NativeWifiLinkUp())
     {
         ThMessage("WiFi is not connected.",
-                  "Use SETTINGS > WIFI to connect first.");
+                  "Connect WiFi first.");
         return;
     }
 
     DrawClearCol(g_theme.menu_bg);
     DrawText2("THEME STORE", (WIDTH - 11 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Fetching catalogue...", 20, 100, g_theme.menu_text);
+    DrawText("Fetching list...", 20, 100, g_theme.menu_text);
     DispUpdate();
 
     static StoreItem items[STORE_MAX_ITEMS];
     int count = StoreFetchIndex(TH_STORE_INDEX, items, STORE_MAX_ITEMS);
     if (count <= 0)
     {
-        ThMessage("Theme store unavailable.", "Check WiFi and try again.");
+        ThMessage("Theme store offline.", "Check WiFi.");
         return;
     }
 
@@ -158,7 +149,7 @@ static void ThOnlineRun(char* installed)
                 DrawText(labels[idx], 28, y,
                          sel ? g_theme.menu_sel : g_theme.menu_text);
             }
-            DrawText("A: install   X: back", 10, 224, g_theme.menu_dim);
+            DrawText("A:install X:back", 10, 224, g_theme.menu_dim);
             DispUpdate();
             redraw = False;
         }
@@ -186,7 +177,7 @@ static void ThOnlineRun(char* installed)
 
             if (it->size == 0 || it->size > TH_MAX_BYTES)
             {
-                ThMessage("That theme is too large.", "64 KB is the limit.");
+                ThMessage("Theme too large.", "64 KB max.");
                 redraw = True;
                 continue;
             }
@@ -209,11 +200,11 @@ static void ThOnlineRun(char* installed)
             {
                 ThemeSetActive(name);
                 strcpy(installed, name);
-                ThMessageEx("THEME STORE", "Installed and selected.", name);
+                ThMessageEx("THEME STORE", "Installed.", name);
                 return;
             }
 
-            ThMessage("Download failed.", "Check WiFi and try again.");
+            ThMessage("Download failed.", "Check WiFi.");
             redraw = True;
         }
     }
@@ -302,21 +293,6 @@ void ThemesRun(void)
             else
             {
                 ThemeSetActive(names[selected - 2]);
-                ThemeIssue iss;
-                if (ThemeGetIssues(&iss, 1) > 0)
-                {
-                    char buf[48];
-                    if (iss.line)
-                    {
-                        strcpy(buf, "Line ");
-                        DecNum(buf + StrLen(buf), iss.line, 0);
-                        strcat(buf, ": ");
-                    }
-                    else strcpy(buf, "File: ");
-                    strncat(buf, ThemeIssueText(iss.code),
-                            sizeof(buf) - StrLen(buf) - 1);
-                    ThMessage("Theme loaded with warnings.", buf);
-                }
             }
             need_redraw = True;
             break;

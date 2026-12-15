@@ -73,56 +73,44 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
 
     char url[112];
     Bool have_url = CrashQrLauncherUrl(f, url, sizeof(url));
-    Bool qr_mode = False;
+
+    BsodHeader("LAUNCHER CRASH");
+    BsodRow(24, "Launcher crashed.", COL_WHITE, BSOD_BG);
+    BsodRow(40, "Settings are safe.", BSOD_DIM, BSOD_BG);
+
+    char buf[48];
+    strcpy(buf, "IRQ ");
+    DecHexNum(buf + 4, irq, 2);
+    strcat(buf, "   PC ");
+    DecHexNum(buf + StrLen(buf), pc, 8);
+    BsodRow(64, buf, COL_WHITE, BSOD_BG);
+
+    strcpy(buf, "CFSR ");
+    DecHexNum(buf + 5, cfsr, 8);
+    BsodRow(80, buf, BSOD_DIM, BSOD_BG);
+
+    strcpy(buf, "HFSR ");
+    DecHexNum(buf + 5, hfsr, 8);
+    BsodRow(96, buf, BSOD_DIM, BSOD_BG);
+
+    BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
+    BsodRow(144, "UP+X: recovery", COL_WHITE, BSOD_BG);
+    BsodRow(160, "Y: crash QR code", COL_WHITE, BSOD_BG);
+    BsodRow(208, "RESET if keys do nothing", BSOD_DIM, BSOD_BG);
 
     for (;;)
     {
-        if (qr_mode)
+        int k = BsodKey();
+        if (k == 3) BsodReset(3);
+        if (k == 1 || k == 2) BsodReset(0);
+        if (k == 4 && have_url)
         {
             BsodHeader("CRASH QR");
-            if (!have_url || !CrashQrDraw(url))
-                BsodRow(100, "Could not build QR code.", COL_WHITE, BSOD_BG);
-            BsodRow(220, "Scan with phone  Y: back  A/X: restart",
-                    COL_WHITE, BSOD_BG);
+            if (!CrashQrDraw(url))
+                BsodRow(100, "QR failed.", COL_WHITE, BSOD_BG);
+            BsodRow(220, "Scan  A/X: restart  UP+X: recovery", COL_WHITE, BSOD_BG);
+            while (BsodKey() == 4) WaitMs(20);
         }
-        else
-        {
-            BsodHeader("LAUNCHER CRASH");
-
-            BsodRow(24, "The launcher hit an unrecoverable error.",
-                    COL_WHITE, BSOD_BG);
-            BsodRow(40, "Your apps and settings are unchanged.",
-                    BSOD_DIM, BSOD_BG);
-
-            char buf[48];
-
-            strcpy(buf, "IRQ ");
-            DecHexNum(buf + 4, irq, 2);
-            strcat(buf, "   PC ");
-            DecHexNum(buf + StrLen(buf), pc, 8);
-            BsodRow(64, buf, COL_WHITE, BSOD_BG);
-
-            strcpy(buf, "CFSR ");
-            DecHexNum(buf + 5, cfsr, 8);
-            BsodRow(80, buf, BSOD_DIM, BSOD_BG);
-
-            strcpy(buf, "HFSR ");
-            DecHexNum(buf + 5, hfsr, 8);
-            BsodRow(96, buf, BSOD_DIM, BSOD_BG);
-
-            BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
-            BsodRow(144, "UP+X: recovery", COL_WHITE, BSOD_BG);
-            BsodRow(160, "Y: crash QR code", COL_WHITE, BSOD_BG);
-            BsodRow(208, "Press RESET if buttons do nothing", BSOD_DIM, BSOD_BG);
-        }
-
-        for (;;)
-        {
-            int k = BsodKey();
-            if (k == 3) BsodReset(3);
-            if (k == 1 || k == 2) BsodReset(0);
-            if (k == 4) { qr_mode = !qr_mode; break; }
-            WaitMs(30);
-        }
+        WaitMs(30);
     }
 }
