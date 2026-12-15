@@ -33,6 +33,17 @@ static inline void mem_barrier(void)
 static const wifi_hdr_t* FindModule(void)
 {
     const u32 base = 0x10000100u;
+
+    // A fresh install UF2 overwrites the first 4 KB sector (boot2 shares it
+    // with the start of the game/module area) with 0xFF, which wipes the
+    // module's vector table but can leave its header in .rodata behind. Do
+    // not jump into an erased/corrupt module: check the vector table first.
+    const u32* vec = (const u32*)base;
+    u32 sp = vec[0];
+    u32 rst = vec[1] & ~1u;
+    if (sp < 0x20000000u || sp > 0x20042000u) return NULL;
+    if (rst < base || rst >= 0x10050000u) return NULL;
+
     // The module image is ~300 KB; its header sits wherever the linker put
     // .rodata, sometimes past 64 KB. Scan the whole game area below the app
     // slot, not just the first 64 KB.
@@ -45,6 +56,7 @@ static const wifi_hdr_t* FindModule(void)
         if (h->version != WIFI_PROTO_VERSION) continue;
         if (entry < base || entry >= LAUNCHER_FLASH_BASE) continue;
         if (h->shared != WIFI_SHARED_ADDR) continue;
+        if (*(const u16*)entry == 0xFFFFu) continue;   // erased code
         return h;
     }
     return NULL;

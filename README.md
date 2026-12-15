@@ -235,6 +235,10 @@ writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
 
+**1.0.11** hardens WiFi module detection so an erased/corrupt module left by
+a fresh install UF2 (or a game flash) is treated as missing instead of jumping
+to erased flash and crashing.
+
 **1.0.10** replaces SD-card crash logs with crash QR codes (launcher, app and
 WiFi BSOD screens) served as plaintext at `https://pico.msuii.dev/crash`, and
 adds the storefront decoder for those reports.
