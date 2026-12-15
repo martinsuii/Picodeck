@@ -447,7 +447,7 @@ static void DuckyDescribe(const char* line)
     }
     else if (CmdIs(s, "JIGGLE"))
     {
-        strcat(g_status, "Jiggling mouse...");
+        strcat(g_status, "Jiggling mouse..");
     }
     else if (CmdIs(s, "DELAY"))
     {
@@ -647,7 +647,7 @@ void RubberDuckyRun(void)
     if (len == 0)
     {
         DuckyMessage("Rubber Ducky", "Can't read payload",
-                     "File empty/unreadable");
+                     "File empty/bad");
         return;
     }
 
@@ -666,7 +666,7 @@ void RubberDuckyRun(void)
     const char* fname = path;
     for (const char* q = path; *q; q++) if (*q == '/') fname = q + 1;
     DrawText(fname, 20, 96, COL_WHITE);
-    DrawText("Connect to PC.", 20, 130, COL_LTGRAY);
+    DrawText("Connect to PC", 20, 130, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
@@ -676,7 +676,7 @@ void RubberDuckyRun(void)
         {
             if (KeyGet() == KEY_X) goto exit_ducky;
             WaitMs(100);
-            DrawTextBg((++blink & 1) ? "Waiting host..." : "                  ",
+            DrawTextBg((++blink & 1) ? "Waiting host.." : "                  ",
                        20, 155, COL_WHITE, COL_BLACK);
             DispUpdate();
         }
@@ -702,7 +702,7 @@ void RubberDuckyRun(void)
 exit_ducky:
     // Watchdog reset for clean USB state (same as MSC / debug shell).
     DrawClear();
-    DrawText2("Restarting...", 80, 100, COL_LTGRAY);
+    DrawText2("Restart...", 80, 100, COL_LTGRAY);
     DispUpdate();
     WaitMs(300);
     RuntimeTerm();

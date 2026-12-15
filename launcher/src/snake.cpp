@@ -315,7 +315,7 @@ static Bool SnakeGameOver(void)
     DecNum(num, (s32)g_hi, 0);
     strcat(buf, num);
 
-    DrawOverlay("GAME OVER", buf, "A:play again  X:exit", COL_RED);
+    DrawOverlay("GAME OVER", buf, "A:again X:exit", COL_RED);
     DispUpdate();
 
     while (KeyGet() != NOKEY) {}
@@ -338,7 +338,7 @@ void SnakeRun(void)
     DrawClearCol(g_theme.menu_bg);
     DrawText2("SNAKE", (WIDTH - 5 * FONTW * 2) / 2, 46, g_theme.menu_title);
     DrawText("Eat apples, avoid walls", 20, 106, g_theme.menu_text);
-    DrawText("and own tail.", 20, 122, g_theme.menu_text);
+    DrawText("and own tail", 20, 122, g_theme.menu_text);
 
     if (g_hi > 0)
     {

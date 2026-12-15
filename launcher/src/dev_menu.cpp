@@ -64,8 +64,8 @@ static void DevRender(Bool enabled, const char* note)
     DrawText("/Conf/dev.txt", 90, 80, g_theme.menu_text);
 
     DrawText("While is on, SETTINGS", 16, 112, g_theme.menu_text);
-    DrawText("shows Credentials.", 16, 126, g_theme.menu_text);
-    DrawText("Turn off to hide.", 16, 140, g_theme.menu_text);
+    DrawText("shows Credentials", 16, 126, g_theme.menu_text);
+    DrawText("Turn off to hide", 16, 140, g_theme.menu_text);
 
     if (note) DrawText(note, 16, 168, g_theme.menu_dim);
 
@@ -80,8 +80,8 @@ void DevMenuRun(void)
         DrawClearCol(g_theme.menu_bg);
         DrawText2("DEVELOPER MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
                   g_theme.menu_title);
-        DrawText("SD not found.", 16, 100, g_theme.menu_text);
-        DrawText("Insert SD and retry.", 16, 120, g_theme.menu_dim);
+        DrawText("SD not found", 16, 100, g_theme.menu_text);
+        DrawText("Insert SD and retry", 16, 120, g_theme.menu_dim);
         DrawText("X:back", 10, 224, g_theme.menu_dim);
         DispUpdate();
         while (KeyGet() != KEY_X) WaitMs(40);
@@ -106,16 +106,16 @@ void DevMenuRun(void)
             {
                 DevDisable();
                 enabled = False;
-                note = "Dev mode off.";
+                note = "Dev mode off";
             }
             else if (DevEnable())
             {
                 enabled = True;
-                note = "Developer mode enabled.";
+                note = "Dev mode on";
             }
             else
             {
-                note = "Can't write dev file.";
+                note = "Dev write fail";
             }
         }
     }

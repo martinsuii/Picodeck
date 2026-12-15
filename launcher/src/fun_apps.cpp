@@ -29,7 +29,7 @@ static Bool FunWaitMount(void)
 static void FunReset(void)
 {
     DrawClear();
-    DrawText2("Restarting...", 80, 100, COL_LTGRAY);
+    DrawText2("Restart...", 80, 100, COL_LTGRAY);
     DispUpdate();
     WaitMs(200);
     RuntimeTerm();
@@ -101,7 +101,7 @@ void MouseJigglerRun(void)
 
     DrawClear();
     DrawText2("Mouse Jiggler", (WIDTH - 13 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("Connect to PC..", 20, 110, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
@@ -180,7 +180,7 @@ void MediaRemoteRun(void)
 
     DrawClear();
     DrawText2("Media Remote", (WIDTH - 12 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("Connect to PC..", 20, 110, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
@@ -257,7 +257,7 @@ static void PrankNotepad(void)
     RubberDuckySendKey(HID_KEY_ENTER, 0);
     WaitMs(900);
     for (int i = 0; i < 3; i++)
-        RubberDuckySendText("You have been quacked! ");
+        RubberDuckySendText("Quacked! ");
 }
 
 static void PrankCapslock(void)
@@ -273,7 +273,7 @@ static void PrankRickroll(void)
 {
     RubberDuckySendKey(HID_KEY_R, USB_KEY_MODI_LWIN);
     WaitMs(700);
-    RubberDuckySendText("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    RubberDuckySendText("https://youtu.be/dQw4w9WgXcQ");
     WaitMs(200);
     RubberDuckySendKey(HID_KEY_ENTER, 0);
 }
@@ -308,7 +308,7 @@ void KeyboardPranksRun(void)
 
     DrawClear();
     DrawText2("Keyboard Pranks", (WIDTH - 15 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("Connect to PC..", 20, 110, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 

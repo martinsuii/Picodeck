@@ -352,15 +352,15 @@ static void ApplyUpdate(const char* path)
 {
     UpdLedOn();
 
-    // Draw the "updating..." screen FIRST and blit it to the ST7789 (whose
+    // Draw the "update..." screen FIRST and blit it to the ST7789 (whose
     // GRAM keeps it visible). Then stage the update into FrameBuf. Staging
     // MUST happen after drawing: it overwrites FrameBuf, and SdApplyAndReset
     // programs FrameBuf — if we drew after staging, we'd flash the screen
     // pixels instead of the update.
-    UpdFrame("update sd", "Power-cycle to reboot");
-    DrawText("updating launcher...", 60, 90, g_theme.menu_text);
+    UpdFrame("update sd", "Reset to reboot");
+    DrawText("update launcher..", 60, 90, g_theme.menu_text);
     DrawText("do not power off!", 60, 110, g_theme.menu_text);
-    DrawText("verifying after flash", 60, 132, g_theme.menu_dim);
+    DrawText("verify after flash", 60, 132, g_theme.menu_dim);
     DrawText("usb led:", 60, 152, g_theme.menu_dim);
     DrawText("  on    = verify ok", 60, 170, g_theme.menu_text);
     DrawText("  blink = verify failed", 60, 188, g_theme.menu_text);
@@ -370,7 +370,7 @@ static void ApplyUpdate(const char* path)
     u32 used;
     if (!StageUf2(path, &used))
     {
-        Msg("Failed to read update.", path);
+        Msg("Fail to read update", path);
         UpdLedOff();
         return;
     }
@@ -395,14 +395,14 @@ void SdUpgradeRun(void)
 
     if (!DiskAutoMount())
     {
-        Msg("SD not found.", NULL);
+        Msg("SD not found", NULL);
         return;
     }
 
     ScanUpdates();
     if (g_upd_count == 0)
     {
-        Msg("No update found.", "Copy update.uf2 to SD.");
+        Msg("No update found", "Copy update.uf2");
         return;
     }
 
@@ -466,9 +466,9 @@ void SdUpgradeRun(void)
         DrawText(cur, 60, 90, g_theme.menu_text);
         DrawText(upd, 60, 110, g_theme.menu_text);
         if (!parsed)
-            DrawText("! bad update version", 60, 138, g_theme.menu_dim);
+            DrawText("! bad version", 60, 138, g_theme.menu_dim);
         else if (cmp <= 0)
-            DrawText("! older version (A:force)", 60, 138, g_theme.menu_dim);
+            DrawText("! older (A:force)", 60, 138, g_theme.menu_dim);
         else
             DrawText("newer version", 60, 138, g_theme.menu_sel);
         DrawText("reflash launcher?", 60, 160, g_theme.menu_text);

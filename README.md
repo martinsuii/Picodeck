@@ -72,7 +72,7 @@ launcher, tool box and small app computer.
 
 - The Pico W radio runs on **core 1** from a separate module image
   (`wifi_module`, currently 1.6.0). The launcher stays on core 0.
-- WiFi menu: Scan, Connect saved, **Saved networks** (list, connect, forget, reorder), Companion hotspot, Disconnect.
+- WiFi menu: Scan, Connect, **Saved** (list, connect, forget, reorder), Status, HTTPS, Test, Hotspot, Disconnect.
 - **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
 - **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,

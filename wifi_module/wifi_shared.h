@@ -128,6 +128,7 @@ typedef struct {
     volatile char host_ssid[33];
     wifi_host_ev_t host_ev[WIFI_HOST_EV_SLOTS];
     wifi_host_in_t host_in[WIFI_HOST_IN_SLOTS];
+    volatile char netmask[16];   // station/AP netmask, e.g. 255.255.255.0
 } wifi_shared_t;
 
 #define WIFI_NET_SOCKETS   2

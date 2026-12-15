@@ -86,15 +86,8 @@ Bool ProxyRootPresent(void)
     return FileExist("/PROXY.PXY");
 }
 
-const char* ProxyInstallFromRoot(void)
+static Bool PingProxy(const char* host, int port, const char* token)
 {
-    char host[16], token[17];
-    int port;
-    if (!LoadFile("/PROXY.PXY", host, token, &port))
-        return "Bad PROXY.PXY.";
-    if (!NativeWifiLinkUp())
-        return "No WiFi link.";
-
     char url[128];
     strcpy(url, "http://");
     strcat(url, host);
@@ -105,20 +98,37 @@ const char* ProxyInstallFromRoot(void)
     strcat(url, "/ping");
     int len = 0;
     const char* resp = NativeWifiHttpGet(url, &len);
-    if (!resp || len < 12 || memcmp(resp, "HTTP/", 5) != 0 ||
-        resp[9] != '2' || resp[10] != '0' || resp[11] != '0')
-        return "Proxy unreachable.";
+    return resp && len >= 12 && memcmp(resp, "HTTP/", 5) == 0 &&
+           resp[9] == '2' && resp[10] == '0' && resp[11] == '0';
+}
+
+Bool ProxyPing(void)
+{
+    if (!g_active || !NativeWifiLinkUp()) return False;
+    return PingProxy(g_host, g_port, g_token);
+}
+
+const char* ProxyInstallFromRoot(void)
+{
+    char host[16], token[17];
+    int port;
+    if (!LoadFile("/PROXY.PXY", host, token, &port))
+        return "Bad PROXY.PXY";
+    if (!NativeWifiLinkUp())
+        return "No WiFi link";
+    if (!PingProxy(host, port, token))
+        return "Proxy unreachable";
 
     DirCreate("/Conf");
     u32 flen = (u32)StrLen(g_buf);
     sFile f;
     FileInit(&f);
     FileDelete("/Conf/PROXY.CFG");
-    if (!FileCreate(&f, "/Conf/PROXY.CFG")) return "SD write failed.";
+    if (!FileCreate(&f, "/Conf/PROXY.CFG")) return "SD write fail";
     Bool ok = (FileWrite(&f, g_buf, flen) == flen);
     FileClose(&f);
     DiskFlush();
-    if (!ok || !ProxyLoad()) return "Verify failed.";
+    if (!ok || !ProxyLoad()) return "Verify fail";
 
     u8 a = GetFileAttr("/Conf/PROXY.CFG");
     SetFileAttr("/Conf/PROXY.CFG", (u8)(a | ATTR_HID));

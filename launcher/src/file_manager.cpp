@@ -393,7 +393,7 @@ void FileManagerRun(void)
             {
                 char full[FM_PATH_LEN];
                 FmFullPath(full, sizeof(full), g_fm_path, name);
-                if (!DirCreate(full)) FmShowMessage("Create failed", full);
+                if (!DirCreate(full)) FmShowMessage("Create fail", full);
                 need_reload = True;
             }
             else need_redraw = True;
@@ -414,7 +414,7 @@ void FileManagerRun(void)
                 char oldp[FM_PATH_LEN], newp[FM_PATH_LEN];
                 FmFullPath(oldp, sizeof(oldp), g_fm_path, g_fm[selected].name);
                 FmFullPath(newp, sizeof(newp), g_fm_path, name);
-                if (!FileMove(oldp, newp)) FmShowMessage("Rename failed", newp);
+                if (!FileMove(oldp, newp)) FmShowMessage("Rename fail", newp);
                 need_reload = True;
             }
             else need_redraw = True;
@@ -456,7 +456,7 @@ void FileManagerRun(void)
                 if (FmConfirmDelete(g_fm[selected].name))
                 {
                     if (!FileDelete(full))
-                        FmShowMessage("Delete failed", full);
+                        FmShowMessage("Delete fail", full);
                     need_reload = True;
                 }
                 else

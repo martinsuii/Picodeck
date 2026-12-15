@@ -262,9 +262,9 @@ void RunGame(void)
     if (NativeWifiPresent())
     {
         DrawClearCol(g_theme.menu_bg);
-        DrawCenteredText2("WiFi module", 60, g_theme.menu_title);
-        DrawCenteredText("No game flashed.", 100, g_theme.menu_text);
-        DrawCenteredText("Load game here.", 120, g_theme.menu_dim);
+        DrawCenteredText2("WiFi mod", 60, g_theme.menu_title);
+        DrawCenteredText("No game flashed", 100, g_theme.menu_text);
+        DrawCenteredText("Load game here", 120, g_theme.menu_dim);
         DrawCenteredText("X:back", 200, g_theme.menu_dim);
         DispUpdate();
         KeyWaitNoPressed();
@@ -526,7 +526,7 @@ static void RenderMenu(int selected, Bool game_valid)
         DrawRect(20, fy - 8, WIDTH - 40, 1, g_theme.menu_dim);
 
         if (NativeWifiPresent()) {
-            DrawText("WiFi module installed", 20, fy, g_theme.accent_color);
+            DrawText("WiFi mod installed", 20, fy, g_theme.accent_color);
         } else if (game_valid) {
             // PPAD magic at vector_table+0xC0 marks PicoLibSDK loader (= boot
             // variant at 0x10000100) and apps (= default variant at 0x10008000).
@@ -681,7 +681,7 @@ static const char* const SettingBaseLabels[] = {
     "Backlight",
     "Themes",
     "WIFI",
-    "Flash settings",
+    "Flash cfg",
     "Update from SD",
     "Reboot to BOOTSEL",
 };
@@ -947,7 +947,7 @@ static void MenuCheckLowBattery(void)
     DrawText(buf, (WIDTH - (int)StrLen(buf) * FONTW) / 2, 110,
              g_theme.menu_text);
 
-    DrawText("charge PicoPad.",
+    DrawText("charge PicoPad",
              (WIDTH - 26 * FONTW) / 2, 145, g_theme.menu_text);
     DrawText("Any key", (WIDTH - 16 * FONTW) / 2, 205,
              g_theme.menu_dim);
@@ -1026,12 +1026,12 @@ static void TutorialPage(int page)
         "You're all set",
     };
     static const char* const lines[][3] = {
-        { "Your SD is set up.", "This quick tour shows what", "each folder is for." },
-        { "Custom apps live in Apps.", "Install them in APPS >", "App Store>From SD." },
-        { "MakeCode Arcade games go in", "Arcade. LOAD SD to", "flash one, then PLAY." },
-        { "Themes are .thm files.", "Pick one in", "SETTINGS>Themes." },
-        { "Backups holds game backups.", "Conf holds updates and", "configuration files." },
-        { "Delete FRESH.TXT to skip", "this tour next time.", "Have fun!" },
+        { "Your SD is set up", "This quick tour shows what", "each folder is for" },
+        { "Custom apps live in Apps", "Install them in APPS >", "App Store>From SD" },
+        { "MakeCode Arcade games go in", "Arcade. LOAD SD to", "flash one, then PLAY" },
+        { "Themes are .thm files", "Pick one in", "SETTINGS>Themes." },
+        { "Backups holds game backups", "Conf holds updates and", "configuration files" },
+        { "Delete FRESH.TXT to skip", "this tour next time", "Have fun!" },
     };
     int n = (int)(sizeof(titles) / sizeof(titles[0]));
 
@@ -1121,10 +1121,10 @@ void MenuRun(void)
         DrawCenteredText2("No SD", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
-        DrawCenteredText("or carry on without it.", 100, g_theme.menu_text);
-        DrawCenteredText("Insert SD or restart,", 122, g_theme.menu_dim);
-        DrawCenteredText("without it.", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi/tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("or continue", 100, g_theme.menu_text);
+        DrawCenteredText("Insert SD/restart", 122, g_theme.menu_dim);
+        DrawCenteredText("without it", 138, g_theme.menu_dim);
+        DrawCenteredText("WiFi/tools work.", 168, g_theme.menu_text);
         DrawCenteredText("Any key", 210, g_theme.menu_dim);
         DispUpdate();
 
@@ -1324,12 +1324,12 @@ void MenuRun(void)
                         case FLASH_ERR_INVALID:     err = "Invalid UF2 data"; break;
                         case FLASH_ERR_TOO_BIG:     err = "Image too big"; break;
                         case FLASH_ERR_PROTECTED:   err = "Overlaps protected"; break;
-                        case FLASH_ERR_WRITE:       err = "Flash write failed"; break;
+                        case FLASH_ERR_WRITE:       err = "Flash write fail"; break;
                         case FLASH_ERR_INTERRUPTED: err = "Cancelled by user"; break;
-                        default:                    err = "Unknown error"; break;
+                        default:                    err = "Unknown err"; break;
                         }
                         DrawClearCol(g_theme.menu_bg);
-                        DrawText2("Error", 110, 30, g_theme.err_color);
+                        DrawText2("Err", 110, 30, g_theme.err_color);
                         DrawText(err, 10, 90, g_theme.menu_text);
                         DrawText("X:back", 10, 200, g_theme.menu_dim);
                         DispUpdate();

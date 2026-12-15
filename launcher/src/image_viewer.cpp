@@ -121,6 +121,6 @@ void ImageViewerRun(void)
     if (!IvShow(path))
     {
         IvMessage("Can't display image",
-                  "BMP 24/32-bit max 1024px");
+                  "BMP 24/32 max 1024px");
     }
 }

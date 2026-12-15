@@ -126,8 +126,8 @@ FlashResult FlasherRunRam(const char* path, const Uf2Info* info)
         return FLASH_ERR_INVALID;
 
     DrawClear();
-    DrawText2("Loading to RAM", 50, 60, COL_YELLOW);
-    DrawText("Reading UF2 SD...", 60, 110, COL_LTGRAY);
+    DrawText2("Load to RAM", 50, 60, COL_YELLOW);
+    DrawText("Reading UF2 SD..", 60, 110, COL_LTGRAY);
     DispUpdate();
 
     sFile file;
@@ -320,7 +320,7 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
     u32 done_bytes = 0;
 
     while (cur_target < end_target) {
-        DrawProgress("Flashing", done_bytes, total_payload);
+        DrawProgress("Flash", done_bytes, total_payload);
 
         u32 batch_off = 0;
         u32 batch_start = cur_target;
@@ -348,7 +348,7 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
         done_bytes += batch_off;
     }
     FileClose(&file);
-    DrawProgress("Flashing", total_payload, total_payload);
+    DrawProgress("Flash", total_payload, total_payload);
 
     // Phase 3: scan-based patches + boot2 rewrite + LUT + CF2.
     Bool st7789_ok = False, palette_ok = False, swap_ok = False;
@@ -409,9 +409,9 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
     line("Swap Y/B buttons", opts->swap_yb,           swap_ok);
     if (opts->apply_st7789_init && !st7789_ok) {
         DrawText("ST7789 not matched —", 20, y + 8, COL_YELLOW);
-        DrawText("display may stay black.", 20, y + 22, COL_YELLOW);
+        DrawText("may stay black", 20, y + 22, COL_YELLOW);
     }
-    DrawText("Restart 2s (Hold X)",
+    DrawText("Restart 2s (X)",
              (WIDTH - 35*FONTW)/2, 215, COL_LTGRAY);
     DispUpdate();
 
@@ -447,7 +447,7 @@ void FlasherTrashGame(void)
     DrawText2("Flasher trasher", (WIDTH - 15 * FONTW * 2) / 2, 30, COL_RED);
     if (wifi)
     {
-        DrawText("WiFi module installed", 20, 82, COL_YELLOW);
+        DrawText("WiFi mod installed", 20, 82, COL_YELLOW);
     }
     else if (have_name)
     {
@@ -460,9 +460,9 @@ void FlasherTrashGame(void)
     {
         DrawText("Game: unknown", 20, 82, COL_GREEN);
     }
-    DrawText("Erase game/WiFi area?", 20, 110, COL_WHITE);
+    DrawText("Erase game area?", 20, 110, COL_WHITE);
     DrawText("Apps/launcher kept.", 20, 130, COL_LTGRAY);
-    DrawText("Can't be undone.", 20, 145, COL_LTGRAY);
+    DrawText("Can't be undone", 20, 145, COL_LTGRAY);
     DrawText("A:Confirm  X:Cancel", 20, 205, COL_LTGRAY);
     DispUpdate();
 
@@ -503,7 +503,7 @@ void FlasherTrashGame(void)
 
     DrawClear();
     DrawText2("Game removed", (WIDTH - 12 * FONTW * 2) / 2, 90, COL_GREEN);
-    DrawText("Restarting...", 100, 130, COL_LTGRAY);
+    DrawText("Restart...", 100, 130, COL_LTGRAY);
     DispUpdate();
     WaitMs(1200);
 
@@ -564,19 +564,19 @@ void FlasherBackupRun(void)
 {
     if (!IsGameValid())
     {
-        FlashBackupMessage("No game flashed.", "Nothing to back up.");
+        FlashBackupMessage("No game flashed", "Nothing to back up");
         return;
     }
     if (!DiskAutoMount())
     {
-        FlashBackupMessage("SD not found.", "Insert SD and retry.");
+        FlashBackupMessage("SD not found", "Insert SD and retry");
         return;
     }
 
     u32 end = FlashBackupEnd();
     if (end <= 0x10000000u)
     {
-        FlashBackupMessage("Nothing to back up.", NULL);
+        FlashBackupMessage("Nothing to back up", NULL);
         return;
     }
 
@@ -602,7 +602,7 @@ void FlasherBackupRun(void)
     }
     if (idx > 99)
     {
-        FlashBackupMessage("Too many backups.", "Delete some, retry.");
+        FlashBackupMessage("Too many backups", "Delete some, retry");
         return;
     }
 
@@ -637,7 +637,7 @@ void FlasherBackupRun(void)
         if (FileWrite(&out, block, UF2_BLOCK_SIZE) != UF2_BLOCK_SIZE)
         {
             FileClose(&out);
-            FlashBackupMessage("SD write failed.", path);
+            FlashBackupMessage("SD write fail", path);
             return;
         }
 

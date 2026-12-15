@@ -122,9 +122,10 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 
 ### Connect
 
-- **SETTINGS → WIFI → Scan networks** lists nearby SSIDs.
-- **Connect saved** cycles through `/wifi_networks.cnf`.
-- **Saved networks** lists the saved networks (`*` marks the active one):
+- **SETTINGS → WIFI → Scan** lists nearby SSIDs (duplicate SSIDs are merged to
+  the strongest RSSI).
+- **Connect** cycles through `/wifi_networks.cnf`.
+- **Saved** lists the saved networks (`*` marks the active one):
   **A** connect, **Y** forget, **LEFT/RIGHT** move the network up/down, **X**
   back. Forgetting the active network clears the link and tries the next saved
   network.
@@ -133,7 +134,7 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 - **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
   address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.
-- **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
+- **Hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
   `/ws` provides a WebSocket status feed.
@@ -166,7 +167,13 @@ network provides HTTPS for the launcher stores and custom apps.
 2. Put the SD card in the PicoPad and connect WiFi.
 3. **SETTINGS → WIFI → HTTPS setup** finds `PROXY.PXY`, validates it, pings
    `/T/<token>/ping`, asks to install, writes `/Conf/PROXY.CFG`, verifies it,
-   and deletes the root `PROXY.PXY`. **Y** removes an installed proxy.
+   and deletes the root `PROXY.PXY`. In HTTPS setup: **A** install, **Y**
+   runs the HTTP/HTTPS connection test, **LEFT** removes an installed proxy,
+   **X** back. The main WIFI menu also has **Test** (asks `pico.msuii.dev`
+   over HTTP and HTTPS and shows both results) and **Status** (connected
+   network, IP, subnet mask, and proxy state: **CONNECTED** when the installed
+   proxy answers, **CONFIGURED** when installed but unreachable, **OFF** when
+   no proxy is configured).
 4. While active, `http://pico.msuii.dev/...` requests and app `https://` GETs
    are sent through the proxy. The script's console shows connected devices
    (IP, request count, bytes, last URL), and `GET /T/<token>/status` returns

@@ -42,7 +42,7 @@ static void ThProgress(u32 done, u32 total)
 {
     DrawClearCol(g_theme.menu_bg);
     DrawText2("Themes", (WIDTH - 6 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Downloading...", 20, 74, g_theme.menu_text);
+    DrawText("Download...", 20, 74, g_theme.menu_text);
 
     int bx = 20, by = 110, bw = WIDTH - 40, bh = 16;
     DrawRect(bx, by, bw, bh, g_theme.menu_dim);
@@ -101,21 +101,21 @@ static void ThOnlineRun(char* installed)
 
     if (!NativeWifiLinkUp())
     {
-        ThMessage("WiFi isn't connected.",
-                  "Connect WiFi first.");
+        ThMessage("No WiFi link",
+                  "Connect WiFi first");
         return;
     }
 
     DrawClearCol(g_theme.menu_bg);
     DrawText2("THEME STORE", (WIDTH - 11 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Fetching list...", 20, 100, g_theme.menu_text);
+    DrawText("Fetching list..", 20, 100, g_theme.menu_text);
     DispUpdate();
 
     static StoreItem items[STORE_MAX_ITEMS];
     int count = StoreFetchIndex(TH_STORE_INDEX, items, STORE_MAX_ITEMS);
     if (count <= 0)
     {
-        ThMessage("Store offline.", "Check WiFi.");
+        ThMessage("Store offline", "Check WiFi");
         return;
     }
 
@@ -177,7 +177,7 @@ static void ThOnlineRun(char* installed)
 
             if (it->size == 0 || it->size > TH_MAX_BYTES)
             {
-                ThMessage("Theme too large.", "64 KB max.");
+                ThMessage("Theme too large", "64 KB max");
                 redraw = True;
                 continue;
             }
@@ -204,7 +204,7 @@ static void ThOnlineRun(char* installed)
                 return;
             }
 
-            ThMessage("Download failed.", "Check WiFi.");
+            ThMessage("Download fail", "Check WiFi");
             redraw = True;
         }
     }
@@ -214,7 +214,7 @@ void ThemesRun(void)
 {
     if (!DiskAutoMount())
     {
-        ThMessage("SD not found.", "Insert SD and retry.");
+        ThMessage("SD not found", "Insert SD and retry");
         return;
     }
 

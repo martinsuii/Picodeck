@@ -188,6 +188,15 @@ static void status_publish(void)
     else if (ls == CYW43_LINK_NONET) state = "no network";
     else if (ls == CYW43_LINK_BADAUTH) state = "bad auth";
 
+    char mask[16];
+    mask[0] = 0;
+    if (hosting) {
+        snprintf(mask, sizeof(mask), "255.255.255.0");
+    } else if (ls == CYW43_LINK_UP) {
+        const ip4_addr_t *nm = netif_ip4_netmask(&cyw43_state.netif[CYW43_ITF_STA]);
+        if (nm && !ip4_addr_isany_val(*nm)) snprintf(mask, sizeof(mask), "%s", ip4addr_ntoa(nm));
+    }
+
     sh->seq++;
     __dmb();
     sh->link_up = (hosting || ls == CYW43_LINK_UP) ? 1 : 0;
@@ -199,6 +208,8 @@ static void status_publish(void)
     sh->ssid[sizeof(sh->ssid) - 1] = 0;
     strncpy((char *)sh->ip, ip, sizeof(sh->ip) - 1);
     sh->ip[sizeof(sh->ip) - 1] = 0;
+    strncpy((char *)sh->netmask, mask, sizeof(sh->netmask) - 1);
+    sh->netmask[sizeof(sh->netmask) - 1] = 0;
 
     sh->ap_state = wifi_ap_state();
     sh->ap_up = hosting ? 1u : 0u;
@@ -348,10 +359,18 @@ static int scan_cb(void *env, const cyw43_ev_scan_result_t *res)
         scan_done = true;
         return 0;
     }
+    int n = res->ssid_len;
+    if (n <= 0) return 0;
+    if (n > 32) n = 32;
+    for (int i = 0; i < scan_result_count; i++) {
+        if ((int)strlen(g_scan[i].ssid) == n &&
+            memcmp(g_scan[i].ssid, res->ssid, (size_t)n) == 0) {
+            if (res->rssi > g_scan[i].rssi) g_scan[i].rssi = res->rssi;
+            return 0;
+        }
+    }
     if (scan_result_count < 16) {
-        int n = res->ssid_len;
-        if (n > 32) n = 32;
-        memcpy(g_scan[scan_result_count].ssid, res->ssid, n);
+        memcpy(g_scan[scan_result_count].ssid, res->ssid, (size_t)n);
         g_scan[scan_result_count].ssid[n] = 0;
         g_scan[scan_result_count].rssi = res->rssi;
         scan_result_count++;
@@ -669,11 +688,6 @@ static void http_start(const char *url)
         p = url + 8;
     } else if (strncmp(url, "http://", 7) == 0) {
         p = url + 7;
-        if (g_proxy.enabled) {
-            const char *sl = strchr(p, '/');
-            size_t hl = sl ? (size_t)(sl - p) : strlen(p);
-            if (hl == 14 && strncmp(p, "pico.msuii.dev", 14) == 0) via_proxy = true;
-        }
     } else {
         sh->http_err = -1;
         __dmb();

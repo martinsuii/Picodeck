@@ -17,6 +17,8 @@ const char* ProxyHost(void);
 int         ProxyPort(void);
 const char* ProxyToken(void);
 void        ProxyApplyToModule(void);
+Bool        ProxyPing(void);   // configured proxy answers /ping
+
 
 // True when /PROXY.PXY exists on the SD card root.
 Bool        ProxyRootPresent(void);

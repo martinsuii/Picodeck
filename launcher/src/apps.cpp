@@ -661,7 +661,7 @@ static Bool AppInstallPapp(const char* pappName)
     }
     if (!DiskValid())
     {
-        AppMessage("SD isn't mounted.", "Reinsert and retry.");
+        AppMessage("SD isn't mounted", "Reinsert and retry");
         return False;
     }
 
@@ -675,7 +675,7 @@ static Bool AppInstallPapp(const char* pappName)
     FileInit(&f);
     if (!FileOpen(&f, path))
     {
-        AppMessage("Can't open package.", pappName);
+        AppMessage("Can't open package", pappName);
         return False;
     }
 
@@ -685,7 +685,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (!ok || memcmp(hdr, "PAPP", 4) != 0)
     {
         FileClose(&f);
-        AppMessage("Not PAPP package.", pappName);
+        AppMessage("Not PAPP package", pappName);
         return False;
     }
 
@@ -694,7 +694,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (ver != 1 || count < 2 || count > 32)
     {
         FileClose(&f);
-        AppMessage("Bad package.", "Bad header or file count.");
+        AppMessage("Bad package", "Bad header/count");
         return False;
     }
 
@@ -775,20 +775,20 @@ static Bool AppInstallPapp(const char* pappName)
 
     if (!ok)
     {
-        AppMessage("Extract failed (SD).", pappName);
+        AppMessage("Extract fail (SD)", pappName);
         return False;
     }
 
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.ini");
     if (!FileExist(g_path))
     {
-        AppMessage("Missing app.ini.", id);
+        AppMessage("Missing app.ini", id);
         return False;
     }
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.bin");
     if (!FileExist(g_path))
     {
-        AppMessage("Missing app.bin.", id);
+        AppMessage("Missing app.bin", id);
         return False;
     }
 
@@ -797,7 +797,7 @@ static Bool AppInstallPapp(const char* pappName)
         DiskAutoMount();
         if (!AppsCfgAdd(id) || !AppCreateConfig(id))
         {
-            AppMessage("apps.cfg write fail.", id);
+            AppMessage("apps.cfg write fail", id);
             return False;
         }
     }
@@ -809,7 +809,7 @@ static void AppsFromSdRun(void)
     int count = AppsScanPackages();
     if (count == 0)
     {
-        AppMessage("No app packages found.",
+        AppMessage("No packages",
                    "Put app folder in /apps");
         return;
     }
@@ -843,7 +843,7 @@ static void AppsFromSdRun(void)
         {
             if (installed[selected])
             {
-                AppMessage("Already installed.", g_apps[selected].name);
+                AppMessage("Already installed", g_apps[selected].name);
             }
             else if (g_apps[selected].is_papp)
             {
@@ -854,7 +854,7 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "Package/SD error.");
+                    AppMessage("Install fail", "Package/SD error.");
                 }
             }
             else
@@ -867,7 +867,7 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "SD write error?");
+                    AppMessage("Install fail", "SD write err?");
                 }
             }
             AppDrawList("FROM SD CARD", "A:install X:back",
@@ -1079,7 +1079,7 @@ static Bool StoreHttpFetchIndex(void)
 
 static void StoreAppProgress(u32 done, u32 total)
 {
-    AppProgress("Downloading", done, total);
+    AppProgress("Download", done, total);
 }
 
 // Download a .pap in 3 KB chunks and install it.
@@ -1113,8 +1113,8 @@ static void AppsOnlineRun(void)
 {
     if (!NativeWifiLinkUp())
     {
-        AppMessage("WiFi isn't connected.",
-                   "Connect WiFi first.");
+        AppMessage("No WiFi link",
+                   "Connect WiFi first");
         return;
     }
 
@@ -1124,7 +1124,7 @@ static void AppsOnlineRun(void)
 
     if (!StoreHttpFetchIndex())
     {
-        AppMessage("Store unavailable.", "http://pico.msuii.dev/assets/apps/");
+        AppMessage("Store unavail", "http://pico.msuii.dev/assets/apps/");
         return;
     }
 
@@ -1159,14 +1159,14 @@ static void AppsOnlineRun(void)
         }
         else if (k == KEY_A)
         {
-            AppFrame("STORE ONLINE", "Downloading...");
+            AppFrame("STORE ONLINE", "Download...");
             AppTextWrap(g_store[selected].name, 20, 84, 12, 3, g_theme.menu_text);
             DispUpdate();
 
             if (StoreHttpDownload(&g_store[selected]))
                 AppMessage("Installed.", g_store[selected].name);
             else
-                AppMessage("Download failed.", "Check WiFi, retry.");
+                AppMessage("Download fail", "Check WiFi, retry");
 
             AppDrawList("STORE ONLINE", "A:install X:back",
                         labels, g_store_count, selected, NULL);
@@ -1235,7 +1235,7 @@ static Bool AppProgramFromSd(const char* path, u32 size)
 
     for (u32 off = 0; off < erase; off += 4096u)
     {
-        AppProgress("Installing app", off, erase);
+        AppProgress("Install app", off, erase);
         FlashErase(base_off + off, 4096u);
     }
 
@@ -1246,7 +1246,7 @@ static Bool AppProgramFromSd(const char* path, u32 size)
         u32 chunk = size - done;
         if (chunk > 4096u) chunk = 4096u;
 
-        AppProgress("Installing app", done, size);
+        AppProgress("Install app", done, size);
         if (FileRead(&f, buf, chunk) != chunk)
         {
             FileClose(&f);
@@ -1283,7 +1283,7 @@ static Bool AppProgramFromSd(const char* path, u32 size)
     }
 
     FileClose(&f);
-    AppProgress("Installing app", size, size);
+    AppProgress("Install app", size, size);
     // Core 1 stays paused: the caller writes the install record next and
     // resumes right before the jump.
     return True;
@@ -1298,7 +1298,7 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppReadManifest(e->id, name, bin, NULL, NULL,
                          sizeof(name), sizeof(bin), 0, 0))
     {
-        AppMessage("app.ini missing/bad.", e->id);
+        AppMessage("app.ini bad", e->id);
         return False;
     }
 
@@ -1307,13 +1307,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     sFileInfo info;
     if (!FileInfo(g_path, &info) || (info.attr & ATTR_DIR))
     {
-        AppMessage("App bin missing.", g_path);
+        AppMessage("App bin missing", g_path);
         return False;
     }
 
     if (info.size < 8 || info.size > APP_SLOT_SIZE)
     {
-        AppMessage("App empty/too big.", "Limit is 248 KB.");
+        AppMessage("App empty/too big.", "Limit is 248 KB");
         return False;
     }
 
@@ -1321,16 +1321,16 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     {
         sFile f;
         FileInit(&f);
-        if (!FileOpen(&f, g_path)) { AppMessage("Can't open app.", NULL); return False; }
+        if (!FileOpen(&f, g_path)) { AppMessage("Can't open app", NULL); return False; }
         u32 vt[2];
         Bool ok = (FileRead(&f, vt, sizeof(vt)) == sizeof(vt));
         FileClose(&f);
-        if (!ok) { AppMessage("Can't read app.", NULL); return False; }
+        if (!ok) { AppMessage("Can't read app", NULL); return False; }
         if (vt[0] < 0x20000000u || vt[0] > 0x20042000u || (vt[0] & 3u) ||
             vt[1] < APP_SLOT_BASE || vt[1] >= APP_SLOT_END ||
             (vt[1] & 1u) == 0)
         {
-            AppMessage("Not valid PicoPad app.", "Rebuild with apps_sdk.");
+            AppMessage("Invalid app", "Rebuild apps_sdk.");
             return False;
         }
     }
@@ -1346,13 +1346,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppProgramFromSd(g_path, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install failed.", "Flash verify failed.");
+        AppMessage("Install fail", "Flash verify fail");
         return False;
     }
     if (!AppRecordWrite(&cur, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install record failed.", "App may still run.");
+        AppMessage("Install record fail", "App may still run");
         return False;
     }
     NativeWifiResume();
@@ -1444,7 +1444,7 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
     }
 
     RunAppImage(APP_SLOT_BASE);
-    AppMessage("App did not start.", "Invalid vector table?");
+    AppMessage("App did not start", "Bad vector table");
 }
 
 static void AppLaunch(const AppEntry* e)
@@ -1589,7 +1589,7 @@ static void AppConfigRun(const AppEntry* e)
         int total = g_cfg_items_count + 1;
         if (selected >= total) selected = total - 1;
 
-        AppDrawList("APP CONFIG", "A:edit Y:delete X:save",
+        AppDrawList("APP CONFIG", "A:edit Y:del X:save",
                     labels, total, selected, NULL);
 
         u8 k = KeyGet();
@@ -1740,7 +1740,7 @@ static void AppClearData(const AppEntry* e)
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, e->id, "data");
     AppsDeleteDirContents(g_path, 0);
 
-    AppMessage("Data cleared.", e->name);
+    AppMessage("Data cleared", e->name);
 }
 
 // File manager hook: returns True when an app handled the file (or the user
@@ -1859,7 +1859,7 @@ static void AppManagerRun(const AppEntry* e)
             if (AppConfirm("Remove My Apps?", e->name))
             {
                 AppsCfgRemove(e->id);
-                AppMessage("Removed.", "Files stay on SD.");
+                AppMessage("Removed.", "Files stay on SD");
                 return;
             }
         }
@@ -1993,12 +1993,12 @@ static int AppsPrepareLabels(const char** labels)
 void AppsMenuRun(void)
 {
 #if !LAUNCHER_HAS_APPS
-    AppMessage("Apps need 1 MB layout.", NULL);
+    AppMessage("Apps need 1 MB layout", NULL);
     return;
 #else
     if (!DiskAutoMount())
     {
-        AppMessage("No SD.", "Insert card and retry.");
+        AppMessage("No SD", "Insert SD, retry");
         return;
     }
 
