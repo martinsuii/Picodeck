@@ -12,6 +12,14 @@
 ; ==========================================================================
 
 ; ---- reusable palette ----------------------------------------------------
+version=1
+name=Showcase
+author=PicoDeck
+description=Reference theme using every key and element the engine supports.
+tags=demo,reference,dark,blue
+min_launcher=1.0.9
+preview=All boot and saver elements on a deep blue palette
+
 set ink     = 0A0F1E
 set panel   = 131A2E
 set line    = 27406B

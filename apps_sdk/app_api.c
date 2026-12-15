@@ -45,6 +45,15 @@ static const uint16_t g_default_theme[APP_TH_COUNT] = {
     COL_RED,               // err
     COL_WHITE,             // sel
     RGBTO16(60, 60, 90),   // hl
+    RGBTO16(28, 28, 42),   // input_bg
+    COL_GRAY,              // border
+    RGBTO16(96, 96, 108),  // disabled
+    RGBTO16(24, 24, 36),   // dialog_bg
+    RGBTO16(24, 24, 36),   // toast_bg
+    COL_GRAY,              // scrollbar
+    COL_BLACK,             // shadow
+    COL_BLACK,             // selected_text
+    COL_WHITE,             // icon
 };
 
 const char* AppArgPath(void)
@@ -58,8 +67,29 @@ uint16_t AppTheme(int idx)
 {
     const app_info_t* ai = Info();
     if (idx < 0 || idx >= APP_TH_COUNT) return COL_WHITE;
-    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC) return ai->theme[idx];
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC)
+    {
+        if (idx < APP_TH_LEGACY_COUNT) return ai->theme[idx];
+        if (ai->theme_magic == APP_THEME_MAGIC && idx < ai->theme_count)
+            return ai->theme_ext[idx - APP_TH_LEGACY_COUNT];
+    }
     return g_default_theme[idx];
+}
+
+uint32_t AppThemeVersion(void)
+{
+    const app_info_t* ai = Info();
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC && ai->theme_magic == APP_THEME_MAGIC)
+        return ai->theme_version;
+    return 1;
+}
+
+int AppThemeCount(void)
+{
+    const app_info_t* ai = Info();
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC && ai->theme_magic == APP_THEME_MAGIC)
+        return ai->theme_count < APP_TH_COUNT ? ai->theme_count : APP_TH_COUNT;
+    return APP_TH_LEGACY_COUNT;
 }
 
 const char* AppThemeName(void)

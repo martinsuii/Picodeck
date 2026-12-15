@@ -101,3 +101,65 @@ test('more than 16 colour variables produces a warning', () => {
   assert.equal(Object.keys(t.vars).length, 16);
   assert.match(t.warnings.join('\n'), /More than 16 colour variables/);
 });
+
+
+test('rich metadata and schema version are parsed', () => {
+  const t = theme.parse([
+    'version=1',
+    'name=Neon',
+    'author=PicoDeck',
+    'description=Cyberpunk palette',
+    'tags=neon, dark, cyan',
+    'min_launcher=1.0.8',
+    'preview=Neon boot splash',
+    'bg=000000',
+  ].join('\n'));
+  assert.equal(t.meta.schema, 1);
+  assert.equal(t.meta.version, '1');
+  assert.equal(t.meta.name, 'Neon');
+  assert.equal(t.meta.author, 'PicoDeck');
+  assert.equal(t.meta.description, 'Cyberpunk palette');
+  assert.deepEqual(t.meta.tags, ['neon', 'dark', 'cyan']);
+  assert.equal(t.meta.min_launcher, '1.0.8');
+  assert.equal(t.meta.preview, 'Neon boot splash');
+  assert.deepEqual(t.issues, []);
+  assert.equal(theme.validate('version=1\nbg=000000\nmenu_bg=000000\n').ok, true);
+});
+
+test('validation reports line numbers for unknown keys, bad colours, bad elements and versions', () => {
+  const v = theme.validate([
+    'version=1',
+    'bg=000000',
+    'wat=1',
+    'menu_text=notacolour',
+    'boot=nonsense,1,2',
+    'boot=text,1,2,Hi,ZZZZZZ',
+  ].join('\n'));
+  assert.equal(v.ok, false);
+  assert.ok(v.issues.some((i) => i.line === 3 && i.code === 'unknown-key'));
+  assert.ok(v.issues.some((i) => i.line === 4 && i.code === 'bad-color'));
+  assert.ok(v.issues.some((i) => i.line === 5 && i.code === 'bad-element'));
+  assert.ok(v.issues.some((i) => i.line === 6 && i.code === 'bad-color'));
+  assert.match(v.warnings.join('\n'), /Line 3: unknown key "wat"/);
+
+  const badVer = theme.validate('version=2\nbg=000000\n');
+  assert.equal(badVer.ok, false);
+  assert.ok(badVer.issues.some((i) => i.code === 'version' && /unsupported/.test(i.message)));
+});
+
+test('repository example themes carry rich metadata', () => {
+  const fs = require('fs');
+  const path = require('path');
+  for (const name of ['neon.thm', 'showcase.thm']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', '..', 'themes', name), 'utf8');
+    const v = theme.validate(text);
+    assert.equal(v.ok, true, `${name}: ${v.warnings.join('; ')}`);
+    assert.equal(v.meta.schema, 1);
+    assert.ok(v.meta.name);
+    assert.ok(v.meta.author);
+    assert.ok(v.meta.description);
+    assert.ok(v.meta.tags.length);
+    assert.ok(v.meta.min_launcher);
+    assert.ok(v.meta.preview);
+  }
+});

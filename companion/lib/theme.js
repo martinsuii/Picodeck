@@ -68,6 +68,17 @@ function defaults() {
     boot: [],
     saver: [],
     warnings: [],
+    issues: [],
+    meta: {
+      schema: 1,
+      version: '1',
+      name: '',
+      author: '',
+      description: '',
+      tags: [],
+      min_launcher: '',
+      preview: '',
+    },
   };
 
   t.boot = [
@@ -92,24 +103,30 @@ function normHex(s) {
   return (s || '').replace(/^#/, '').toUpperCase();
 }
 
-function parseColor(v, vars, def) {
-  if (v == null) return def;
+function parseColorOk(v, vars) {
+  if (v == null) return null;
   let s = String(v).trim();
+  if (!s) return null;
   if (s.startsWith('#')) s = s.slice(1);
   if (s.startsWith('$')) {
     const key = s.slice(1).toLowerCase();
-    return vars[key] || def;
+    return (vars && vars[key]) || null;
   }
   const named = NAMED[s.toLowerCase()];
   if (named) return named;
 
   if (/^0x/i.test(s)) s = s.slice(2);
-  if (!/^[0-9a-f]+$/i.test(s)) return def;
+  if (!/^[0-9a-f]+$/i.test(s)) return null;
   if (s.length === 3) {
     return (s[0] + s[0] + s[1] + s[1] + s[2] + s[2]).toUpperCase();
   }
   if (s.length === 6) return s.toUpperCase();
-  return def;
+  return null;
+}
+
+function parseColor(v, vars, def) {
+  const ok = parseColorOk(v, vars);
+  return ok == null ? def : ok;
 }
 
 function parseInt10(v, def) {
@@ -134,7 +151,15 @@ function parseAlign(v) {
   return n < 0 ? 0 : n > 2 ? 2 : n;
 }
 
-function parseElem(value, vars) {
+function parseElem(value, vars, warn) {
+  const pc = (v, def) => {
+    const ok = parseColorOk(v, vars);
+    if (ok == null) {
+      if (warn) warn('bad colour "' + String(v == null ? '' : v).trim() + '"');
+      return def;
+    }
+    return ok;
+  };
   const f = splitFields(value, 8);
   if (!f.length) return null;
   const type = f[0].toLowerCase();
@@ -147,7 +172,7 @@ function parseElem(value, vars) {
       if (f.length < 5) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), text: gs(3, '').slice(0, TEXT_LEN),
-        color: parseColor(f[4], vars, 'FFFFFF'),
+        color: pc(f[4], vars, 'FFFFFF'),
         scale: gi(5, 1) >= 2 ? 2 : 1,
         align: parseAlign(f[6]),
       });
@@ -156,7 +181,7 @@ function parseElem(value, vars) {
       if (f.length < 6) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), text: gs(3, '').slice(0, TEXT_LEN),
-        color: parseColor(f[4], vars, 'FFFFFF'),
+        color: pc(f[4], vars, 'FFFFFF'),
         h: gi(5, 500), scale: gi(6, 1) >= 2 ? 2 : 1, align: parseAlign(f[7]),
       });
       return e;
@@ -164,19 +189,19 @@ function parseElem(value, vars) {
       if (f.length < 5) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), text: gs(3, '').slice(0, TEXT_LEN),
-        color: parseColor(f[4], vars, 'FFFFFF'),
+        color: pc(f[4], vars, 'FFFFFF'),
         h: gi(5, 150), w: gi(6, 0),
       });
       return e;
     case 'rect':
       if (f.length < 6) return null;
-      Object.assign(e, { x: gi(1), y: gi(2), w: gi(3), h: gi(4), color: parseColor(f[5], vars, 'FFFFFF') });
+      Object.assign(e, { x: gi(1), y: gi(2), w: gi(3), h: gi(4), color: pc(f[5], vars, 'FFFFFF') });
       return e;
     case 'frame':
       if (f.length < 6) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), w: gi(3), h: gi(4),
-        color: parseColor(f[5], vars, 'FFFFFF'),
+        color: pc(f[5], vars, 'FFFFFF'),
         scale: clamp(gi(6, 1), 1, 8),
       });
       return e;
@@ -184,14 +209,14 @@ function parseElem(value, vars) {
       if (f.length < 6) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), w: gi(3), h: gi(4),
-        color: parseColor(f[5], vars, 'FFFFFF'),
+        color: pc(f[5], vars, 'FFFFFF'),
         scale: clamp(gi(6, 1), 1, 8),
       });
       return e;
     case 'circle':
     case 'disc':
       if (f.length < 5) return null;
-      Object.assign(e, { x: gi(1), y: gi(2), w: clamp(gi(3, 0), 0, 240), color: parseColor(f[4], vars, 'FFFFFF') });
+      Object.assign(e, { x: gi(1), y: gi(2), w: clamp(gi(3, 0), 0, 240), color: pc(f[4], vars, 'FFFFFF') });
       return e;
     case 'duck':
       if (f.length < 3) return null;
@@ -201,16 +226,16 @@ function parseElem(value, vars) {
       if (f.length < 6) return null;
       Object.assign(e, {
         x: gi(1), y: gi(2), w: gi(3), h: gi(4),
-        color: parseColor(f[5], vars, '00FF00'),
+        color: pc(f[5], vars, '00FF00'),
       });
       return e;
     case 'pct':
       if (f.length < 4) return null;
-      Object.assign(e, { x: gi(1), y: gi(2), color: parseColor(f[3], vars, 'FFFFFF') });
+      Object.assign(e, { x: gi(1), y: gi(2), color: pc(f[3], vars, 'FFFFFF') });
       return e;
     case 'spinner':
       if (f.length < 4) return null;
-      Object.assign(e, { x: gi(1), y: gi(2), color: parseColor(f[3], vars, 'C0C0C0') });
+      Object.assign(e, { x: gi(1), y: gi(2), color: pc(f[3], vars, 'C0C0C0') });
       return e;
     case 'status':
     case 'usb':
@@ -221,12 +246,12 @@ function parseElem(value, vars) {
       return e;
     case 'weather':
       if (f.length < 3) return null;
-      Object.assign(e, { x: gi(1), y: gi(2), color: parseColor(f[3], vars, 'C0C0C0') });
+      Object.assign(e, { x: gi(1), y: gi(2), color: pc(f[3], vars, 'C0C0C0') });
       return e;
     case 'time':
       if (f.length < 4) return null;
       Object.assign(e, {
-        x: gi(1), y: gi(2), color: parseColor(f[3], vars, 'FFFFFF'),
+        x: gi(1), y: gi(2), color: pc(f[3], vars, 'FFFFFF'),
         scale: gi(4, 1) >= 2 ? 2 : 1, align: parseAlign(f[5]),
       });
       return e;
@@ -236,9 +261,15 @@ function parseElem(value, vars) {
 }
 
 function parse(text) {
+  text = String(text == null ? '' : text);
   const t = defaults();
   t.boot = [];
   t.saver = [];
+  const issues = t.issues;
+  const warn = (line, code, message) => {
+    issues.push({ line, code, message });
+    t.warnings.push(line > 0 ? `Line ${line}: ${message}` : message);
+  };
 
   // The append flags are global, even if they appear after the elements.
   const bootAppend = /^\s*boot_append\s*=\s*[1-9]/im.test(text);
@@ -248,14 +279,25 @@ function parse(text) {
 
   let bootStarted = false;
   let saverStarted = false;
+  let sawVersion = false;
+  const lines = text.split(/\r?\n/);
 
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (let li = 0; li < lines.length; li++) {
+    const lineNo = li + 1;
+    const rawLine = lines[li];
     const line = rawLine.trim();
     if (!line || line.startsWith('#') || line.startsWith(';')) continue;
     const eq = rawLine.indexOf('=');
-    if (eq < 0) continue;
+    if (eq < 0) {
+      warn(lineNo, 'syntax', 'expected key=value');
+      continue;
+    }
 
     const key = rawLine.slice(0, eq).trim();
+    if (!key) {
+      warn(lineNo, 'unknown-key', 'missing key');
+      continue;
+    }
     let val = rawLine.slice(eq + 1).trim();
 
     // Trailing " ; comment" is ignored except on mascot art lines.
@@ -265,26 +307,64 @@ function parse(text) {
     }
 
     const lk = key.toLowerCase();
+    const col = (def) => {
+      const ok = parseColorOk(val, t.vars);
+      if (ok == null) {
+        warn(lineNo, 'bad-color', `bad colour "${val}"`);
+        return def;
+      }
+      return ok;
+    };
 
     if (lk === 'set' || lk.startsWith('set ')) {
       const name = key.slice(4).trim().toLowerCase();
-      if (!name) continue;
-      if (Object.keys(t.vars).length >= 16) {
-        t.warnings.push('More than 16 colour variables; extra ones ignored.');
+      if (!name) {
+        warn(lineNo, 'unknown-key', 'missing colour variable name');
         continue;
       }
-      t.vars[name] = parseColor(val, t.vars, '000000');
+      if (Object.keys(t.vars).length >= 16) {
+        warn(lineNo, 'limit', 'More than 16 colour variables; extra ones ignored.');
+        continue;
+      }
+      const ok = parseColorOk(val, t.vars);
+      if (ok == null) {
+        warn(lineNo, 'bad-color', `bad colour "${val}"`);
+        t.vars[name] = '000000';
+      } else {
+        t.vars[name] = ok;
+      }
       continue;
     }
+
+    if (lk === 'version') {
+      sawVersion = true;
+      t.meta.version = val.slice(0, 15);
+      const m = val.match(/^v?(\d+)/i);
+      const schema = m ? Number(m[1]) : 0;
+      t.meta.schema = schema;
+      if (schema !== 1) warn(lineNo, 'version', `unsupported theme version "${val}"`);
+      continue;
+    }
+    if (lk === 'name') { t.meta.name = val.slice(0, 40); continue; }
+    if (lk === 'author') { t.meta.author = val.slice(0, 40); continue; }
+    if (lk === 'description') { t.meta.description = val.slice(0, 400); continue; }
+    if (lk === 'tags') {
+      t.meta.tags = val.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12);
+      t.meta.tagsText = val.slice(0, 120);
+      continue;
+    }
+    if (lk === 'min_launcher') { t.meta.min_launcher = val.slice(0, 16); continue; }
+    if (lk === 'preview') { t.meta.preview = val.slice(0, 120); continue; }
 
     if (lk === 'boot') {
       if (!bootStarted) {
         bootStarted = true;
         if (!bootAppend) t.boot = [];
       }
-      const e = parseElem(val, t.vars);
-      if (e && t.boot.length < MAX_ELEMS) t.boot.push(e);
-      else if (e) t.warnings.push('boot has more than 24 elements; extra ones ignored.');
+      const e = parseElem(val, t.vars, (msg) => warn(lineNo, 'bad-color', msg));
+      if (!e) warn(lineNo, 'bad-element', 'unknown or invalid element');
+      else if (t.boot.length < MAX_ELEMS) t.boot.push(e);
+      else warn(lineNo, 'limit', 'boot has more than 24 elements; extra ones ignored.');
       continue;
     }
     if (lk === 'saver') {
@@ -292,13 +372,12 @@ function parse(text) {
         saverStarted = true;
         if (!saverAppend) t.saver = [];
       }
-      const e = parseElem(val, t.vars);
-      if (e && t.saver.length < MAX_ELEMS) t.saver.push(e);
-      else if (e) t.warnings.push('saver has more than 24 elements; extra ones ignored.');
+      const e = parseElem(val, t.vars, (msg) => warn(lineNo, 'bad-color', msg));
+      if (!e) warn(lineNo, 'bad-element', 'unknown or invalid element');
+      else if (t.saver.length < MAX_ELEMS) t.saver.push(e);
+      else warn(lineNo, 'limit', 'saver has more than 24 elements; extra ones ignored.');
       continue;
     }
-
-    const col = (def) => parseColor(val, t.vars, def);
 
     switch (lk) {
       case 'bg': t.bg = col(t.bg); break;
@@ -350,8 +429,15 @@ function parse(text) {
       case 'saver_append':
         break;
       default:
+        warn(lineNo, 'unknown-key', `unknown key "${key}"`);
         break;
     }
+  }
+
+  if (!sawVersion) {
+    t.meta.schema = 1;
+    t.meta.version = t.meta.version || '1';
+    warn(0, 'version', 'missing version=1 (assuming 1)');
   }
 
   // Append mode: keep the built-in elements in front of the theme's list.
@@ -360,11 +446,23 @@ function parse(text) {
 
   for (const e of [...t.boot, ...t.saver]) {
     if (e.type === 'text' && e.text.length > TEXT_LEN) {
-      t.warnings.push('An element text is longer than 63 characters.');
+      warn(0, 'limit', 'An element text is longer than 63 characters.');
       break;
     }
   }
   return t;
 }
 
-module.exports = { parse, defaults, parseColor, NAMED, MAX_ELEMS, TEXT_LEN };
+function validate(text) {
+  const t = parse(text);
+  return {
+    ok: t.issues.length === 0,
+    schema: t.meta.schema,
+    meta: t.meta,
+    issues: t.issues,
+    warnings: t.warnings,
+    theme: t,
+  };
+}
+
+module.exports = { parse, validate, defaults, parseColor, parseColorOk, NAMED, MAX_ELEMS, TEXT_LEN };

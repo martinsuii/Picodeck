@@ -223,9 +223,13 @@ for the file format.
 
 ### Pick a theme
 
-**SETTINGS → Themes** lists `Default` plus every `.thm` file on the card.
+**SETTINGS → Themes** lists `Default` plus every `.thm` file on the card
+(deduplicated when `/themes` and `/Themes` are the same FAT folder).
 **A** applies the highlighted theme, **X** goes back. The active theme is
-marked with `*`.
+marked with `*`. A theme with schema/validation issues still loads but shows
+the first issue with its line number. Theme metadata (`name=`, `author=`,
+`description=`, `tags=`, `min_launcher=`, `preview=`, `version=1`) is shown in
+the companion theme list and used by the theme store.
 
 ### Install from the internet
 

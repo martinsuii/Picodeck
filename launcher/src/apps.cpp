@@ -1423,6 +1423,19 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
         ai->theme[APP_TH_SEL]    = g_theme.menu_sel;
         ai->theme[APP_TH_HL]     = g_theme.menu_hl;
 
+        ai->theme_magic = APP_THEME_MAGIC;
+        ai->theme_version = APP_THEME_VERSION;
+        ai->theme_count = APP_TH_COUNT;
+        ai->theme_ext[APP_TH_INPUT_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_hl;
+        ai->theme_ext[APP_TH_BORDER - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_DISABLED - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_DIALOG_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_bg;
+        ai->theme_ext[APP_TH_TOAST_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_bg;
+        ai->theme_ext[APP_TH_SCROLLBAR - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_SHADOW - APP_TH_LEGACY_COUNT] = COL_BLACK;
+        ai->theme_ext[APP_TH_SELECTED_TEXT - APP_TH_LEGACY_COUNT] = g_theme.menu_sel;
+        ai->theme_ext[APP_TH_ICON - APP_TH_LEGACY_COUNT] = g_theme.menu_text;
+
         const char* tn = ThemeActiveName();
         if (!tn || !tn[0]) tn = "default";
         CopyStr(ai->theme_name, tn, sizeof(ai->theme_name));

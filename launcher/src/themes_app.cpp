@@ -90,6 +90,15 @@ static void ThRender(const char* const* labels, int count, int selected,
         if (is_active) DrawText("*", WIDTH - 20, y, g_theme.ok_color);
     }
 
+    const char* info = g_theme.meta_preview[0] ? g_theme.meta_preview : g_theme.meta_name;
+    if (info[0])
+    {
+        char line[37];
+        int i = 0;
+        while (info[i] && i < 36) { line[i] = info[i]; i++; }
+        line[i] = 0;
+        DrawText(line, 10, 210, g_theme.menu_dim);
+    }
     DrawText("A: select   X: back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
@@ -293,6 +302,21 @@ void ThemesRun(void)
             else
             {
                 ThemeSetActive(names[selected - 2]);
+                ThemeIssue iss;
+                if (ThemeGetIssues(&iss, 1) > 0)
+                {
+                    char buf[48];
+                    if (iss.line)
+                    {
+                        strcpy(buf, "Line ");
+                        DecNum(buf + StrLen(buf), iss.line, 0);
+                        strcat(buf, ": ");
+                    }
+                    else strcpy(buf, "File: ");
+                    strncat(buf, ThemeIssueText(iss.code),
+                            sizeof(buf) - StrLen(buf) - 1);
+                    ThMessage("Theme loaded with warnings.", buf);
+                }
             }
             need_redraw = True;
             break;

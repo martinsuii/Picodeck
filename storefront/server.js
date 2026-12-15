@@ -527,7 +527,25 @@ function inspectPage(req, user, item) {
       preview = `<p class="flash err">Package does not parse: ${esc(err.message)}</p>`;
     }
   } else {
-    preview = `<pre class="mono">${esc(fs.readFileSync(item.file_path, 'utf8').slice(0, 4000))}</pre>`;
+    const text = fs.readFileSync(item.file_path, 'utf8');
+    try {
+      const info = validate.parseTheme(Buffer.from(text));
+      const rows = [
+        ['Name in theme', info.name],
+        ['Version in theme', info.version],
+        ['Author', info.author],
+        ['Description', info.description],
+        ['Tags', (info.tags || []).join(', ')],
+        ['Min launcher', info.min_launcher],
+        ['Preview', info.preview],
+      ].filter(([, v]) => v);
+      preview = (rows.length ? `<table>${rows.map(([k, v]) =>
+        `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : '') +
+        `<pre class="mono">${esc(text.slice(0, 4000))}</pre>`;
+    } catch (err) {
+      preview = `<p class="flash err">Theme does not parse: ${esc(err.message)}</p>` +
+        `<pre class="mono">${esc(text.slice(0, 4000))}</pre>`;
+    }
   }
 
   const body = `
@@ -774,7 +792,7 @@ async function handleUpload(req, res, user) {
     slug,
     name,
     version,
-    summary: validate.cleanText(fields.summary, 400),
+    summary: validate.cleanText(fields.summary, 400) || validate.cleanText(meta.description || '', 400),
     changelog: validate.cleanText(fields.changelog, 2000),
     file_name: `${slug}.${ext === 'pap' ? 'PAP' : 'Thm'}`,
     file_path: stored,

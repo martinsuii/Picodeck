@@ -109,6 +109,9 @@ WiFi (native module on core 1):
 - `AppHostStart/Stop/Features/State/Clients/Ip/Ssid/Kick/Broadcast/Synced/PollEvent/ReadInput`
   - app-owned HTTP page + game WebSocket host over the hotspot (module 1.5.0+)
 
+Theme palette:
+- `AppTheme(idx)` / `AppThemeName()` / `AppThemeVersion()` / `AppThemeCount()`
+
 UI helpers:
 - `AppToast(text, duration_ms)` - themed notification overlay; blocks for the
   duration (0 = ~1.6 s, max 5 s), then redraw
@@ -188,9 +191,17 @@ u16 text = AppTheme(APP_TH_TEXT);
 const char* name = AppThemeName();
 ```
 
-Available indices: `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`,
+Available indices (v1): `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`,
 `APP_TH_TEXT`, `APP_TH_DIM`, `APP_TH_ACCENT`, `APP_TH_OK`, `APP_TH_WARN`,
 `APP_TH_ERR`, `APP_TH_SEL`, `APP_TH_HL`.
+
+Extended palette (theme API v2): `APP_TH_INPUT_BG`, `APP_TH_BORDER`,
+`APP_TH_DISABLED`, `APP_TH_DIALOG_BG`, `APP_TH_TOAST_BG`, `APP_TH_SCROLLBAR`,
+`APP_TH_SHADOW`, `APP_TH_SELECTED_TEXT`, `APP_TH_ICON`.
+
+Use `AppThemeVersion()` and `AppThemeCount()` to degrade cleanly on older
+launchers: v1 launchers report `1` / `11`, v2 report `2` / `20`. `AppTheme()`
+returns safe defaults for tokens the launcher did not publish.
 
 ## Raw TCP
 

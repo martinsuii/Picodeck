@@ -29,6 +29,39 @@ static char* Trim(char* s)
     return s;
 }
 
+// ---------------------------------------------------------------------------
+// Validation issues
+// ---------------------------------------------------------------------------
+
+static ThemeIssue g_issues[THEME_ISSUE_MAX];
+static int g_issue_n;
+static int g_parse_line;
+static char g_parse_buf[4096];
+
+static void Issue(u8 code)
+{
+    if (g_issue_n < THEME_ISSUE_MAX)
+    {
+        g_issues[g_issue_n].line = (u16)g_parse_line;
+        g_issues[g_issue_n].code = code;
+    }
+    g_issue_n++;
+}
+
+const char* ThemeIssueText(u8 code)
+{
+    switch (code)
+    {
+    case THEME_ISSUE_UNKNOWN_KEY:       return "unknown key";
+    case THEME_ISSUE_BAD_COLOR:         return "bad colour";
+    case THEME_ISSUE_BAD_ELEM:          return "bad/unsupported element";
+    case THEME_ISSUE_LIMIT:             return "too many items";
+    case THEME_ISSUE_VERSION:           return "unsupported version";
+    case THEME_ISSUE_MISSING_VERSION:   return "missing version=1";
+    default:                            return "invalid theme";
+    }
+}
+
 static int HexVal(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -98,7 +131,7 @@ static void VarSet(const char* name, u16 color)
 {
     for (int i = 0; i < g_var_n; i++)
         if (StrComp(g_vars[i].name, name) == 0) { g_vars[i].color = color; return; }
-    if (g_var_n >= THEME_VAR_MAX) return;
+    if (g_var_n >= THEME_VAR_MAX) { Issue(THEME_ISSUE_LIMIT); return; }
     CopyStr(g_vars[g_var_n].name, THEME_VAR_NAME, name);
     g_vars[g_var_n].color = color;
     g_var_n++;
@@ -110,7 +143,9 @@ static u16 ParseColor(const char* s, u16 def)
     if (*s == '$')
     {
         u16 v;
-        return VarGet(s + 1, &v) ? v : def;
+        if (VarGet(s + 1, &v)) return v;
+        Issue(THEME_ISSUE_BAD_COLOR);
+        return def;
     }
 
     u16 named;
@@ -132,7 +167,7 @@ static u16 ParseColor(const char* s, u16 def)
         u32 r = (v >> 8) & 0xF, g = (v >> 4) & 0xF, b = v & 0xF;
         return RGBTO16((u8)(r * 17), (u8)(g * 17), (u8)(b * 17));
     }
-    if (n != 6 || *s != 0) return def;
+    if (n != 6 || *s != 0) { Issue(THEME_ISSUE_BAD_COLOR); return def; }
     return RGBTO16((u8)((v >> 16) & 0xFF), (u8)((v >> 8) & 0xFF), (u8)(v & 0xFF));
 }
 
@@ -357,6 +392,7 @@ static void AddElem(ThemeElem* arr, int* n, u8 type, int x, int y,
 static void ThemeDefaults(void)
 {
     memset(&g_theme, 0, sizeof(g_theme));
+    g_theme.schema_version = THEME_SCHEMA_VERSION;
 
     CopyStr(g_theme.duck[0], THEME_DUCK_LEN, "         __");
     CopyStr(g_theme.duck[1], THEME_DUCK_LEN, "   ___( o)>");
@@ -485,6 +521,9 @@ static Bool FileFlag(const char* buf, const char* want)
 static void ThemeParse(char* buf)
 {
     g_var_n = 0;
+    g_issue_n = 0;
+    g_parse_line = 0;
+    Bool have_version = False;
 
     // A theme's first "boot=" / "saver=" replaces the built-in list unless the
     // theme explicitly asks to append.
@@ -495,6 +534,7 @@ static void ThemeParse(char* buf)
     char* p = buf;
     while (*p)
     {
+        g_parse_line++;
         char* line = p;
         while (*p && *p != '\n') p++;
         if (*p == '\n') { *p = 0; p++; }
@@ -504,7 +544,7 @@ static void ThemeParse(char* buf)
 
         char* eq = line;
         while (*eq && *eq != '=') eq++;
-        if (*eq != '=') continue;
+        if (*eq != '=') { Issue(THEME_ISSUE_UNKNOWN_KEY); continue; }
         *eq = 0;
         char* key = Trim(line);
         char* raw = eq + 1;
@@ -525,7 +565,21 @@ static void ThemeParse(char* buf)
             }
         }
 
-        if      (StrComp(key, "bg") == 0)         g_theme.bg_color = ParseColor(val, g_theme.bg_color);
+        if      (StrComp(key, "version") == 0)
+        {
+            CopyStr(g_theme.meta_version, sizeof(g_theme.meta_version), val);
+            have_version = True;
+            int v = ParseInt(val);
+            g_theme.schema_version = (u8)(v < 0 ? 0 : v);
+            if (v != THEME_SCHEMA_VERSION) Issue(THEME_ISSUE_VERSION);
+        }
+        else if (StrComp(key, "name") == 0) CopyStr(g_theme.meta_name, sizeof(g_theme.meta_name), val);
+        else if (StrComp(key, "author") == 0) CopyStr(g_theme.meta_author, sizeof(g_theme.meta_author), val);
+        else if (StrComp(key, "description") == 0) CopyStr(g_theme.meta_desc, sizeof(g_theme.meta_desc), val);
+        else if (StrComp(key, "tags") == 0) CopyStr(g_theme.meta_tags, sizeof(g_theme.meta_tags), val);
+        else if (StrComp(key, "min_launcher") == 0) CopyStr(g_theme.meta_min_launcher, sizeof(g_theme.meta_min_launcher), val);
+        else if (StrComp(key, "preview") == 0) CopyStr(g_theme.meta_preview, sizeof(g_theme.meta_preview), val);
+        else if (StrComp(key, "bg") == 0)         g_theme.bg_color = ParseColor(val, g_theme.bg_color);
         else if (StrComp(key, "duck_color") == 0) g_theme.duck_color = ParseColor(val, g_theme.duck_color);
         else if (StrComp(key, "menu_bg") == 0)    g_theme.menu_bg = ParseColor(val, g_theme.menu_bg);
         else if (StrComp(key, "menu_title") == 0) g_theme.menu_title = ParseColor(val, g_theme.menu_title);
@@ -573,17 +627,25 @@ static void ThemeParse(char* buf)
         {
             if (!boot_started) { boot_started = True; if (!boot_append) g_theme.boot_n = 0; }
             ThemeElem e;
-            if (ParseElem(val, &e) && g_theme.boot_n < THEME_MAX_ELEMS)
-                g_theme.boot[g_theme.boot_n++] = e;
+            if (!ParseElem(val, &e)) Issue(THEME_ISSUE_BAD_ELEM);
+            else if (g_theme.boot_n < THEME_MAX_ELEMS) g_theme.boot[g_theme.boot_n++] = e;
+            else Issue(THEME_ISSUE_LIMIT);
         }
         else if (StrComp(key, "saver") == 0)
         {
             if (!saver_started) { saver_started = True; if (!saver_append) g_theme.saver_n = 0; }
             ThemeElem e;
-            if (ParseElem(val, &e) && g_theme.saver_n < THEME_MAX_ELEMS)
-                g_theme.saver[g_theme.saver_n++] = e;
+            if (!ParseElem(val, &e)) Issue(THEME_ISSUE_BAD_ELEM);
+            else if (g_theme.saver_n < THEME_MAX_ELEMS) g_theme.saver[g_theme.saver_n++] = e;
+            else Issue(THEME_ISSUE_LIMIT);
         }
+        else if (StrComp(key, "boot_append") == 0 || StrComp(key, "saver_append") == 0)
+        {
+            // Read by FileFlag() before parsing.
+        }
+        else Issue(THEME_ISSUE_UNKNOWN_KEY);
     }
+    if (!have_version) { g_parse_line = 0; Issue(THEME_ISSUE_MISSING_VERSION); }
     ThemeRecompute();
 }
 
@@ -607,12 +669,11 @@ static void ThemeLoadByName(const char* name)
     FileInit(&f);
     if (!FileOpen(&f, path)) return;
 
-    static char buf[4096];
-    u32 rd = FileRead(&f, buf, sizeof(buf) - 1);
+    u32 rd = FileRead(&f, g_parse_buf, sizeof(g_parse_buf) - 1);
     FileClose(&f);
-    buf[rd] = 0;
+    g_parse_buf[rd] = 0;
 
-    ThemeParse(buf);
+    ThemeParse(g_parse_buf);
 }
 
 static void ThemeReadActive(void)
@@ -640,6 +701,38 @@ void ThemeLoad(void)
 
     ThemeReadActive();
     if (g_active[0]) ThemeLoadByName(g_active);
+}
+
+static int IssueCopy(ThemeIssue* out, int max)
+{
+    int n = g_issue_n;
+    if (out && max > 0)
+    {
+        int c = n < max ? n : max;
+        if (c > THEME_ISSUE_MAX) c = THEME_ISSUE_MAX;
+        for (int i = 0; i < c; i++) out[i] = g_issues[i];
+    }
+    return n;
+}
+
+int ThemeGetIssues(ThemeIssue* out, int max)
+{
+    return IssueCopy(out, max);
+}
+
+int ThemeValidate(const char* text, ThemeIssue* out, int max)
+{
+    if (!text) text = "";
+    int len = (int)StrLen(text);
+    if (len > (int)sizeof(g_parse_buf) - 1) len = (int)sizeof(g_parse_buf) - 1;
+    memcpy(g_parse_buf, text, (u32)len);
+    g_parse_buf[len] = 0;
+
+    ThemeDefaults();
+    ThemeParse(g_parse_buf);
+    int count = IssueCopy(out, max);
+    ThemeLoad();
+    return count;
 }
 
 int ThemeList(char names[][THEME_NAME_LEN], int max)
@@ -673,8 +766,14 @@ int ThemeList(char names[][THEME_NAME_LEN], int max)
                 (info.name[5]=='E'||info.name[5]=='e')) continue;   // skip active.cfg
 
             int n = (nl < THEME_NAME_LEN - 1) ? nl : THEME_NAME_LEN - 1;
-            memcpy(names[count], info.name, n);
-            names[count][n] = 0;
+            char name[THEME_NAME_LEN];
+            memcpy(name, info.name, n);
+            name[n] = 0;
+            Bool dup = False;
+            for (int i = 0; i < count; i++)
+                if (StrEqI(names[i], name)) { dup = True; break; }
+            if (dup) continue;
+            CopyStr(names[count], THEME_NAME_LEN, name);
             count++;
         }
         FindClose(&find);

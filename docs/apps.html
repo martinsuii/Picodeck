@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.8</span>
+  <span class="version">v1.0.9</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.8</span></div>
+      <div>PicoDeck <span>v1.0.9</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -241,11 +241,16 @@ u16 text  = AppTheme(APP_TH_TEXT);
 u16 acc   = AppTheme(APP_TH_ACCENT);
 const char* name = AppThemeName();
 </code></pre>
-<p>Indices: <code>APP_TH_BG</code>, <code>APP_TH_PANEL</code>, <code>APP_TH_TITLE</code>, <code>APP_TH_TEXT</code>,
+<p>Indices (v1): <code>APP_TH_BG</code>, <code>APP_TH_PANEL</code>, <code>APP_TH_TITLE</code>, <code>APP_TH_TEXT</code>,
 <code>APP_TH_DIM</code>, <code>APP_TH_ACCENT</code>, <code>APP_TH_OK</code>, <code>APP_TH_WARN</code>, <code>APP_TH_ERR</code>,
 <code>APP_TH_SEL</code>, <code>APP_TH_HL</code>.</p>
-<p>The launcher passes its active theme colours in the app handoff. If no palette
-is present the SDK returns sensible defaults.</p>
+<p>Extended tokens (theme API v2): <code>APP_TH_INPUT_BG</code>, <code>APP_TH_BORDER</code>,
+<code>APP_TH_DISABLED</code>, <code>APP_TH_DIALOG_BG</code>, <code>APP_TH_TOAST_BG</code>, <code>APP_TH_SCROLLBAR</code>,
+<code>APP_TH_SHADOW</code>, <code>APP_TH_SELECTED_TEXT</code>, <code>APP_TH_ICON</code>.</p>
+<p>The launcher passes its active theme colours in the app handoff. Check
+<code>AppThemeVersion()</code> / <code>AppThemeCount()</code> to degrade cleanly on older launchers
+(v1 = 11 tokens, v2 = 20 tokens); <code>AppTheme()</code> returns safe defaults for any
+token the launcher did not publish.</p>
 <h3 id="open-with-app">Open with app<a class="headerlink" href="#open-with-app" title="Permanent link"></a></h3>
 <p>Declare the extensions in <code>app.ini</code>:</p>
 <pre><code class="language-ini">open=txt,md
@@ -449,7 +454,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.8</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.9</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

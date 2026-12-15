@@ -123,7 +123,9 @@ async function listThemes(source) {
     roots = [path.join(root, 'themes'), path.join(root, 'Themes')];
   }
 
-  const names = new Set();
+  // Deduplicate case-insensitively: /themes and /Themes are the same folder
+  // on the PicoPad's FAT card and on case-insensitive desktop filesystems.
+  const names = new Map();
   for (const d of roots) {
     let entries;
     try {
@@ -134,7 +136,8 @@ async function listThemes(source) {
     for (const ent of entries) {
       if (!ent.isFile()) continue;
       if (!/\.(thm|ini)$/i.test(ent.name)) continue;
-      names.add(ent.name);
+      const key = ent.name.toLowerCase();
+      if (!names.has(key)) names.set(key, ent.name);
     }
   }
 
@@ -150,17 +153,26 @@ async function listThemes(source) {
     }
   }
 
+  const namesSorted = [...names.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  );
   return {
     source: dir ? 'repo' : 'sd',
     active,
-    themes: [...names].sort().map((name) => {
+    themes: namesSorted.map((name) => {
       let file = null;
       for (const d of roots) {
         const p = path.join(d, name);
         if (fs.existsSync(p)) file = p;
       }
       const st = file ? fs.statSync(file) : null;
-      return { name, size: st ? st.size : 0, mtime: st ? st.mtimeMs : 0 };
+      let meta = null;
+      try {
+        if (file) meta = theme.parse(fs.readFileSync(file, 'utf8')).meta;
+      } catch {
+        /* metadata is optional */
+      }
+      return { name, size: st ? st.size : 0, mtime: st ? st.mtimeMs : 0, meta };
     }),
   };
 }
@@ -455,6 +467,22 @@ async function api(req, res, url) {
     try {
       const body = await readJson(req, 1024 * 1024);
       return sendJson(res, 200, { theme: theme.parse(String(body.text ?? '')) });
+    } catch (e) {
+      return error(res, 400, e.message);
+    }
+  }
+
+  if (p === '/api/themes/validate' && req.method === 'POST') {
+    try {
+      const body = await readJson(req, 1024 * 1024);
+      const v = theme.validate(String(body.text ?? ''));
+      return sendJson(res, 200, {
+        ok: v.ok,
+        schema: v.schema,
+        meta: v.meta,
+        issues: v.issues,
+        warnings: v.warnings,
+      });
     } catch (e) {
       return error(res, 400, e.message);
     }

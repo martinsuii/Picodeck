@@ -234,6 +234,12 @@ writes flush explicitly, credential/crash writes verify results, and Mount SD
 runs a write test before exposing the card. It also reports a full,
 write-protected or damaged card instead of failing silently.
 
+**1.0.9** adds theme schema `version=1` with line-numbered validation
+(`ThemeValidate()` and `/api/themes/validate`), rich theme metadata (`name`,
+`author`, `description`, `tags`, `min_launcher`, `preview`), the extended app
+theme palette v2 (`AppThemeVersion()`/`AppThemeCount()`), and deduplicates
+themes when `/themes` and `/Themes` resolve to the same FAT folder.
+
 **1.0.8** adds the saved-network manager (connect/forget/reorder), mDNS
 `picopad.local` in WiFi module 1.6.0, `AppToast`/`AppFilePicker` app SDK
 helpers and the companion update check (companion 1.2.0).

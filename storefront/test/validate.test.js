@@ -116,6 +116,24 @@ test('parseTheme accepts a small theme and extracts its name', () => {
   assert.deepEqual(info.files, []);
 });
 
+test('parseTheme extracts rich metadata and rejects unsupported versions', () => {
+  const info = validate.parseTheme(Buffer.from([
+    'version=1', 'name=Neon', 'author=PicoDeck', 'description=Cyber palette',
+    'tags=neon, dark', 'min_launcher=1.0.8', 'preview=Neon preview',
+    'bg=000000', 'menu_bg=000000',
+  ].join('\n')));
+  assert.equal(info.version, '1');
+  assert.equal(info.author, 'PicoDeck');
+  assert.equal(info.description, 'Cyber palette');
+  assert.deepEqual(info.tags, ['neon', 'dark']);
+  assert.equal(info.min_launcher, '1.0.8');
+  assert.equal(info.preview, 'Neon preview');
+  assert.throws(
+    () => validate.parseTheme(Buffer.from('version=2\nbg=000000\nmenu_bg=000000\n')),
+    /Unsupported theme version/
+  );
+});
+
 test('parseTheme rejects invalid UTF-8', () => {
   assert.throws(
     () => validate.parseTheme(Buffer.from([0x6e, 0x3d, 0x31, 0x0a, 0xff, 0xfe])),

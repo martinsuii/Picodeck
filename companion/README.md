@@ -180,7 +180,8 @@ up to 8192 bytes. Keep theme text under 4 KB.
 The Themes tab can read themes from the card or from the bundled examples.
 Editing writes straight to the card; **Set active** writes
 `themes/active.cfg`. The preview uses the launcher's 8×8 font and the same
-parser as the firmware.
+parser as the firmware, shows theme metadata (name, author, version, tags,
+preview) in the list, and reports validation warnings with line numbers.
 
 **Send to device** streams the current editor text over the active link using
 `THEME PUT`, so a theme can be changed without removing the SD card. The

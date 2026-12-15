@@ -38,6 +38,8 @@
 //                               replace (0, default) or append to (1) the
 //                               built-in element list; may appear anywhere
 //                               in the file
+//     version=1                 schema version (missing -> warning)
+//     name/author/description/tags/min_launcher/preview  metadata
 //     set <name>=RRGGBB         define a colour variable
 //
 //   Element lines (drawn in file order):
@@ -81,6 +83,7 @@
 extern "C" {
 #endif
 
+#define THEME_SCHEMA_VERSION 1
 #define THEME_DUCK_LINES  4
 #define THEME_DUCK_LEN    48
 #define THEME_TEXT_LEN    64
@@ -117,6 +120,17 @@ typedef struct {
 } ThemeElem;
 
 typedef struct {
+    // Theme file metadata (version=1, name=, author=, description=, tags=,
+    // min_launcher=, preview=). Empty when not declared.
+    u8   schema_version;
+    char meta_name[THEME_TITLE_LEN];
+    char meta_author[24];
+    char meta_desc[80];
+    char meta_tags[48];
+    char meta_version[12];
+    char meta_min_launcher[12];
+    char meta_preview[48];
+
     char duck[THEME_DUCK_LINES][THEME_DUCK_LEN];
     int  duck_w;
     u16  duck_color;
@@ -188,6 +202,21 @@ typedef struct {
 #define THEME_MAX_FILES 16
 #define THEME_NAME_LEN  16
 
+// Validation issue codes returned by ThemeValidate() / ThemeGetIssues().
+#define THEME_ISSUE_MAX 16
+enum {
+    THEME_ISSUE_UNKNOWN_KEY = 1,
+    THEME_ISSUE_BAD_COLOR,
+    THEME_ISSUE_BAD_ELEM,
+    THEME_ISSUE_LIMIT,
+    THEME_ISSUE_VERSION,
+    THEME_ISSUE_MISSING_VERSION,
+};
+typedef struct {
+    u16 line;       // 1-based source line (0 = file-level)
+    u8  code;       // THEME_ISSUE_*
+} ThemeIssue;
+
 extern Theme g_theme;
 
 // Load the theme selected in /themes/active.cfg, or defaults if none.
@@ -201,6 +230,18 @@ void ThemeSetActive(const char* name);
 
 // Currently selected theme filename ("" = default).
 const char* ThemeActiveName(void);
+
+// Validate theme text (v1 schema) without keeping it active. Fills up to max
+// issues and returns the total issue count. Unknown keys, bad colours and
+// bad/unsupported elements are reported with 1-based line numbers instead of
+// being silently ignored.
+int ThemeValidate(const char* text, ThemeIssue* out, int max);
+
+// Issues found while loading the active theme.
+int ThemeGetIssues(ThemeIssue* out, int max);
+
+// Short human-readable issue code name.
+const char* ThemeIssueText(u8 code);
 
 // Draw one element / a whole element list with the given context.
 void ThemeDrawElem(const ThemeElem* e, const ThemeDrawCtx* c);

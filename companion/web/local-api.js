@@ -447,13 +447,21 @@
       const source = q.get('source') || 'sd';
       if (source === 'repo') {
         const files = await call('assetList', { dir: 'themes' });
-        return jsonResponse({
-          source: 'repo',
-          active: null,
-          themes: files
+        const themes = await Promise.all(
+          files
             .filter((f) => /\.(thm|ini)$/i.test(f.name))
-            .sort((a, b) => a.name.localeCompare(b.name)),
-        });
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map(async (f) => {
+              let meta = null;
+              try {
+                meta = window.PicoTheme.parse(await call('assetText', { path: `themes/${f.name}` })).meta;
+              } catch {
+                /* metadata is optional */
+              }
+              return { name: f.name, size: 0, mtime: 0, meta };
+            })
+        );
+        return jsonResponse({ source: 'repo', active: null, themes });
       }
       if (!cfg.sdUri) return jsonResponse({ source: 'sd', themes: [], active: null });
       const dir = await themesRel();
@@ -464,10 +472,20 @@
       } catch {
         /* no active theme */
       }
-      const themes = entries
-        .filter((e) => !e.dir && /\.(thm|ini)$/i.test(e.name))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((e) => ({ name: e.name, size: e.size, mtime: e.mtime }));
+      const themes = await Promise.all(
+        entries
+          .filter((e) => !e.dir && /\.(thm|ini)$/i.test(e.name))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(async (e) => {
+            let meta = null;
+            try {
+              meta = window.PicoTheme.parse(await sdReadText(`${dir}/${e.name}`)).meta;
+            } catch {
+              /* metadata is optional */
+            }
+            return { name: e.name, size: e.size, mtime: e.mtime, meta };
+          })
+      );
       return jsonResponse({ source: 'sd', active, themes });
     }
 
@@ -509,6 +527,18 @@
     if (p === '/api/themes/parse') {
       const body = await readBodyJson(init);
       return jsonResponse({ theme: window.PicoTheme.parse(String(body.text == null ? '' : body.text)) });
+    }
+
+    if (p === '/api/themes/validate') {
+      const body = await readBodyJson(init);
+      const v = window.PicoTheme.validate(String(body.text == null ? '' : body.text));
+      return jsonResponse({
+        ok: v.ok,
+        schema: v.schema,
+        meta: v.meta,
+        issues: v.issues,
+        warnings: v.warnings,
+      });
     }
 
     // --- updates ----------------------------------------------------------

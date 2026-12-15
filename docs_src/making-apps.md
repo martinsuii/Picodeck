@@ -178,12 +178,18 @@ u16 acc   = AppTheme(APP_TH_ACCENT);
 const char* name = AppThemeName();
 ```
 
-Indices: `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`, `APP_TH_TEXT`,
+Indices (v1): `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`, `APP_TH_TEXT`,
 `APP_TH_DIM`, `APP_TH_ACCENT`, `APP_TH_OK`, `APP_TH_WARN`, `APP_TH_ERR`,
 `APP_TH_SEL`, `APP_TH_HL`.
 
-The launcher passes its active theme colours in the app handoff. If no palette
-is present the SDK returns sensible defaults.
+Extended tokens (theme API v2): `APP_TH_INPUT_BG`, `APP_TH_BORDER`,
+`APP_TH_DISABLED`, `APP_TH_DIALOG_BG`, `APP_TH_TOAST_BG`, `APP_TH_SCROLLBAR`,
+`APP_TH_SHADOW`, `APP_TH_SELECTED_TEXT`, `APP_TH_ICON`.
+
+The launcher passes its active theme colours in the app handoff. Check
+`AppThemeVersion()` / `AppThemeCount()` to degrade cleanly on older launchers
+(v1 = 11 tokens, v2 = 20 tokens); `AppTheme()` returns safe defaults for any
+token the launcher did not publish.
 
 ### Open with app
 

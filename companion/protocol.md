@@ -346,6 +346,7 @@ The local server exposes JSON endpoints under `/api` for the browser UI:
 | `GET/PUT /api/themes/file?source=&name=` | read/write a theme |
 | `POST /api/themes/active` | set the active theme |
 | `POST /api/themes/parse` | parse theme text |
+| `POST /api/themes/validate` | validate theme text (metadata, line-numbered issues) |
 | `POST /api/uf2/inspect` | validate a UF2 body |
 | `POST /api/uf2/stage` | write `update.uf2` to the card |
 | `GET /api/uf2/local` | latest build artifact, when present |

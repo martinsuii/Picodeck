@@ -47,6 +47,10 @@ const char* AppArgPath(void);
 // when the launcher did not provide a palette.
 uint16_t    AppTheme(int idx);
 const char* AppThemeName(void);
+// Palette handoff version/count published by the launcher (1/11 on old
+// launchers, 2/20 with the extended tokens). Use to degrade cleanly.
+uint32_t    AppThemeVersion(void);
+int         AppThemeCount(void);
 
 // --- per-app config and data (/apps/<id>/...) ------------------------------
 // Returns length on success, -1 on error.

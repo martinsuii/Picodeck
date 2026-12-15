@@ -564,10 +564,20 @@ async function loadThemes() {
   for (const t of res.themes) {
     const item = document.createElement('div');
     item.className = 'theme-item' + (t.name === state.activeTheme ? ' active' : '');
+    const m = t.meta || {};
+    const title = m.name && m.name !== t.name
+      ? `${esc(m.name)} <small class="muted">${esc(t.name)}</small>`
+      : esc(t.name);
+    const bits = [fmtSize(t.size), fmtTime(t.mtime)];
+    if (m.author) bits.push(`by ${m.author}`);
+    if (m.version) bits.push(`v${m.version}`);
+    const tagBits = Array.isArray(m.tags) && m.tags.length ? m.tags.map((x) => `#${x}`).join(' ') : '';
+    const desc = m.preview || m.description || '';
     item.innerHTML = `
       <div>
-        <div class="name">${esc(t.name)}</div>
-        <div class="meta">${fmtSize(t.size)} · ${fmtTime(t.mtime)}</div>
+        <div class="name">${title}</div>
+        <div class="meta">${esc(bits.join(' · '))}</div>
+        ${desc || tagBits ? `<div class="meta">${esc([desc, tagBits].filter(Boolean).join(' · ').slice(0, 140))}</div>` : ''}
       </div>
       ${t.name === state.activeTheme ? '<span class="badge">active</span>' : '<span class="badge off">—</span>'}
     `;
@@ -619,7 +629,8 @@ function updatePreview() {
       state.preview.setTheme(parsed.theme);
       const w = $('#previewWarn');
       if (parsed.theme.warnings.length) {
-        w.textContent = parsed.theme.warnings[0];
+        const ws = parsed.theme.warnings;
+        w.textContent = ws.slice(0, 3).join(' · ') + (ws.length > 3 ? ` (+${ws.length - 3} more)` : '');
         w.className = 'warn small';
       } else {
         w.textContent = '';
@@ -710,8 +721,17 @@ $('#thNew').addEventListener('click', async () => {
   if (!name) name = prompt('New theme file name', 'mytheme.thm') || '';
   if (!name) return;
   if (!/\.(thm|ini)$/i.test(name)) name += '.thm';
+  const displayName = name.replace(/\.(thm|ini)$/i, '');
   const template = [
     `# ${name}`,
+    'version=1',
+    `name=${displayName}`,
+    'author=',
+    'description=New PicoDeck theme',
+    'tags=custom',
+    'min_launcher=1.0.9',
+    'preview=New theme preview',
+    '',
     'set accent=FFD23F',
     'set okc=00FF00',
     'set dim=808080',
