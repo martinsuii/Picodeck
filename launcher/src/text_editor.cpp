@@ -92,7 +92,7 @@ static void TedRender(const char* name, int top, int sel)
     strcpy(b, ""); DecNum(num, sel + 1, 0); strcat(b, num);
     strcat(b, "/"); DecNum(num, g_ted_count, 0); strcat(b, num);
     DrawText(b, 6, 226, COL_LTGRAY);
-    DrawText("A:Edit Y:New  X:Save+Exit", WIDTH - 25 * FONTW - 6, 226,
+    DrawText("A:Edit Y:New X:Save", WIDTH - 25 * FONTW - 6, 226,
              COL_LTGRAY);
     DispUpdate();
 }
@@ -152,7 +152,7 @@ void TextEditorRun(const char* name, const char* path)
 
         case KEY_X:
         {
-            DrawTextBg("Save? A:Yes  X:No", 6, 226, COL_YELLOW, COL_BLACK);
+            DrawTextBg("Save? A:Yes X:No", 6, 226, COL_YELLOW, COL_BLACK);
             DispUpdate();
             while (1)
             {

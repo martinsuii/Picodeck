@@ -218,8 +218,8 @@ static void DrawReport(const char* path, const Uf2Report* r)
 
     if (!r->valid)
     {
-        DrawText("Not a UF2 file.", UI_X, 80, g_theme.err_color);
-        DrawText("A: another    X: back", UI_X, UI_FOOT_Y,
+        DrawText("Not UF2 file.", UI_X, 80, g_theme.err_color);
+        DrawText("A:another  X:back", UI_X, UI_FOOT_Y,
                  g_theme.menu_dim);
         DispUpdate();
         return;
@@ -259,7 +259,7 @@ static void DrawReport(const char* path, const Uf2Report* r)
     DrawLine(y, "Status:", status_ok ? "OK" : "CHECK",
              status_ok ? g_theme.ok_color : g_theme.err_color);
 
-    DrawText("A: another    X: back", UI_X, UI_FOOT_Y,
+    DrawText("A:another  X:back", UI_X, UI_FOOT_Y,
              g_theme.menu_dim);
     DispUpdate();
 }
@@ -267,8 +267,8 @@ static void DrawReport(const char* path, const Uf2Report* r)
 static void DrawNoCard(void)
 {
     Frame("UF2 Inspector");
-    DrawText("SD card not found.", UI_X, 80, g_theme.err_color);
-    DrawText("X: back", UI_X, UI_FOOT_Y, g_theme.menu_dim);
+    DrawText("SD not found.", UI_X, 80, g_theme.err_color);
+    DrawText("X:back", UI_X, UI_FOOT_Y, g_theme.menu_dim);
     DispUpdate();
 }
 

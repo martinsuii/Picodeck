@@ -17,6 +17,7 @@
 #include "file_manager.h"
 #include "fun_apps.h"
 #include "native_wifi.h"
+#include "proxy.h"
 #include "gpio_app.h"
 #include "image_viewer.h"
 #include "midi_pad.h"
@@ -263,8 +264,8 @@ void RunGame(void)
         DrawClearCol(g_theme.menu_bg);
         DrawCenteredText2("WiFi module", 60, g_theme.menu_title);
         DrawCenteredText("No game flashed.", 100, g_theme.menu_text);
-        DrawCenteredText("Load a game to replace it.", 120, g_theme.menu_dim);
-        DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
+        DrawCenteredText("Load game here.", 120, g_theme.menu_dim);
+        DrawCenteredText("X:back", 200, g_theme.menu_dim);
         DispUpdate();
         KeyWaitNoPressed();
         while (KeyGet() != KEY_X) WaitMs(50);
@@ -333,7 +334,7 @@ static void ShowStub(const char* title, const char* milestone)
     DrawCenteredText("Not implemented yet", 80, g_theme.menu_text);
     DrawCenteredText("Coming in milestone:", 100, g_theme.menu_dim);
     DrawCenteredText(milestone, 120, g_theme.menu_text);
-    DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
+    DrawCenteredText("X:back", 200, g_theme.menu_dim);
     DispUpdate();
 
     // Wait for KEY_X
@@ -535,7 +536,7 @@ static void RenderMenu(int selected, Bool game_valid)
             if (has_loader && has_app) {
                 DrawText("App: PicoLibSDK", 20, fy, g_theme.ok_color);
             } else if (has_loader) {
-                DrawText("Loader: PicoLibSDK (no app)", 20, fy, g_theme.accent_color);
+                DrawText("Loader: PicoLibSDK", 20, fy, g_theme.accent_color);
             } else {
                 char name[32];
                 if (PicoDeckReadName(name, sizeof(name))) {
@@ -544,7 +545,7 @@ static void RenderMenu(int selected, Bool game_valid)
                     strcat(buf, name);
                     DrawText(buf, 20, fy, g_theme.ok_color);
                 } else {
-                    DrawText("Game OK (unknown name)", 20, fy, g_theme.ok_color);
+                    DrawText("Game OK", 20, fy, g_theme.ok_color);
                 }
             }
         } else {
@@ -946,9 +947,9 @@ static void MenuCheckLowBattery(void)
     DrawText(buf, (WIDTH - (int)StrLen(buf) * FONTW) / 2, 110,
              g_theme.menu_text);
 
-    DrawText("Please charge the PicoPad.",
+    DrawText("charge PicoPad.",
              (WIDTH - 26 * FONTW) / 2, 145, g_theme.menu_text);
-    DrawText("Press any button", (WIDTH - 16 * FONTW) / 2, 205,
+    DrawText("Any key", (WIDTH - 16 * FONTW) / 2, 205,
              g_theme.menu_dim);
     DispUpdate();
 
@@ -1025,10 +1026,10 @@ static void TutorialPage(int page)
         "You're all set",
     };
     static const char* const lines[][3] = {
-        { "Your SD card is set up.", "This quick tour shows what", "each folder is for." },
-        { "Custom apps live in Apps.", "Install them in APPS >", "App Store > From SD card." },
-        { "MakeCode Arcade games go in", "Arcade. Use LOAD from SD to", "flash one, then PLAY." },
-        { "Themes are .thm files.", "Choose one in", "SETTINGS > Themes." },
+        { "Your SD is set up.", "This quick tour shows what", "each folder is for." },
+        { "Custom apps live in Apps.", "Install them in APPS >", "App Store>From SD." },
+        { "MakeCode Arcade games go in", "Arcade. LOAD SD to", "flash one, then PLAY." },
+        { "Themes are .thm files.", "Pick one in", "SETTINGS>Themes." },
         { "Backups holds game backups.", "Conf holds updates and", "configuration files." },
         { "Delete FRESH.TXT to skip", "this tour next time.", "Have fun!" },
     };
@@ -1049,7 +1050,7 @@ static void TutorialPage(int page)
     DecNum(pbuf + StrLen(pbuf), (u32)n, 0);
     DrawText(pbuf, 24, 196, g_theme.menu_dim);
 
-    DrawText("A: next    X: skip", 24, 220, g_theme.menu_dim);
+    DrawText("A:next  X:skip", 24, 220, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -1117,14 +1118,14 @@ void MenuRun(void)
     if (!DiskValid())
     {
         DrawClearCol(g_theme.menu_bg);
-        DrawCenteredText2("No SD card", 44, g_theme.warn_color);
+        DrawCenteredText2("No SD", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
         DrawCenteredText("or carry on without it.", 100, g_theme.menu_text);
-        DrawCenteredText("Insert a card and restart,", 122, g_theme.menu_dim);
+        DrawCenteredText("Insert SD or restart,", 122, g_theme.menu_dim);
         DrawCenteredText("without it.", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi and tools still work.", 168, g_theme.menu_text);
-        DrawCenteredText("Press any button", 210, g_theme.menu_dim);
+        DrawCenteredText("WiFi/tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("Any key", 210, g_theme.menu_dim);
         DispUpdate();
 
         u32 start = Millis();
@@ -1142,8 +1143,10 @@ void MenuRun(void)
 
     // Start the native WiFi module (no-op when not installed) and seed it
     // from /wifi.cfg. Retried on the status tick if the radio is still loading.
+    ProxyLoad();
     NativeWifiStart();
     if (NativeWifiFailed()) WifiBsodShow();
+    ProxyApplyToModule();
     NativeWifiSeedFromSd();
 
     // Present as a USB CDC device so the desktop/Android companion can
@@ -1178,6 +1181,7 @@ void MenuRun(void)
             t_status = now;
             NativeWifiPublishBattery();
             if (!wifi_seeded && NativeWifiReady()) {
+                ProxyApplyToModule();
                 NativeWifiSeedFromSd();
                 wifi_seeded = True;
             }
@@ -1283,8 +1287,8 @@ void MenuRun(void)
                     {
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Invalid UF2", 60, 30, g_theme.err_color);
-                        DrawText("File is not a valid UF2 image", 10, 90, g_theme.menu_text);
-                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
+                        DrawText("Invalid UF2 image", 10, 90, g_theme.menu_text);
+                        DrawText("X:back", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                         need_redraw = True;
@@ -1316,10 +1320,10 @@ void MenuRun(void)
                         // If we get here, flash failed — show error
                         const char* err;
                         switch (fr) {
-                        case FLASH_ERR_OPEN:        err = "Cannot open UF2"; break;
+                        case FLASH_ERR_OPEN:        err = "Can't open UF2"; break;
                         case FLASH_ERR_INVALID:     err = "Invalid UF2 data"; break;
                         case FLASH_ERR_TOO_BIG:     err = "Image too big"; break;
-                        case FLASH_ERR_PROTECTED:   err = "Overlaps protected region"; break;
+                        case FLASH_ERR_PROTECTED:   err = "Overlaps protected"; break;
                         case FLASH_ERR_WRITE:       err = "Flash write failed"; break;
                         case FLASH_ERR_INTERRUPTED: err = "Cancelled by user"; break;
                         default:                    err = "Unknown error"; break;
@@ -1327,7 +1331,7 @@ void MenuRun(void)
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Error", 110, 30, g_theme.err_color);
                         DrawText(err, 10, 90, g_theme.menu_text);
-                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
+                        DrawText("X:back", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                     }

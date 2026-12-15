@@ -91,7 +91,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
     // Title
     char title[40];
     if (info->kind == UF2_TARGET_RAM)
-        strcpy(title, "Run from RAM");
+        strcpy(title, "Run RAM");
     else
         strcpy(title, "Flash to memory");
     int title_x = (WIDTH - (int)strlen(title) * FONTW * 2) / 2;
@@ -170,15 +170,15 @@ static void RenderDialog(const char* path, const Uf2Info* info,
     // Footer
     DrawRect(20, DLG_FOOTER_Y - 4, WIDTH - 40, 1, COL_GRAY);
     if (info->kind == UF2_TARGET_FLASH) {
-        const char* hint = "A: OK   Y: Raw   X: Cancel";
+        const char* hint = "A:OK Y:Raw X:Cancel";
         DrawText(hint, (WIDTH - (int)strlen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_LTGRAY);
     } else if (info->kind == UF2_TARGET_RAM) {
-        const char* hint = "A: OK   X: Cancel";
+        const char* hint = "A:OK  X:Cancel";
         DrawText(hint, (WIDTH - (int)strlen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_LTGRAY);
     } else {
-        const char* hint = "Unknown target — X: Cancel";
+        const char* hint = "Unknown target — X:Cancel";
         DrawText(hint, (WIDTH - (int)strlen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_RED);
     }

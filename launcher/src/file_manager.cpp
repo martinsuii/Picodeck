@@ -151,7 +151,7 @@ static void FmShowMessage(const char* l1, const char* l2)
     DrawText2("File manager", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("Press X to return", 20, FM_FOOT_Y, COL_GRAY);
+    DrawText("X:back", 20, FM_FOOT_Y, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -203,9 +203,9 @@ static Bool FmConfirmDelete(const char* name)
 {
     DrawClear();
     DrawText2("Delete", (WIDTH - 6 * FONTW * 2) / 2, 40, COL_RED);
-    DrawText("Delete this entry?", 20, 100, COL_WHITE);
+    DrawText("Delete entry?", 20, 100, COL_WHITE);
     DrawText(name, 20, 120, COL_YELLOW);
-    DrawText("A: Delete    X: Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
+    DrawText("A:Delete  X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 
     while (1)
@@ -334,7 +334,7 @@ void FileManagerRun(void)
 {
     if (!DiskAutoMount())
     {
-        FmShowMessage("SD card not found", "Insert a card and try again");
+        FmShowMessage("SD not found", "Insert SD and retry");
         return;
     }
 
@@ -353,7 +353,7 @@ void FileManagerRun(void)
         {
             if (FmLoad(g_fm_path) < 0)
             {
-                FmShowMessage("Cannot open folder", g_fm_path);
+                FmShowMessage("Can't open folder", g_fm_path);
                 FmPop(g_fm_path);
             }
             selected = 0;

@@ -111,7 +111,7 @@ static void KbRender(const char* title, const char* buf, int len,
         }
     }
 
-    DrawText("A: Select   Y: Backspace   X: Cancel", 20, 222, COL_LTGRAY);
+    DrawText("A:Pick Y:Del X:Cancel", 20, 222, COL_LTGRAY);
     DispUpdate();
 }
 

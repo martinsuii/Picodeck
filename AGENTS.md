@@ -30,6 +30,7 @@ apps_sdk/        app API, linker script, packer, examples
 companion/       Node server + web UI, desktop Electron, Android
 storefront/      pico.msuii.dev catalogue + moderation server
 scripts/         clean.sh, check_flash_budget.sh, test.sh
+tools/           picodeck_proxy.py local HTTPS proxy + proxy.ini example
 tests/           host-side Python tests (UF2, pack, flash layout)
 themes/          example themes and theme format
 esp32/           legacy ESP32 firmware (not built by the launcher)
@@ -179,8 +180,10 @@ The launcher has a hard 112 KB region and tight RAM.
   and `storefront/lib/validate.js`; keep validation/metadata behavior in sync.
 - Theme files are capped at 4095 bytes (launcher), 24 elements each, 16 colour
   variables; examples carry `version=1` plus metadata.
-- Network code is plain HTTP to the module; no TLS in firmware. The site serves
-  `/crash?d=<base64url>` as plaintext and echoes other query parameters.
+- Network code is plain HTTP to the module; no TLS in firmware. Local HTTPS
+  uses `tools/picodeck_proxy.py` + `/Conf/PROXY.CFG` (single line
+  `host|port|token`, installed from root `PROXY.PXY` via WIFI > HTTPS setup).
+  The site serves `/crash?d=<base64url>` as plaintext and echoes other params.
 
 ## Testing and releases
 

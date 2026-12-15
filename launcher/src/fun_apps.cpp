@@ -101,16 +101,16 @@ void MouseJigglerRun(void)
 
     DrawClear();
     DrawText2("Mouse Jiggler", (WIDTH - 13 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
-    DrawText("Press X to cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
 
     DrawClear();
     DrawText2("Mouse Jiggler", (WIDTH - 13 * FONTW * 2) / 2, 30, COL_YELLOW);
-    DrawText("A: Toggle jiggling", 20, 150, COL_WHITE);
-    DrawText("X: Exit", 20, 170, COL_WHITE);
+    DrawText("A:Toggle jiggling", 20, 150, COL_WHITE);
+    DrawText("X:Exit", 20, 170, COL_WHITE);
 
     while (1)
     {
@@ -180,8 +180,8 @@ void MediaRemoteRun(void)
 
     DrawClear();
     DrawText2("Media Remote", (WIDTH - 12 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
-    DrawText("Press X to cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
@@ -211,7 +211,7 @@ void MediaRemoteRun(void)
                              sel ? COL_YELLOW : COL_WHITE);
                 }
 
-                DrawText("A: Send   X: Back", 10, 226, COL_LTGRAY);
+                DrawText("A:Send  X:Back", 10, 226, COL_LTGRAY);
                 DispUpdate();
                 need_redraw = False;
             }
@@ -308,8 +308,8 @@ void KeyboardPranksRun(void)
 
     DrawClear();
     DrawText2("Keyboard Pranks", (WIDTH - 15 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
-    DrawText("Press X to cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to PC...", 20, 110, COL_LTGRAY);
+    DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
@@ -339,7 +339,7 @@ void KeyboardPranksRun(void)
                              sel ? COL_YELLOW : COL_WHITE);
                 }
 
-                DrawText("A: Fire   X: Back", 10, 226, COL_LTGRAY);
+                DrawText("A:Fire  X:Back", 10, 226, COL_LTGRAY);
                 DispUpdate();
                 need_redraw = False;
             }

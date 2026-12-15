@@ -102,7 +102,8 @@ WiFi (native module on core 1):
 - `AppWifiPresent()`, `AppWifiReady()`, `AppWifiLinkUp()`
 - `AppWifiIp()`, `AppWifiRssi()`, `AppWifiSsid()`
 - `AppWifiScan()`, `AppWifiConnect()`, `AppWifiDisconnect()`
-- `AppHttpGet(url, buf, max)` - plain HTTP only (no TLS; requires approval)
+- `AppHttpGet(url, buf, max)` - plain HTTP, or `https://` through the installed SD proxy (requires approval)
+- `AppProxyActive()`, `AppProxyHost()`, `AppProxyPort()`, `AppProxyToken()` - installed HTTPS proxy config from `/Conf/PROXY.CFG`
 - `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
 - `AppHotspotStart/Stop`, `AppHotspotState/Clients/Ip/Ssid` - AP-only SoftAP
   (module 1.4.0+, requires the network permission)

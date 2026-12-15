@@ -101,11 +101,17 @@ int  AppWifiScan(AppWifiNet* out, int max, uint32_t timeout_ms);
 void AppWifiConnect(const char* ssid, const char* pass);
 void AppWifiDisconnect(void);
 
-// Plain HTTP GET (no TLS). url must start with http://.
-// Returns body length (headers included) or a negative error.
-// Do not use HTTP and raw sockets at the same time: they share the same 4 KB
-// network scratch area.
+// HTTP GET. http:// goes direct; https:// uses the installed SD proxy when
+// active (otherwise returns an error). Returns body length (headers included)
+// or a negative error. Do not use HTTP and raw sockets at the same time: they
+// share the same 4 KB network scratch area.
 int AppHttpGet(const char* url, char* out, int max);
+
+// HTTPS proxy configured by the launcher from /Conf/PROXY.CFG.
+int         AppProxyActive(void);
+const char* AppProxyHost(void);
+int         AppProxyPort(void);
+const char* AppProxyToken(void);
 
 // --- hotspot (module >= 1.4.0) --------------------------------------------
 // Starts the module's SoftAP. The hotspot is AP-only: the station link is

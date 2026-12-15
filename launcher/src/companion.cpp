@@ -599,8 +599,8 @@ static void CmdFs(const char* args)
 
 static void CmdHelp(void)
 {
-    Reply("PING | INFO | STATUS | FS LS | FS PUT | THEME PUT");
-    Reply("APPS | THEMES | LAUNCH | REBOOT");
+    Reply("PING|INFO|STATUS|FS LS/PUT|THEME PUT");
+    Reply("APPS|THEMES|LAUNCH|REBOOT");
 }
 
 static void Dispatch(const char* line)

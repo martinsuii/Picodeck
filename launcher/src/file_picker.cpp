@@ -59,7 +59,7 @@ static void ShowMessage(const char* title, const char* line1, const char* line2)
               COL_YELLOW);
     if (line1) DrawCenteredText(line1, 90, COL_WHITE);
     if (line2) DrawCenteredText(line2, 110, COL_LTGRAY);
-    DrawCenteredText("Press X to return", 200, COL_GRAY);
+    DrawCenteredText("X:back", 200, COL_GRAY);
     DispUpdate();
 
     while (1)
@@ -352,8 +352,8 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
     if (!DiskAutoMount())
     {
         ShowMessage("LOAD from SD",
-                    "SD card not found",
-                    "Insert SD card and try again");
+                    "SD not found",
+                    "Insert SD and retry");
         return PICKER_RESULT_CANCEL;
     }
 

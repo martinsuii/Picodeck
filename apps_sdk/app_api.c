@@ -968,15 +968,76 @@ void AppWifiDisconnect(void)
 // HTTP GET
 // ---------------------------------------------------------------------------
 
+static char g_px_host[16];
+static char g_px_tok[17];
+static int  g_px_port;
+static Bool g_px_active;
+
+static void AppProxyLoad(void)
+{
+    g_px_active = False;
+    sFile f;
+    FileInit(&f);
+    if (!FileOpen(&f, "/Conf/PROXY.CFG")) return;
+    char buf[64];
+    int n = (int)FileRead(&f, buf, sizeof(buf) - 1);
+    FileClose(&f);
+    if (n <= 0) return;
+    buf[n] = 0;
+    char* p = buf;
+    int i = 0;
+    while (*p && *p != '|' && i < 15) g_px_host[i++] = *p++;
+    g_px_host[i] = 0;
+    if (*p++ != '|' || !g_px_host[0]) return;
+    g_px_port = 0;
+    int d = 0;
+    while (*p >= '0' && *p <= '9') { g_px_port = g_px_port * 10 + (*p++ - '0'); d++; }
+    if (!d || *p++ != '|' || g_px_port <= 0) return;
+    for (i = 0; i < 16; i++)
+    {
+        if (!*p || *p == '\n' || *p == '\r') return;
+        g_px_tok[i] = *p++;
+    }
+    g_px_tok[16] = 0;
+    g_px_active = True;
+}
+
+int AppProxyActive(void)
+{
+    AppProxyLoad();
+    return g_px_active ? 1 : 0;
+}
+
+const char* AppProxyHost(void)
+{
+    AppProxyLoad();
+    return g_px_active ? g_px_host : "";
+}
+
+int AppProxyPort(void)
+{
+    AppProxyLoad();
+    return g_px_active ? g_px_port : 0;
+}
+
+const char* AppProxyToken(void)
+{
+    AppProxyLoad();
+    return g_px_active ? g_px_tok : "";
+}
+
 int AppHttpGet(const char* url, char* out, int max)
 {
     wifi_shared_t* sh = Sh();
     if (!sh || !AppWifiReady() || !url || !out || max <= 0) return -1;
     if (!AppPermission(APP_PERM_NETWORK, "connect to the internet")) return -6;
 
-    if (url[0] != 'h' || url[1] != 't' || url[2] != 't' ||
-        url[3] != 'p' || url[4] != ':' || url[5] != '/' || url[6] != '/')
-        return -2;
+    Bool is_http = (url[0] == 'h' && url[1] == 't' && url[2] == 't' &&
+                    url[3] == 'p' && url[4] == ':' && url[5] == '/' && url[6] == '/');
+    Bool is_https = (url[0] == 'h' && url[1] == 't' && url[2] == 't' &&
+                     url[3] == 'p' && url[4] == 's' && url[5] == ':' &&
+                     url[6] == '/' && url[7] == '/');
+    if (!is_http && !(is_https && AppProxyActive())) return -2;
     if (StrLen(url) > WIFI_LINE_MAX - 12) return -3;
 
     char line[WIFI_LINE_MAX];

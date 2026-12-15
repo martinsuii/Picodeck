@@ -3,7 +3,7 @@
 //                    PicoDeck — main entry
 //
 //   M2: Initializes display, hands off to menu state machine.
-//   Menu provides: PLAY, LOAD from SD, USB CARD READER, SETTINGS,
+//   Menu provides: PLAY, LOAD from SD, USB reader, SETTINGS,
 //                  REBOOT TO BOOTSEL.
 //
 // ****************************************************************************

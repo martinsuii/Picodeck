@@ -62,6 +62,7 @@ SRC += src/wifi_menu.cpp
 SRC += src/debug_shell.cpp
 SRC += src/fun_apps.cpp
 SRC += src/usb_msc_screen.cpp
+SRC += src/proxy.cpp
 
 # Path to PicoLibSDK root (override via env var or set explicitly)
 ifeq ($(PICO_ROOT_PATH),)

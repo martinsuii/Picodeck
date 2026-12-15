@@ -92,7 +92,12 @@ launcher, tool box and small app computer.
   WebSocket status feed at `/ws`; file uploads still use the companion link.
   Apps can switch the same native server to their own page and game WebSocket
   with `AppHostStart` (module 1.5.1+).
-- Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
+- **HTTPS proxy:** run `tools/picodeck_proxy.py` on a PC on the same LAN; it
+  writes `PROXY.PXY`, which **SETTINGS → WIFI → HTTPS setup** installs to
+  `/Conf/PROXY.CFG`. Store/theme downloads and `https://` app GETs then go
+  through `/T/<token>/https/<host><path>` with real TLS on the PC.
+- Raw TCP for apps and a plain HTTP GET client in the module. No TLS in the
+  module itself.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
 

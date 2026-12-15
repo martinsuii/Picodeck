@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>10 min read</span>
+        <span>11 min read</span>
       </div>
     </div>
     
@@ -196,6 +196,33 @@ then choose <strong>PicoPad</strong> as the SD source. The SD tab can list folde
 upload files straight to the card. This uses the <code>FS</code> commands over the
 companion link; no SAF folder or card reader is needed. Long names are
 shortened to 8.3, and the saved name is shown after the upload.</p>
+<h3 id="https-proxy">HTTPS proxy<a class="headerlink" href="#https-proxy" title="Permanent link"></a></h3>
+<p>The PicoPad has no TLS stack. A small proxy script on a PC/phone on the same
+network provides HTTPS for the launcher stores and custom apps.</p>
+<ol>
+<li>Run the script:
+   <code>bash
+   python3 tools/picodeck_proxy.py --sd /media/you/SDCARD
+   # or: python3 tools/picodeck_proxy.py --output /some/folder</code>
+   It listens on port 8788, detects the LAN IP, generates a token, and writes
+   <code>PROXY.PXY</code> (single line: <code>host|port|token</code>) to the current directory,
+   <code>--output</code>/<code>--sd</code>, or the <code>output=</code> path in <code>proxy.ini</code>. Copy
+   <code>tools/proxy.ini.example</code> to <code>proxy.ini</code> to configure <code>allow_all</code> vs
+   <code>allow=</code> allowlist, host, port, token and output. <code>--allow-all</code> allows any
+   public HTTPS host; localhost/private targets stay blocked unless
+   <code>--allow-private</code> is set.</li>
+<li>Put the SD card in the PicoPad and connect WiFi.</li>
+<li><strong>SETTINGS → WIFI → HTTPS setup</strong> finds <code>PROXY.PXY</code>, validates it, pings
+   <code>/T/&lt;token&gt;/ping</code>, asks to install, writes <code>/Conf/PROXY.CFG</code>, verifies it,
+   and deletes the root <code>PROXY.PXY</code>. <strong>Y</strong> removes an installed proxy.</li>
+<li>While active, <code>http://pico.msuii.dev/...</code> requests and app <code>https://</code> GETs
+   are sent through the proxy. The script's console shows connected devices
+   (IP, request count, bytes, last URL), and <code>GET /T/&lt;token&gt;/status</code> returns
+   the same table. Disable periodic updates with <code>status_interval=0</code>.</li>
+</ol>
+<p>The LAN hop from PicoPad to PC is plain HTTP (the token authenticates it); the
+PC-to-internet hop is verified HTTPS. The proxy must stay running on a machine
+reachable from the PicoPad.</p>
 <h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link"></a></h3>
 <ul>
 <li>The launcher keeps the module running when you launch an app.</li>
@@ -430,6 +457,7 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 <li><a href="#install-reinstall">Install / reinstall</a></li>
 <li><a href="#connect">Connect</a></li>
 <li><a href="#companion-uploads-without-a-card-reader">Companion uploads without a card reader</a></li>
+<li><a href="#https-proxy">HTTPS proxy</a></li>
 <li><a href="#notes">Notes</a></li>
 </ul>
 </li>

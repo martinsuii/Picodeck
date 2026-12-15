@@ -63,13 +63,13 @@ static void DevRender(Bool enabled, const char* note)
     DrawText("Marker:", 16, 80, g_theme.menu_dim);
     DrawText("/Conf/dev.txt", 90, 80, g_theme.menu_text);
 
-    DrawText("While this is on, SETTINGS", 16, 112, g_theme.menu_text);
-    DrawText("shows the Credential manager.", 16, 126, g_theme.menu_text);
-    DrawText("Turn it off again to hide it.", 16, 140, g_theme.menu_text);
+    DrawText("While is on, SETTINGS", 16, 112, g_theme.menu_text);
+    DrawText("shows Credentials.", 16, 126, g_theme.menu_text);
+    DrawText("Turn off to hide.", 16, 140, g_theme.menu_text);
 
     if (note) DrawText(note, 16, 168, g_theme.menu_dim);
 
-    DrawText("A: toggle   X: back", 10, 224, g_theme.menu_dim);
+    DrawText("A:toggle  X:back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -80,9 +80,9 @@ void DevMenuRun(void)
         DrawClearCol(g_theme.menu_bg);
         DrawText2("DEVELOPER MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
                   g_theme.menu_title);
-        DrawText("SD card not found.", 16, 100, g_theme.menu_text);
-        DrawText("Insert a card and try again.", 16, 120, g_theme.menu_dim);
-        DrawText("X: back", 10, 224, g_theme.menu_dim);
+        DrawText("SD not found.", 16, 100, g_theme.menu_text);
+        DrawText("Insert SD and retry.", 16, 120, g_theme.menu_dim);
+        DrawText("X:back", 10, 224, g_theme.menu_dim);
         DispUpdate();
         while (KeyGet() != KEY_X) WaitMs(40);
         return;
@@ -106,7 +106,7 @@ void DevMenuRun(void)
             {
                 DevDisable();
                 enabled = False;
-                note = "Developer mode disabled.";
+                note = "Dev mode off.";
             }
             else if (DevEnable())
             {
@@ -115,7 +115,7 @@ void DevMenuRun(void)
             }
             else
             {
-                note = "Could not write /Conf/dev.txt.";
+                note = "Can't write dev file.";
             }
         }
     }

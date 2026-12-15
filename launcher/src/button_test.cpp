@@ -136,7 +136,7 @@ static void RenderAll(u8 pressed_mask, u8 seen_mask, const char* last_label)
                     (seen_mask & (1u << i)) != 0);
 
     DrawRect(20, BT_FOOT_DIV_Y, WIDTH - 40, 1, g_theme.menu_dim);
-    DrawCentered("Hold LEFT + A to exit", BT_HINT_Y, g_theme.menu_dim);
+    DrawCentered("LEFT+A: exit", BT_HINT_Y, g_theme.menu_dim);
     DrawExitBar();
 
     DispUpdate();

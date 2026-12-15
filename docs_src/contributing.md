@@ -17,6 +17,7 @@ apps_sdk/        app API, linker script, packer, examples
 companion/       Node server + web UI, desktop Electron, Android
 storefront/      pico.msuii.dev catalogue + moderation server
 scripts/         clean.sh, check_flash_budget.sh, test.sh
+tools/           picodeck_proxy.py local HTTPS proxy
 tests/           host-side Python tests (UF2, pack, flash layout)
 themes/          example themes and theme format
 esp32/           legacy ESP32 firmware (not built by the launcher)

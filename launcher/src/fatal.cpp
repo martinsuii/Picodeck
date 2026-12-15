@@ -94,9 +94,9 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     BsodRow(96, buf, BSOD_DIM, BSOD_BG);
 
     BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
-    BsodRow(144, "UP+X: recovery", COL_WHITE, BSOD_BG);
-    BsodRow(160, "Y: crash QR code", COL_WHITE, BSOD_BG);
-    BsodRow(208, "RESET if keys do nothing", BSOD_DIM, BSOD_BG);
+    BsodRow(144, "UP+X:recovery", COL_WHITE, BSOD_BG);
+    BsodRow(160, "Y:crash QR code", COL_WHITE, BSOD_BG);
+    BsodRow(208, "RESET if stuck", BSOD_DIM, BSOD_BG);
 
     for (;;)
     {
@@ -108,7 +108,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
             BsodHeader("CRASH QR");
             if (!CrashQrDraw(url))
                 BsodRow(100, "QR failed.", COL_WHITE, BSOD_BG);
-            BsodRow(220, "Scan  A/X: restart  UP+X: recovery", COL_WHITE, BSOD_BG);
+            BsodRow(220, "Scan A/X:restart UP+X:recovery", COL_WHITE, BSOD_BG);
             while (BsodKey() == 4) WaitMs(20);
         }
         WaitMs(30);

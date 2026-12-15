@@ -272,11 +272,11 @@ if (AppFilePicker("/", "BMP", APP_FILE_SAVE, "PIC.BMP", path, sizeof(path)) > 0)
     create the file.
   - Returns `1` on success, `0` on cancel, negative on error.
 
-### HTTP GET
+### HTTP GET / HTTPS via proxy
 
 ```c
 char body[1024];
-int n = AppHttpGet("http://example.com/", body, sizeof(body));
+int n = AppHttpGet("https://pico.msuii.dev/", body, sizeof(body));
 if (n > 0)
 {
     // n includes HTTP headers; find the blank line if you need the body
@@ -285,7 +285,11 @@ if (n > 0)
 }
 ```
 
-- Plain HTTP only. `https://` is not supported by the module.
+- `http://` goes direct. `https://` works only when an HTTPS proxy is installed
+  (**SETTINGS → WIFI → HTTPS setup**); it is fetched through the PC proxy.
+- `AppProxyActive()`, `AppProxyHost()`, `AppProxyPort()` and `AppProxyToken()`
+  expose the installed `/Conf/PROXY.CFG` (host|port|token) for apps that build
+  their own requests.
 - The first use asks for `APP_PERM_NETWORK` approval.
 - The response is capped at the module's 4 KB network buffer.
 - Do not use HTTP and raw TCP at the same time; they share the buffer.

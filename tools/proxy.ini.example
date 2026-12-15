@@ -1,0 +1,14 @@
+# PicoDeck local HTTPS proxy configuration
+# Copy to proxy.ini (in the directory where you run picodeck_proxy.py) or pass
+# --config /path/to/proxy.ini. CLI flags override these values.
+#
+# port=8788
+# host=192.168.1.50       # optional; auto-detected when omitted
+# token=auto              # 16 hex chars or "auto"
+# allow_all=false         # true = allow every public HTTPS URL
+# allow=pico.msuii.dev    # comma-separated allowlist (used when allow_all=false)
+# allow_private=false     # allow localhost/private/LAN targets (dangerous)
+# bind=0.0.0.0
+# output=.                # directory where PROXY.PXY is written
+# status_interval=5       # seconds between connected-device tables (0=off)
+# max_body=4194304

@@ -10,6 +10,7 @@
 
 #include "../include.h"
 #include "native_wifi.h"
+#include "proxy.h"
 #if LAUNCHER_HAS_COMPANION
 #include "companion.h"
 #endif
@@ -37,7 +38,7 @@ static void WifiFrame(const char* title, const char* footer)
 
 static void WifiMessage(const char* l1, const char* l2)
 {
-    WifiFrame("WIFI", "Press X to return");
+    WifiFrame("WIFI", "X:back");
     if (l1) DrawText(l1, 20, 96, g_theme.menu_text);
     if (l2) DrawText(l2, 20, 118, g_theme.menu_dim);
     DispUpdate();
@@ -72,10 +73,10 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
     line[at] = 0;
     NativeWifiSend(line);
 
-    WifiFrame("WIFI", "X: cancel");
+    WifiFrame("WIFI", "X:cancel");
     DrawText("Connecting to:", 20, 70, g_theme.menu_dim);
     DrawText(ssid, 20, 88, g_theme.menu_text);
-    DrawText("Waiting for the radio...", 20, 130, g_theme.menu_dim);
+    DrawText("Waiting radio...", 20, 130, g_theme.menu_dim);
     DispUpdate();
 
     char last[24] = "";
@@ -116,7 +117,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         WaitMs(50);
     }
 
-    strcpy(g_last_wifi_reason, "Timed out. Check signal/password.");
+    strcpy(g_last_wifi_reason, "Timeout: check signal/pass.");
     return NativeWifiLinkUp();
 }
 
@@ -134,16 +135,16 @@ void WifiBsodShow(void)
     DrawRect(0, 0, WIDTH, 26, RGBTO16(0, 8, 64));
     DrawText("PICOPAD WIFI", 10, 8, COL_WHITE);
     DrawText2(":(", 18, 40, COL_WHITE);
-    DrawText("The radio module stopped.", 18, 88, COL_WHITE);
-    DrawText("Launcher is fine. WiFi is off.", 18, 106, RGBTO16(180, 205, 255));
+    DrawText("Radio module stopped.", 18, 88, COL_WHITE);
+    DrawText("WiFi off.", 18, 106, RGBTO16(180, 205, 255));
 
     char buf[64];
     strcpy(buf, "STAGE: 0x");
     DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
     DrawText(buf, 18, 140, COL_WHITE);
-    DrawText("SETTINGS > WIFI to reinstall,", 18, 170, RGBTO16(180, 205, 255));
-    DrawText("or LOAD from SD.", 18, 186, RGBTO16(180, 205, 255));
-    DrawText("X: continue", 18, 216, COL_WHITE);
+    DrawText("Reinstall via WIFI.", 18, 170, RGBTO16(180, 205, 255));
+    DrawText("or LOAD SD.", 18, 186, RGBTO16(180, 205, 255));
+    DrawText("X:continue", 18, 216, COL_WHITE);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -167,14 +168,14 @@ static void WifiInstallModule(Bool ask)
 {
     if (!DiskValid() && !DiskAutoMount())
     {
-        WifiMessage("No SD card.", "Copy wifi_module.uf2 to the card.");
+        WifiMessage("No SD.", "Copy module UF2 to SD.");
         return;
     }
 
     const char* path = FindModuleUf2();
     if (!path)
     {
-        WifiMessage("wifi_module.uf2 not found.", "Put it in / or /apps.");
+        WifiMessage("wifi_module.uf2 missing.", "Put it in / or /apps.");
         return;
     }
 
@@ -182,16 +183,16 @@ static void WifiInstallModule(Bool ask)
     if (!Uf2ReadInfo(path, &info) || info.kind != UF2_TARGET_FLASH ||
         (info.family_id != 0 && info.family_id != FAMILY_RP2040))
     {
-        WifiMessage("Invalid WiFi module image.", path);
+        WifiMessage("Invalid module image.", path);
         return;
     }
 
     if (ask)
     {
-        WifiFrame("WIFI INSTALL", "A: install   X: cancel");
-        DrawText("Install the native WiFi module?", 20, 78, g_theme.menu_text);
-        DrawText("This replaces any flashed game.", 20, 100, g_theme.warn_color);
-        DrawText("The launcher, apps and SD stay.", 20, 120, g_theme.menu_dim);
+        WifiFrame("WIFI INSTALL", "A:install  X:cancel");
+        DrawText("Install WiFi module?", 20, 78, g_theme.menu_text);
+        DrawText("Replaces flashed game.", 20, 100, g_theme.warn_color);
+        DrawText("Keeps launcher/apps/SD.", 20, 120, g_theme.menu_dim);
         DrawText(path, 20, 150, g_theme.menu_text);
         DispUpdate();
 
@@ -215,7 +216,7 @@ static void WifiInstallModule(Bool ask)
     const char* err = "Flash failed.";
     switch (r)
     {
-    case FLASH_ERR_OPEN:      err = "Cannot open the module file."; break;
+    case FLASH_ERR_OPEN:      err = "Can't open module."; break;
     case FLASH_ERR_INVALID:   err = "Invalid UF2 image."; break;
     case FLASH_ERR_TOO_BIG:   err = "Module is too big."; break;
     case FLASH_ERR_WRITE:     err = "Flash write error."; break;
@@ -235,7 +236,7 @@ static int WifiPickNetwork(NativeWifiNet* nets, int count)
     {
         if (redraw)
         {
-            WifiFrame("SELECT NETWORK", "A: connect   X: back");
+            WifiFrame("SELECT NETWORK", "A:connect  X:back");
             int page = sel / 7;
             int first = page * 7;
             for (int i = 0; i < 7; i++)
@@ -276,7 +277,7 @@ static void WifiScanMenu(void)
 {
     static NativeWifiNet nets[WIFI_NET_MAX];
 
-    WifiFrame("WIFI SCAN", "Please wait...");
+    WifiFrame("WIFI SCAN", "wait...");
     DrawText("Scanning...", 20, 100, g_theme.menu_text);
     DispUpdate();
 
@@ -293,7 +294,7 @@ static void WifiScanMenu(void)
     }
     if (n == 0)
     {
-        WifiMessage("No networks.", "Move closer to router.");
+        WifiMessage("No networks.", "Move closer to AP.");
         return;
     }
 
@@ -329,7 +330,7 @@ static void WifiHotspotToggle(void)
     const char* pass = "picodeck";
     if (!NativeWifiHotspotStart(ssid, pass))
     {
-        WifiMessage("Bad hotspot settings.", NULL);
+        WifiMessage("Bad hotspot.", NULL);
         return;
     }
     for (int i = 0; i < 60 && !NativeWifiHotspotUp(); i++) WaitMs(50);
@@ -360,7 +361,7 @@ static void WifiSavedNetworksMenu(void)
         {
             count = WifiGetNetworks(&nets);
             if (sel >= count) sel = count > 0 ? count - 1 : 0;
-            WifiFrame("SAVED NETWORKS", "A:connect Y:forget L/R:move X:back");
+            WifiFrame("SAVED NETWORKS", "A:conn Y:forget L/R:move X:back");
             if (count == 0)
             {
                 DrawText("No saved networks.", 20, 100, g_theme.menu_dim);
@@ -405,9 +406,9 @@ static void WifiSavedNetworksMenu(void)
                         NativeWifiSend("WIFI CLEAR");
                         NativeWifiAutoConnectRestart();
                     }
-                    WifiMessage("Network forgotten.", active ? "Trying next saved network..." : NULL);
+                    WifiMessage("Network forgotten.", active ? "Trying next..." : NULL);
                 }
-                else WifiMessage("Could not forget.", NULL);
+                else WifiMessage("Can't forget.", NULL);
             }
         }
         else if (k == KEY_A)
@@ -427,15 +428,51 @@ static void WifiSavedNetworksMenu(void)
     }
 }
 
+static __attribute__((noinline)) void WifiHttpsSetupMenu(void)
+{
+    for (;;)
+    {
+        WifiFrame("HTTPS PROXY", "A:install Y:remove X:back");
+        Bool has = ProxyRootPresent();
+        if (ProxyActive())
+        {
+            DrawText("Proxy installed:", 20, 80, g_theme.menu_text);
+            DrawText(ProxyHost(), 20, 96, g_theme.menu_text);
+        }
+        else DrawText("Proxy: off", 20, 80, g_theme.menu_dim);
+        DrawText(has ? "PROXY.PXY found" : "Put PROXY.PXY on SD",
+                 20, 120, has ? g_theme.ok_color : g_theme.menu_dim);
+        DispUpdate();
+        u8 k = KeyGet();
+        if (k == NOKEY) { WaitMs(20); continue; }
+        if (k == KEY_X) return;
+        if (k == KEY_A)
+        {
+            if (!has) WifiMessage("No PROXY.PXY.", NULL);
+            else
+            {
+                const char* e = ProxyInstallFromRoot();
+                if (e) WifiMessage("Install failed.", e);
+                else WifiMessage("Installed.", ProxyHost());
+            }
+        }
+        else if (k == KEY_Y && ProxyActive())
+        {
+            ProxyRemove();
+            WifiMessage("Removed.", NULL);
+        }
+    }
+}
+
 void WifiMenuRun(void)
 {
     if (!NativeWifiPresent())
     {
-        WifiFrame("WIFI", "A: install   X: back");
-        DrawText("No WiFi module installed.", 20, 80, g_theme.warn_color);
-        DrawText("Install the Pico W native module?", 20, 104, g_theme.menu_text);
-        DrawText("It replaces any flashed game.", 20, 124, g_theme.menu_dim);
-        DrawText("The launcher and SD card are kept.", 20, 142, g_theme.menu_dim);
+        WifiFrame("WIFI", "A:install  X:back");
+        DrawText("No WiFi module.", 20, 80, g_theme.warn_color);
+        DrawText("Install Pico W module?", 20, 104, g_theme.menu_text);
+        DrawText("Replaces flashed game.", 20, 124, g_theme.menu_dim);
+        DrawText("Launcher/SD kept.", 20, 142, g_theme.menu_dim);
         DispUpdate();
 
         while (1)
@@ -455,6 +492,7 @@ void WifiMenuRun(void)
         "Scan networks",
         "Connect saved",
         "Saved networks",
+        "HTTPS setup",
         "Companion hotspot",
         "Disconnect",
     };
@@ -469,7 +507,7 @@ void WifiMenuRun(void)
 #endif
         if (need_redraw)
         {
-            WifiFrame("WIFI", "A: run   X: back");
+            WifiFrame("WIFI", "A:run  X:back");
             DrawText(NativeWifiHotspotUp() ? "Hotspot" :
                      (NativeWifiLinkUp() ? "Connected" : "Disconnected"),
                      20, 52, NativeWifiLinkUp() ? g_theme.ok_color : g_theme.warn_color);
@@ -505,8 +543,9 @@ void WifiMenuRun(void)
                 WifiMessage("Trying saved networks...", NULL);
                 break;
             case 2: WifiSavedNetworksMenu(); break;
-            case 3: WifiHotspotToggle(); break;
-            case 4:
+            case 3: WifiHttpsSetupMenu(); break;
+            case 4: WifiHotspotToggle(); break;
+            case 5:
                 if (NativeWifiHotspotUp())
                 {
                     NativeWifiHotspotStop();

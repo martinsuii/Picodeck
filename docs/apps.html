@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>7 min read</span>
+        <span>8 min read</span>
       </div>
     </div>
     
@@ -318,9 +318,9 @@ if (AppFilePicker(&quot;/&quot;, &quot;BMP&quot;, APP_FILE_SAVE, &quot;PIC.BMP&q
     create the file.</li>
 <li>Returns <code>1</code> on success, <code>0</code> on cancel, negative on error.</li>
 </ul>
-<h3 id="http-get">HTTP GET<a class="headerlink" href="#http-get" title="Permanent link"></a></h3>
+<h3 id="http-get-https-via-proxy">HTTP GET / HTTPS via proxy<a class="headerlink" href="#http-get-https-via-proxy" title="Permanent link"></a></h3>
 <pre><code class="language-c">char body[1024];
-int n = AppHttpGet(&quot;http://example.com/&quot;, body, sizeof(body));
+int n = AppHttpGet(&quot;https://pico.msuii.dev/&quot;, body, sizeof(body));
 if (n &gt; 0)
 {
     // n includes HTTP headers; find the blank line if you need the body
@@ -329,7 +329,11 @@ if (n &gt; 0)
 }
 </code></pre>
 <ul>
-<li>Plain HTTP only. <code>https://</code> is not supported by the module.</li>
+<li><code>http://</code> goes direct. <code>https://</code> works only when an HTTPS proxy is installed
+  (<strong>SETTINGS → WIFI → HTTPS setup</strong>); it is fetched through the PC proxy.</li>
+<li><code>AppProxyActive()</code>, <code>AppProxyHost()</code>, <code>AppProxyPort()</code> and <code>AppProxyToken()</code>
+  expose the installed <code>/Conf/PROXY.CFG</code> (host|port|token) for apps that build
+  their own requests.</li>
 <li>The first use asks for <code>APP_PERM_NETWORK</code> approval.</li>
 <li>The response is capped at the module's 4 KB network buffer.</li>
 <li>Do not use HTTP and raw TCP at the same time; they share the buffer.</li>
@@ -436,7 +440,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#wifi">WiFi</a></li>
 <li><a href="#hotspot">Hotspot</a></li>
 <li><a href="#notifications-and-file-picker">Notifications and file picker</a></li>
-<li><a href="#http-get">HTTP GET</a></li>
+<li><a href="#http-get-https-via-proxy">HTTP GET / HTTPS via proxy</a></li>
 <li><a href="#raw-tcp">Raw TCP</a></li>
 </ul>
 </li>

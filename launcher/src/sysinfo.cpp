@@ -73,7 +73,7 @@ static void SysInfoRender(void)
     DrawLine("Battery", buf, y, batt_col);
     y += SI_LINE_H;
 
-    // Battery voltage, shown as "3.95 V  (3950 mV)"
+    // Battery voltage, shown as "3.95 V (3950 mV)"
     {
         char vbuf[32];
         int whole = mv / 1000;
@@ -164,9 +164,9 @@ static void SysInfoRender(void)
         strcat(buf, " MB  ");
         AppendU32(buf, freemb);
         strcat(buf, " MB free");
-        DrawLine("SD card", buf, y, COL_GREEN);
+        DrawLine("SD", buf, y, COL_GREEN);
     }
-    else DrawLine("SD card", "not present", y, COL_GRAY);
+    else DrawLine("SD", "not present", y, COL_GRAY);
     y += SI_LINE_H;
 
     // --- USB ---
@@ -175,7 +175,7 @@ static void SysInfoRender(void)
     y += SI_LINE_H;
 
     DrawRect(20, SI_FOOTER_Y - 8, WIDTH - 40, 1, COL_GRAY);
-    DrawText("Refreshing every second    X: Back", 20, SI_FOOTER_Y, COL_LTGRAY);
+    DrawText("Refresh 1s  X:Back", 20, SI_FOOTER_Y, COL_LTGRAY);
     DispUpdate();
 }
 

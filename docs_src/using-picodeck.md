@@ -146,6 +146,36 @@ upload files straight to the card. This uses the `FS` commands over the
 companion link; no SAF folder or card reader is needed. Long names are
 shortened to 8.3, and the saved name is shown after the upload.
 
+### HTTPS proxy
+
+The PicoPad has no TLS stack. A small proxy script on a PC/phone on the same
+network provides HTTPS for the launcher stores and custom apps.
+
+1. Run the script:
+   ```bash
+   python3 tools/picodeck_proxy.py --sd /media/you/SDCARD
+   # or: python3 tools/picodeck_proxy.py --output /some/folder
+   ```
+   It listens on port 8788, detects the LAN IP, generates a token, and writes
+   `PROXY.PXY` (single line: `host|port|token`) to the current directory,
+   `--output`/`--sd`, or the `output=` path in `proxy.ini`. Copy
+   `tools/proxy.ini.example` to `proxy.ini` to configure `allow_all` vs
+   `allow=` allowlist, host, port, token and output. `--allow-all` allows any
+   public HTTPS host; localhost/private targets stay blocked unless
+   `--allow-private` is set.
+2. Put the SD card in the PicoPad and connect WiFi.
+3. **SETTINGS → WIFI → HTTPS setup** finds `PROXY.PXY`, validates it, pings
+   `/T/<token>/ping`, asks to install, writes `/Conf/PROXY.CFG`, verifies it,
+   and deletes the root `PROXY.PXY`. **Y** removes an installed proxy.
+4. While active, `http://pico.msuii.dev/...` requests and app `https://` GETs
+   are sent through the proxy. The script's console shows connected devices
+   (IP, request count, bytes, last URL), and `GET /T/<token>/status` returns
+   the same table. Disable periodic updates with `status_interval=0`.
+
+The LAN hop from PicoPad to PC is plain HTTP (the token authenticates it); the
+PC-to-internet hop is verified HTTPS. The proxy must stay running on a machine
+reachable from the PicoPad.
+
 ### Notes
 
 - The launcher keeps the module running when you launch an app.

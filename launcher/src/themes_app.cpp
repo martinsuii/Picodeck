@@ -3,7 +3,7 @@
 //                  PicoDeck — Themes app
 //
 //   Lists "Default" plus every theme file in /themes and sets the active one.
-//   "Install from internet" pulls a theme from
+//   "Install internet" pulls a theme from
 //   http://pico.msuii.dev/assets/themes/ and sets it.
 //
 //   The launcher always uses the default unless a theme is picked here.
@@ -28,7 +28,7 @@ static void ThMessageEx(const char* title, const char* l1, const char* l2)
               g_theme.menu_title);
     if (l1) DrawText(l1, 20, 100, g_theme.menu_text);
     if (l2) DrawText(l2, 20, 120, g_theme.menu_dim);
-    DrawText("Press X to return", 20, 210, g_theme.menu_dim);
+    DrawText("X:back", 20, 210, g_theme.menu_dim);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -101,7 +101,7 @@ static void ThOnlineRun(char* installed)
 
     if (!NativeWifiLinkUp())
     {
-        ThMessage("WiFi is not connected.",
+        ThMessage("WiFi isn't connected.",
                   "Connect WiFi first.");
         return;
     }
@@ -115,7 +115,7 @@ static void ThOnlineRun(char* installed)
     int count = StoreFetchIndex(TH_STORE_INDEX, items, STORE_MAX_ITEMS);
     if (count <= 0)
     {
-        ThMessage("Theme store offline.", "Check WiFi.");
+        ThMessage("Store offline.", "Check WiFi.");
         return;
     }
 
@@ -214,7 +214,7 @@ void ThemesRun(void)
 {
     if (!DiskAutoMount())
     {
-        ThMessage("SD card not found.", "Insert a card and try again.");
+        ThMessage("SD not found.", "Insert SD and retry.");
         return;
     }
 
@@ -224,7 +224,7 @@ void ThemesRun(void)
     int n = ThemeList(names, THEME_MAX_FILES);
 
     // Row 0 is the store entry, 1 is Default, 2.. are files.
-    labels[0] = "+ Install from internet";
+    labels[0] = "+ Install internet";
     labels[1] = "Default";
     for (int i = 0; i < n; i++) labels[i + 2] = names[i];
     int count = n + 2;
