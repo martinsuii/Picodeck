@@ -54,6 +54,11 @@ The module replaces whatever game was in the game area. Flashing a game later
 erases it; flash the module again to get WiFi back. The launcher's PLAY option
 detects the module and refuses to jump into it.
 
+The generated module UF2 now also patches its bundled boot2 to jump to
+PicoDeck recovery (1 MB layout), so flashing it directly through BOOTSEL/RPI-RP2
+is safe too — never use an older unpatched module UF2 there, because its
+standard boot2 overwrites the launcher's recovery boot chain.
+
 ## WiFi credentials
 
 The launcher reads `/wifi.cfg` from the SD card at boot and sends it to the
