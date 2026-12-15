@@ -416,8 +416,8 @@ static void publish_scan_results(void)
 
 static struct tcp_pcb *http_pcb;
 static ip_addr_t http_ip;
-static char http_host[64];
-static char http_path[128];
+static char http_host[48];
+static char http_path[112];
 static u16_t http_port;
 static uint32_t http_start_ms;
 static bool http_active;
