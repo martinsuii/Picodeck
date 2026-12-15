@@ -131,6 +131,8 @@ launcher, tool box and small app computer.
   - config: `AppConfigRead/Write`, `AppDataPath`
   - WiFi: status, scan, connect, disconnect, `AppHttpGet`
   - raw TCP: `AppNetOpen/Send/Recv/Close` (module 1.2.18+)
+  - ESP32 control link: `AppEsp32*` over UART0 GP0/GP1 to a classic ESP32
+    running `martinsuii/esp32-ctrl` (commands, GPIO/I2C/SPI/UART, ESP32 WiFi)
   - theme: `AppTheme(...)`, `AppThemeName()`
   - files: `AppArgPath()` when opened from the file manager
   - peripherals: PWM sound, RTC/calendar, random, USB device (CDC/HID)

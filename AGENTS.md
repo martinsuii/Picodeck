@@ -171,6 +171,9 @@ The launcher has a hard 112 KB region and tight RAM.
   writes only under `/apps/<id>/pubdata/`. No app may see proxy IP/token.
 - `wifi_module` holds proxy config only in module BSS; `AppHttpGet` sends the
   URL to the module, which rewrites with the token.
+- `apps_sdk/app_esp32.c` owns UART0 on GP0/GP1 when an app uses the
+  `AppEsp32*` esp32-ctrl API; keep its JSON helpers (`app_esp32_proto.c`)
+  host-testable and do not add large static buffers without checking app RAM.
 
 ## Coding style and UI
 

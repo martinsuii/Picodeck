@@ -69,7 +69,7 @@ Some calls ask the user first. The dialog uses **A: allow (remember)**,
 redraw afterwards.
 
 Flags: `APP_PERM_NETWORK`, `APP_PERM_FLASH`, `APP_PERM_USB`,
-`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`.
+`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`, `APP_PERM_ESP32`.
 
 ```c
 if (AppPermission(APP_PERM_NETWORK, "fetch the weather"))
@@ -109,6 +109,24 @@ WiFi (native module on core 1):
 - `AppHostStart/Stop/Features/State/Clients/Ip/Ssid/Kick/Broadcast/Synced/PollEvent/ReadInput`
   - app-owned HTTP page + game WebSocket host over the hotspot (module 1.5.0+)
 
+ESP32 control link (martinsuii/esp32-ctrl over UART0 GP0/GP1, 115200):
+- `AppEsp32Init()`, `AppEsp32Ping(timeout_ms)`
+- `AppEsp32Command(cmd, response, max, timeout_ms)` - send any esp32-ctrl
+  command and get the raw JSON reply (requires `APP_PERM_ESP32`)
+- `AppEsp32Ok(response)`, `AppEsp32JsonInt/Str/Bool`, `AppEsp32LastError()`
+- `AppEsp32SetEventHandler(cb)`, `AppEsp32PollEvent(out, max, timeout_ms)` -
+  asynchronous events such as `gpio.irq`, `wifi.pkt`, `ble.notify`
+- GPIO: `AppEsp32GpioMode/Write/Read/Toggle/Pwm/PwmStop/Adc/Dac/Touch/Pulse/IrqWatch/IrqUnwatch`
+- I2C: `AppEsp32I2cInit/Scan/Read/Write/RawRead/RawWrite`
+- SPI: `AppEsp32SpiInit/Cs/Transfer/Write`
+- ESP32 UART1/2: `AppEsp32UartInit/Write/Read/End`
+- Peripherals: `AppEsp32Rgb/Tone/ToneStop/Servo/ServoStop`
+- ESP32 WiFi: `AppEsp32WifiGetStatus/Scan/Connect/Disconnect/Mode`
+- BLE, ESP-NOW, TWAI/CAN, net/TCP/UDP/HTTP/MQTT, LittleFS, NVS, monitor mode,
+  OTA: use `AppEsp32Command()` with the syntax from esp32-ctrl `docs.md`.
+- See `examples/esp32ctl/` and `docs_src/making-apps.md` for wiring and an
+  example. The API owns UART0/GP0/GP1 once initialized.
+
 Theme palette:
 - `AppTheme(idx)` / `AppThemeName()` / `AppThemeVersion()` / `AppThemeCount()`
 
@@ -132,7 +150,8 @@ UI helpers:
 - **Consent prompts only** cover the API wrappers; an app can call trusted SDK
   functions directly. Only install apps you trust.
 - **Do not reset peripherals, change clocks, or touch core 1.** The WiFi
-  module owns the radio and its PIO/SPI setup. The SDK runtime in this folder
+  module owns the radio and its PIO/SPI setup. The ESP32 API owns UART0 on
+  GP0/GP1; do not use those pins or UART0 directly while using it. The SDK runtime in this folder
   already skips `RuntimeInit`/`DeviceInit` for that reason.
 - **Do not read the battery ADC (GP29).** It is the CYW43 SPI clock. Use
   `AppBatteryMv()` (last launcher reading).

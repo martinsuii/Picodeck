@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>8 min read</span>
+        <span>10 min read</span>
       </div>
     </div>
     
@@ -156,7 +156,8 @@ The app SDK handles this with a custom runtime. <strong>Do not</strong> call:</p
 </ul>
 <p>If you need to refresh the display state, use <code>DispDirtyAll()</code> after drawing.
 Do not touch core 1 or the radio pins (GP23/24/25/29); the module owns them.
-Use <code>AppBatteryMv()</code> instead of reading the battery ADC.</p>
+Use <code>AppBatteryMv()</code> instead of reading the battery ADC. If you use the ESP32
+API, let it own UART0 on GP0/GP1.</p>
 <h2 id="app-api">App API<a class="headerlink" href="#app-api" title="Permanent link"></a></h2>
 <h3 id="permissions">Permissions<a class="headerlink" href="#permissions" title="Permanent link"></a></h3>
 <p>Some API calls ask the user before running. The prompt uses <strong>A: allow
@@ -169,7 +170,7 @@ screen, so redraw afterwards.</p>
 if (AppHasPermission(APP_PERM_FLASH)) { /* already approved */ }
 </code></pre>
 <p>Flags: <code>APP_PERM_NETWORK</code>, <code>APP_PERM_FLASH</code>, <code>APP_PERM_USB</code>,
-<code>APP_PERM_BOOTSEL</code>, <code>APP_PERM_RECOVERY</code>.</p>
+<code>APP_PERM_BOOTSEL</code>, <code>APP_PERM_RECOVERY</code>, <code>APP_PERM_ESP32</code>.</p>
 <p><strong>This is consent UI, not a sandbox.</strong> Apps are ordinary PicoLibSDK programs
 and can call the SDK directly. Only install apps you trust.</p>
 <h3 id="entry-and-system">Entry and system<a class="headerlink" href="#entry-and-system" title="Permanent link"></a></h3>
@@ -344,6 +345,74 @@ if (n &gt; 0)
 <li>Do not use HTTP and raw TCP at the same time; they share the buffer.</li>
 <li>The URL must fit in the module's 160-character command line.</li>
 </ul>
+<h3 id="esp32-control-link-esp32-ctrl">ESP32 control link (<code>esp32-ctrl</code>)<a class="headerlink" href="#esp32-control-link-esp32-ctrl" title="Permanent link"></a></h3>
+<p>Apps can control a classic ESP32 running
+<a href="https://github.com/martinsuii/esp32-ctrl"><code>martinsuii/esp32-ctrl</code></a> over
+UART0 at 115200 8N1. Wire:</p>
+<ul>
+<li>PicoPad <strong>GP0</strong> (TX) → ESP32 <strong>GPIO3 / RX0</strong></li>
+<li>PicoPad <strong>GP1</strong> (RX) ← ESP32 <strong>GPIO1 / TX0</strong></li>
+<li>common <strong>GND</strong></li>
+</ul>
+<p>On ESP32 dev boards whose UART0 is shared with the USB-serial bridge, free
+that bridge or use a bare module. The API owns UART0/GP0/GP1; do not use those
+pins directly at the same time. The first call asks for <code>APP_PERM_ESP32</code>.</p>
+<pre><code class="language-c">if (AppEsp32Init() == APP_ESP32_OK &amp;&amp; AppEsp32Ping(2000))
+{
+    char resp[512];
+    if (AppEsp32Command(&quot;sys info&quot;, resp, sizeof(resp), 3000) &gt; 0 &amp;&amp;
+        AppEsp32Ok(resp))
+    {
+        char model[24];
+        int heap = 0;
+        AppEsp32JsonStr(resp, &quot;model&quot;, model, sizeof(model));
+        AppEsp32JsonInt(resp, &quot;free_heap&quot;, &amp;heap);
+    }
+
+    uint8_t addr[16];
+    int n = AppEsp32I2cScan(addr, sizeof(addr));   // default SDA 21 / SCL 22
+
+    AppEsp32WifiNet nets[8];
+    int nets_n = AppEsp32WifiScan(nets, 8, 0);     // 0 = 15 s timeout
+}
+</code></pre>
+<ul>
+<li><strong>Any command:</strong> <code>AppEsp32Command("cmd ...", response, max, timeout_ms)</code> sends
+  a normal esp32-ctrl text command wrapped in a JSON request with an id, and
+  returns the matching JSON reply line. <code>timeout_ms = 0</code> uses 1.5 s. A remote
+  <code>ok:false</code> still returns the response length; check <code>AppEsp32Ok()</code> and
+  <code>AppEsp32LastError()</code>. BLE, ESP-NOW, TWAI, TCP/UDP/MQTT, LittleFS, NVS,
+  monitor mode and OTA are all available this way (see esp32-ctrl <code>docs.md</code>).</li>
+<li><strong>JSON fields:</strong> <code>AppEsp32JsonInt(json, key, &amp;v)</code>,
+  <code>AppEsp32JsonBool(json, key, &amp;v)</code>,
+  <code>AppEsp32JsonStr(json, key, buf, max)</code> inspect top-level response fields.</li>
+<li><strong>Events:</strong> asynchronous lines (<code>gpio.irq</code>, <code>wifi.pkt</code>, <code>wifi.csi</code>,
+  <code>ble.notify</code>, <code>espnow.recv</code>, <code>net.mqtt.message</code>, ...) are passed to the
+  callback from <code>AppEsp32SetEventHandler()</code> while a command waits. Outside
+  commands, call <code>AppEsp32PollEvent(buf, max, timeout_ms)</code> (0 = do not wait
+  for a first byte; an in-progress line still completes). <code>timeout_ms</code> values
+  are uint32 milliseconds.</li>
+<li><strong>GPIO:</strong> <code>AppEsp32GpioMode/Write/Read/Toggle/Pwm/PwmStop/Adc/Dac/Touch/Pulse/IrqWatch/IrqUnwatch</code>.</li>
+<li><strong>I2C:</strong> <code>AppEsp32I2cInit(sda, scl, freq_hz)</code>, <code>AppEsp32I2cScan</code>,
+  <code>AppEsp32I2cRead/Write</code>, <code>AppEsp32I2cRawRead/RawWrite</code> (1–256 bytes).</li>
+<li><strong>SPI:</strong> <code>AppEsp32SpiInit(sck, miso, mosi, cs, freq_hz, mode, lsb)</code>,
+  <code>AppEsp32SpiCs</code>, <code>AppEsp32SpiTransfer</code>, <code>AppEsp32SpiWrite</code> (1–512 bytes).</li>
+<li><strong>ESP32 UART1/2:</strong> <code>AppEsp32UartInit(port, tx, rx, baud, rxbuf)</code>,
+  <code>AppEsp32UartWrite/Read/End</code> (up to 512 bytes per call; binary safe).</li>
+<li><strong>Peripherals:</strong> <code>AppEsp32Rgb</code>, <code>AppEsp32Tone/ToneStop</code>, <code>AppEsp32Servo/ServoStop</code>.</li>
+<li><strong>ESP32 WiFi</strong> (separate from PicoDeck's native WiFi module):
+  <code>AppEsp32WifiGetStatus(&amp;st)</code>, <code>AppEsp32WifiScan(nets, max, timeout_ms)</code>,
+  <code>AppEsp32WifiConnect(ssid, pass, timeout_ms)</code> (0 connected, 1 accepted but
+  not connected, negative error), <code>AppEsp32WifiDisconnect()</code>,
+  <code>AppEsp32WifiMode("sta"|"ap"|"apsta"|"off")</code>.</li>
+<li>Return values: typed helpers return <code>APP_ESP32_OK</code> (or a byte count) or a
+  negative <code>APP_ESP32_ERR_*</code>: <code>DENIED</code>, <code>TIMEOUT</code>, <code>BUFFER</code> (response larger
+  than the buffer), <code>TOOLONG</code>, <code>REMOTE</code> (firmware replied <code>ok:false</code>, see
+  <code>AppEsp32LastError()</code>), <code>PARSE</code>.</li>
+<li>The typed helpers use an internal 4 KB response buffer and a 1.2 KB command
+  buffer; use <code>AppEsp32Command()</code> directly when you need a larger response.</li>
+<li>Example: <code>apps_sdk/examples/esp32ctl/</code>.</li>
+</ul>
 <h3 id="raw-tcp">Raw TCP<a class="headerlink" href="#raw-tcp" title="Permanent link"></a></h3>
 <pre><code class="language-c">int s = AppNetOpen(&quot;example.com&quot;, 80);
 while (AppNetState(s) == 1 || AppNetState(s) == 2) WaitMs(20);
@@ -446,6 +515,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#hotspot">Hotspot</a></li>
 <li><a href="#notifications-and-file-picker">Notifications and file picker</a></li>
 <li><a href="#http-get-https-via-proxy">HTTP GET / HTTPS via proxy</a></li>
+<li><a href="#esp32-control-link-esp32-ctrl">ESP32 control link (esp32-ctrl)</a></li>
 <li><a href="#raw-tcp">Raw TCP</a></li>
 </ul>
 </li>
