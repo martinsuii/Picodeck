@@ -139,7 +139,7 @@ and can call the SDK directly. Only install apps you trust.
 | `AppReboot()` | full restart |
 | `AppRecovery()` | reboot into recovery (asks first) |
 | `AppBootsel()` | reboot to the `RPI-RP2` USB drive (asks first) |
-| `AppBsod(title, line1, line2, code)` | themed crash screen |
+| `AppBsod(title, line1, line2, code)` | themed crash screen (Y shows a crash QR) |
 | `AppBatteryMv()` | last battery reading from the launcher |
 | `AppId()` | app folder id |
 | `AppApiVersion()` | API version (1) |
@@ -178,12 +178,18 @@ u16 acc   = AppTheme(APP_TH_ACCENT);
 const char* name = AppThemeName();
 ```
 
-Indices: `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`, `APP_TH_TEXT`,
+Indices (v1): `APP_TH_BG`, `APP_TH_PANEL`, `APP_TH_TITLE`, `APP_TH_TEXT`,
 `APP_TH_DIM`, `APP_TH_ACCENT`, `APP_TH_OK`, `APP_TH_WARN`, `APP_TH_ERR`,
 `APP_TH_SEL`, `APP_TH_HL`.
 
-The launcher passes its active theme colours in the app handoff. If no palette
-is present the SDK returns sensible defaults.
+Extended tokens (theme API v2): `APP_TH_INPUT_BG`, `APP_TH_BORDER`,
+`APP_TH_DISABLED`, `APP_TH_DIALOG_BG`, `APP_TH_TOAST_BG`, `APP_TH_SCROLLBAR`,
+`APP_TH_SHADOW`, `APP_TH_SELECTED_TEXT`, `APP_TH_ICON`.
+
+The launcher passes its active theme colours in the app handoff. Check
+`AppThemeVersion()` / `AppThemeCount()` to degrade cleanly on older launchers
+(v1 = 11 tokens, v2 = 20 tokens); `AppTheme()` returns safe defaults for any
+token the launcher did not publish.
 
 ### Open with app
 
@@ -241,6 +247,30 @@ AppHotspotStop();
 
 The station link is dropped while the hotspot runs. Stopping it lets the
 launcher reconnect a saved network.
+
+### Notifications and file picker
+
+```c
+AppToast("Saved", 1200);              // blocks, then redraw your screen
+
+char path[128];
+if (AppFilePicker("/", "BMP", APP_FILE_OPEN, NULL, path, sizeof(path)) > 0) {
+    // load path
+}
+if (AppFilePicker("/", "BMP", APP_FILE_SAVE, "PIC.BMP", path, sizeof(path)) > 0) {
+    // create/write path
+}
+```
+
+- `AppToast(text, duration_ms)` draws a themed, wrapped toast near the bottom
+  and blocks for the duration (0 = ~1.6 s, capped at 5 s). Redraw afterwards.
+- `AppFilePicker(start_dir, ext, mode, suggested_name, out_path, out_size)`
+  shows an SD file dialog with **D-pad** navigation and **A** select / **X**
+  cancel. `ext` filters files by a 1-3 character extension (`NULL` for any).
+  - `APP_FILE_OPEN` selects an existing file.
+  - `APP_FILE_SAVE` chooses a folder and appends `suggested_name`; it does not
+    create the file.
+  - Returns `1` on success, `0` on cancel, negative on error.
 
 ### HTTP GET
 
@@ -317,7 +347,8 @@ python3 pack.py examples/hello
 
 - A hard fault or unhandled IRQ shows a full-screen BSOD with IRQ, PC, CFSR,
   HFSR and registers.
-- Press **Y** to save `/crash/CRASHnnn.TXT` on the SD card.
+- Press **Y** to show a QR code with the crash report URL (works without an SD
+  card); scanning it opens plaintext on `pico.msuii.dev/crash`.
 - Press **A** to return to the launcher, **X** to restart.
 - The BSOD uses direct display writes, so it works even if the app's runtime is
   broken.

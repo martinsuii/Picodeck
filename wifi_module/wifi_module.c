@@ -41,9 +41,10 @@
 #include "wifi_shared.h"
 #include "wifi_ap.h"
 #include "wifi_web.h"
+#include "wifi_mdns.h"
 
 #define LINK_PORT 2323
-#define MODULE_VERSION "1.5.0"
+#define MODULE_VERSION "1.6.0"
 
 // ---------------------------------------------------------------------------
 // startup without crt0
@@ -1613,7 +1614,7 @@ void wifi_module_start(void)
     // visible to the launcher instead of showing random RAM.
     WIFI_SHARED->stage = 1;
     WIFI_SHARED->magic = WIFI_HDR_MAGIC;
-    WIFI_SHARED->version = 0x010500u;   // 1.5.0
+    WIFI_SHARED->version = 0x010501u;   // 1.5.1
     WIFI_SHARED->fault_cfsr = 0;
     WIFI_SHARED->fault_hfsr = 0;
     __dmb();
@@ -1638,7 +1639,7 @@ void wifi_module_start(void)
     sh->http_code = 0;
     sh->http_err = 0;
     sh->net_features = 0;
-    sh->host_features = WIFI_HOST_FEATURE_HOST;
+    sh->host_features = WIFI_HOST_FEATURE_HOST | WIFI_HOST_FEATURE_GAME;
     sh->host_state = 0;
     sh->host_clients = 0;
     sh->host_snap_seq = 0;
@@ -1700,6 +1701,8 @@ void wifi_module_start(void)
     sh->stage = 5;              // server_start()
     server_start();
     wifi_web_start();
+    wifi_mdns_start();
+    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], "picopad");
 
     sh->stage = 6;              // cyw43_arch_enable_sta_mode()
     cyw43_arch_enable_sta_mode();
@@ -1729,6 +1732,7 @@ void wifi_module_start(void)
             if (wifi_web_host_active()) wifi_web_host_stop();
             if (wifi_ap_active()) wifi_ap_stop();
             wifi_web_stop();
+            wifi_mdns_stop();
             server_stop();
             cyw43_arch_deinit();
             sh->ready = 0;
@@ -1739,6 +1743,7 @@ void wifi_module_start(void)
         process_commands();
         drain_conns();
         wifi_web_poll();
+        wifi_mdns_poll();
         cred_publish_if_needed();
 
         if (scan_done) {

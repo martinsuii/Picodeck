@@ -27,7 +27,7 @@
     <span class="brand-sub">docs</span>
   </a>
   <div class="top-spacer"></div>
-  <span class="version">v1.0.5</span>
+  <span class="version">v1.0.6</span>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   <a class="top-link" href="https://github.com/martinsuii/Picodeck" target="_blank" rel="noopener">GitHub ↗</a>
   <a class="btn btn-small" href="https://github.com/martinsuii/Picodeck/releases">Download</a>
@@ -50,7 +50,7 @@
   <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">Base project</a>
 </div>
     <div class="side-foot">
-      <div>PicoDeck <span>v1.0.5</span></div>
+      <div>PicoDeck <span>v1.0.6</span></div>
       <div class="muted">Base launcher by MakerClassCZ</div>
     </div>
   </aside>
@@ -203,7 +203,7 @@ and can call the SDK directly. Only install apps you trust.</p>
 </tr>
 <tr>
 <td><code>AppBsod(title, line1, line2, code)</code></td>
-<td>themed crash screen</td>
+<td>themed crash screen (Y shows a crash QR)</td>
 </tr>
 <tr>
 <td><code>AppBatteryMv()</code></td>
@@ -241,11 +241,16 @@ u16 text  = AppTheme(APP_TH_TEXT);
 u16 acc   = AppTheme(APP_TH_ACCENT);
 const char* name = AppThemeName();
 </code></pre>
-<p>Indices: <code>APP_TH_BG</code>, <code>APP_TH_PANEL</code>, <code>APP_TH_TITLE</code>, <code>APP_TH_TEXT</code>,
+<p>Indices (v1): <code>APP_TH_BG</code>, <code>APP_TH_PANEL</code>, <code>APP_TH_TITLE</code>, <code>APP_TH_TEXT</code>,
 <code>APP_TH_DIM</code>, <code>APP_TH_ACCENT</code>, <code>APP_TH_OK</code>, <code>APP_TH_WARN</code>, <code>APP_TH_ERR</code>,
 <code>APP_TH_SEL</code>, <code>APP_TH_HL</code>.</p>
-<p>The launcher passes its active theme colours in the app handoff. If no palette
-is present the SDK returns sensible defaults.</p>
+<p>Extended tokens (theme API v2): <code>APP_TH_INPUT_BG</code>, <code>APP_TH_BORDER</code>,
+<code>APP_TH_DISABLED</code>, <code>APP_TH_DIALOG_BG</code>, <code>APP_TH_TOAST_BG</code>, <code>APP_TH_SCROLLBAR</code>,
+<code>APP_TH_SHADOW</code>, <code>APP_TH_SELECTED_TEXT</code>, <code>APP_TH_ICON</code>.</p>
+<p>The launcher passes its active theme colours in the app handoff. Check
+<code>AppThemeVersion()</code> / <code>AppThemeCount()</code> to degrade cleanly on older launchers
+(v1 = 11 tokens, v2 = 20 tokens); <code>AppTheme()</code> returns safe defaults for any
+token the launcher did not publish.</p>
 <h3 id="open-with-app">Open with app<a class="headerlink" href="#open-with-app" title="Permanent link"></a></h3>
 <p>Declare the extensions in <code>app.ini</code>:</p>
 <pre><code class="language-ini">open=txt,md
@@ -291,6 +296,28 @@ AppHotspotStop();
 </ul>
 <p>The station link is dropped while the hotspot runs. Stopping it lets the
 launcher reconnect a saved network.</p>
+<h3 id="notifications-and-file-picker">Notifications and file picker<a class="headerlink" href="#notifications-and-file-picker" title="Permanent link"></a></h3>
+<pre><code class="language-c">AppToast(&quot;Saved&quot;, 1200);              // blocks, then redraw your screen
+
+char path[128];
+if (AppFilePicker(&quot;/&quot;, &quot;BMP&quot;, APP_FILE_OPEN, NULL, path, sizeof(path)) &gt; 0) {
+    // load path
+}
+if (AppFilePicker(&quot;/&quot;, &quot;BMP&quot;, APP_FILE_SAVE, &quot;PIC.BMP&quot;, path, sizeof(path)) &gt; 0) {
+    // create/write path
+}
+</code></pre>
+<ul>
+<li><code>AppToast(text, duration_ms)</code> draws a themed, wrapped toast near the bottom
+  and blocks for the duration (0 = ~1.6 s, capped at 5 s). Redraw afterwards.</li>
+<li><code>AppFilePicker(start_dir, ext, mode, suggested_name, out_path, out_size)</code>
+  shows an SD file dialog with <strong>D-pad</strong> navigation and <strong>A</strong> select / <strong>X</strong>
+  cancel. <code>ext</code> filters files by a 1-3 character extension (<code>NULL</code> for any).</li>
+<li><code>APP_FILE_OPEN</code> selects an existing file.</li>
+<li><code>APP_FILE_SAVE</code> chooses a folder and appends <code>suggested_name</code>; it does not
+    create the file.</li>
+<li>Returns <code>1</code> on success, <code>0</code> on cancel, negative on error.</li>
+</ul>
 <h3 id="http-get">HTTP GET<a class="headerlink" href="#http-get" title="Permanent link"></a></h3>
 <pre><code class="language-c">char body[1024];
 int n = AppHttpGet(&quot;http://example.com/&quot;, body, sizeof(body));
@@ -355,7 +382,8 @@ launcher handoff and the module's 4 KB network buffer sit above it.</p>
 <ul>
 <li>A hard fault or unhandled IRQ shows a full-screen BSOD with IRQ, PC, CFSR,
   HFSR and registers.</li>
-<li>Press <strong>Y</strong> to save <code>/crash/CRASHnnn.TXT</code> on the SD card.</li>
+<li>Press <strong>Y</strong> to show a QR code with the crash report URL (works without an SD
+  card); scanning it opens plaintext on <code>pico.msuii.dev/crash</code>.</li>
 <li>Press <strong>A</strong> to return to the launcher, <strong>X</strong> to restart.</li>
 <li>The BSOD uses direct display writes, so it works even if the app's runtime is
   broken.</li>
@@ -407,6 +435,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#open-with-app">Open with app</a></li>
 <li><a href="#wifi">WiFi</a></li>
 <li><a href="#hotspot">Hotspot</a></li>
+<li><a href="#notifications-and-file-picker">Notifications and file picker</a></li>
 <li><a href="#http-get">HTTP GET</a></li>
 <li><a href="#raw-tcp">Raw TCP</a></li>
 </ul>
@@ -426,7 +455,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 </div>
 
 <footer class="footer">
-  <div>PicoDeck <strong>v1.0.5</strong> · docs</div>
+  <div>PicoDeck <strong>v1.0.6</strong> · docs</div>
   <div class="muted">Derived from <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher" target="_blank" rel="noopener">PicoPad Arcade Launcher by MakerClassCZ</a></div>
 </footer>
 

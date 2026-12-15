@@ -9,6 +9,33 @@ back to the built-in look.
 `showcase.thm` in this folder exercises most of the engine — copy it and
 delete what you don't need.
 
+## Schema and metadata
+
+Theme files declare their schema version with `version=1`. New themes should
+include it; older files without it still load and the validator reports a
+missing-version warning.
+
+Optional metadata keys help the launcher, companion and theme store show
+useful entries:
+
+| Key | Meaning |
+| --- | --- |
+| `version` | schema/file version (`1`; values with another major version are rejected by validators) |
+| `name` | display name (defaults to the filename) |
+| `author` | author or maintainer |
+| `description` | one-line description |
+| `tags` | comma-separated tags (`neon,dark,cyberpunk`) |
+| `min_launcher` | minimum launcher version, e.g. `1.0.6` |
+| `preview` | short preview caption shown in theme pickers/store |
+
+## Validation
+
+`version=1` themes are validated line by line. Unknown keys, invalid colours
+and unknown/malformed elements are reported with 1-based line numbers instead
+of being silently ignored by the companion editor and storefront. The C API exposes
+`ThemeValidate(text, issues, max)`, `ThemeGetIssues()`, `ThemeIssueText()`, and
+the companion server exposes `POST /api/themes/validate`.
+
 ## File syntax
 
 One `key=value` per line. Blank lines and lines starting with `#` or `;` are

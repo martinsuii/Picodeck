@@ -76,6 +76,7 @@ bool wifi_ap_start(const char *ssid, const char *pass)
     IP4_ADDR(&nm, 255, 255, 255, 0);
     dhcp_server_init(&g_dhcp, &cyw43_state.netif[CYW43_ITF_AP], &gw, &nm);
     g_dhcp_up = true;
+    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_AP], "picopad");
 
     g_active = true;
     g_state = 2;

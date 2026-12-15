@@ -4,7 +4,8 @@
 //
 //   Full-screen BSOD with stop details. Replaces the SDK's printf-based
 //   handler (which pulls in ~5 KB of formatting code). Called from the crt0
-//   unhandled-IRQ path.
+//   unhandled-IRQ path. Y shows a QR code with the crash report URL instead
+//   of touching the SD card.
 //
 // ****************************************************************************
 
@@ -24,6 +25,16 @@ static void BsodFill(u16 bg)
 static void BsodRow(int y, const char* text, u16 col, u16 bg)
 {
     DispDrawTextRow(text, 8, y, col, bg);
+}
+
+static void BsodHeader(const char* title)
+{
+    BsodFill(BSOD_BG);
+    for (int y = 0; y < 16; y += FONTH)
+        DispDrawTextRow("", 0, y, COL_WHITE, BSOD_HDR);
+
+    BsodRow(0, title, COL_WHITE, BSOD_HDR);
+    DispDrawTextRow(":(", WIDTH - 24, 0, COL_WHITE, BSOD_HDR);
 }
 
 // Direct GPIO: the SysTick key scan is dead in a fault handler.
@@ -55,25 +66,19 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     SelFont8x8();
     DispBacklight(255);
 
-    BsodFill(BSOD_BG);
-    for (int y = 0; y < 16; y += FONTH)
-        DispDrawTextRow("", 0, y, COL_WHITE, BSOD_HDR);
-
-    BsodRow(0, "LAUNCHER CRASH", COL_WHITE, BSOD_HDR);
-    DispDrawTextRow(":(", WIDTH - 24, 0, COL_WHITE, BSOD_HDR);
-
-    BsodRow(24, "The launcher hit an unrecoverable error.",
-            COL_WHITE, BSOD_BG);
-    BsodRow(40, "Your apps and settings are unchanged.",
-            BSOD_DIM, BSOD_BG);
-
-    char buf[48];
-
     u32 irq = f ? (u32)f->irq : 0;
     u32 pc  = f ? f->pc : 0;
     u32 cfsr = *(volatile u32*)0xE000ED28u;
     u32 hfsr = *(volatile u32*)0xE000ED2Cu;
 
+    char url[112];
+    Bool have_url = CrashQrLauncherUrl(f, url, sizeof(url));
+
+    BsodHeader("LAUNCHER CRASH");
+    BsodRow(24, "Launcher crashed.", COL_WHITE, BSOD_BG);
+    BsodRow(40, "Settings are safe.", BSOD_DIM, BSOD_BG);
+
+    char buf[48];
     strcpy(buf, "IRQ ");
     DecHexNum(buf + 4, irq, 2);
     strcat(buf, "   PC ");
@@ -88,54 +93,22 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     DecHexNum(buf + 5, hfsr, 8);
     BsodRow(96, buf, BSOD_DIM, BSOD_BG);
 
-    // Build the text log once so Y is instant even in the fault handler.
-    char body[384];
-    strcpy(body, "IRQ ");
-    DecHexNum(body + 4, irq, 2);
-    strcat(body, "\nPC ");
-    DecHexNum(body + StrLen(body), pc, 8);
-    strcat(body, "\nCFSR ");
-    DecHexNum(body + StrLen(body), cfsr, 8);
-    strcat(body, "\nHFSR ");
-    DecHexNum(body + StrLen(body), hfsr, 8);
-
-    if (f)
-    {
-        strcat(body, "\nR0 ");
-        DecHexNum(body + StrLen(body), f->r0, 8);
-        strcat(body, " R1 ");
-        DecHexNum(body + StrLen(body), f->r1, 8);
-        strcat(body, "\nR2 ");
-        DecHexNum(body + StrLen(body), f->r2, 8);
-        strcat(body, " R3 ");
-        DecHexNum(body + StrLen(body), f->r3, 8);
-        strcat(body, "\nR12 ");
-        DecHexNum(body + StrLen(body), f->r12, 8);
-        strcat(body, " LR ");
-        DecHexNum(body + StrLen(body), f->lr, 8);
-        strcat(body, "\nxPSR ");
-        DecHexNum(body + StrLen(body), f->xpsr, 8);
-        strcat(body, " SP ");
-        DecHexNum(body + StrLen(body), f->sp, 8);
-    }
-
     BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
     BsodRow(144, "UP+X: recovery", COL_WHITE, BSOD_BG);
-    BsodRow(160, "Y: save crash log", COL_WHITE, BSOD_BG);
-    BsodRow(208, "Press RESET if buttons do nothing", BSOD_DIM, BSOD_BG);
+    BsodRow(160, "Y: crash QR code", COL_WHITE, BSOD_BG);
+    BsodRow(208, "RESET if keys do nothing", BSOD_DIM, BSOD_BG);
 
     for (;;)
     {
         int k = BsodKey();
         if (k == 3) BsodReset(3);
         if (k == 1 || k == 2) BsodReset(0);
-        if (k == 4)
+        if (k == 4 && have_url)
         {
-            Bool ok = CrashLogSave("LAUNCHER CRASH", body);
-            BsodRow(184, ok ? CrashLogLastPath() : "No SD card - log not saved",
-                    ok ? COL_WHITE : BSOD_DIM, BSOD_BG);
-            DispDrawTextRow(ok ? "Saved crash log:" : "", 8, 176,
-                            BSOD_DIM, BSOD_BG);
+            BsodHeader("CRASH QR");
+            if (!CrashQrDraw(url))
+                BsodRow(100, "QR failed.", COL_WHITE, BSOD_BG);
+            BsodRow(220, "Scan  A/X: restart  UP+X: recovery", COL_WHITE, BSOD_BG);
             while (BsodKey() == 4) WaitMs(20);
         }
         WaitMs(30);

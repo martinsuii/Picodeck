@@ -437,26 +437,19 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
 
 void FlasherTrashGame(void)
 {
-    // Nothing to do if no game is flashed.
-    if (!IsGameValid())
-    {
-        DrawClear();
-        DrawText2("Flasher trasher", (WIDTH - 15 * FONTW * 2) / 2, 30, COL_RED);
-        DrawText("No game flashed.", 20, 95, COL_WHITE);
-        DrawText("There is nothing to remove.", 20, 115, COL_LTGRAY);
-        DrawText("Press X to return", 20, 205, COL_GRAY);
-        DispUpdate();
-        while (KeyGet() != KEY_X) WaitMs(50);
-        return;
-    }
-
-    // Confirmation prompt, showing which game will be removed.
+    // Erase the game/WiFi region even when no valid game is present. The
+    // native WiFi module also lives there, and users need a way to remove it.
     char name[32];
     Bool have_name = PicoDeckReadName(name, sizeof(name));
+    Bool wifi = NativeWifiPresent();
 
     DrawClear();
     DrawText2("Flasher trasher", (WIDTH - 15 * FONTW * 2) / 2, 30, COL_RED);
-    if (have_name)
+    if (wifi)
+    {
+        DrawText("WiFi module installed", 20, 82, COL_YELLOW);
+    }
+    else if (have_name)
     {
         char buf[48];
         strcpy(buf, "Game: ");
@@ -465,10 +458,10 @@ void FlasherTrashGame(void)
     }
     else
     {
-        DrawText("Game: (unknown)", 20, 82, COL_GREEN);
+        DrawText("Game: (none / unknown)", 20, 82, COL_GREEN);
     }
-    DrawText("Remove the flashed game?", 20, 110, COL_WHITE);
-    DrawText("The launcher is kept.", 20, 130, COL_LTGRAY);
+    DrawText("Erase the game/WiFi area?", 20, 110, COL_WHITE);
+    DrawText("Apps and launcher are kept.", 20, 130, COL_LTGRAY);
     DrawText("This cannot be undone.", 20, 145, COL_LTGRAY);
     DrawText("A: Confirm    X: Cancel", 20, 205, COL_LTGRAY);
     DispUpdate();

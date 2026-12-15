@@ -57,6 +57,11 @@ typedef struct {
 
 int  WifiLoadNetworks(WifiSavedNet* out, int max);
 Bool WifiRememberNetwork(const char* ssid, const char* pass);
+// Remove a saved network, or swap it with its neighbour (delta -1/+1).
+Bool WifiForgetNetwork(const char* ssid);
+Bool WifiMoveNetwork(int index, int delta);
+// Read the store into an internal buffer for the saved-networks screen.
+int  WifiGetNetworks(const WifiSavedNet** out);
 void WifiCredentialPoll(void);      // consume the module's saved-credential slot
 
 // Try the saved networks in order at boot / after leaving hotspot mode.

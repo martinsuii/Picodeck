@@ -64,14 +64,17 @@ launcher, tool box and small app computer.
 - Game flashes write **boot2 first**, verify it, then write the game.
 - **Flasher trasher** never erases sector 0; it invalidates the game vector and
   keeps boot2.
-- Full-screen BSODs for the launcher, apps and WiFi module. **Y saves a crash
-  log** to `/crash/CRASHnnn.TXT` on the SD card.
+- Full-screen BSODs for the launcher, apps and WiFi module. On launcher/app
+  BSODs **Y shows a QR code** linking to a plaintext crash report at
+  `pico.msuii.dev/crash`, so it works even with no SD card.
 
 ### Native WiFi
 
 - The Pico W radio runs on **core 1** from a separate module image
-  (`wifi_module`, currently 1.5.0). The launcher stays on core 0.
-- WiFi menu: Scan, Connect saved (cycles through saved networks), Companion hotspot, Disconnect.
+  (`wifi_module`, currently 1.6.0). The launcher stays on core 0.
+- WiFi menu: Scan, Connect saved, **Saved networks** (list, connect, forget, reorder), Companion hotspot, Disconnect.
+- **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
+- **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
   `192.168.4.1`). It runs in the background after starting and exposes the
   companion link on TCP 2323.
@@ -88,7 +91,7 @@ launcher, tool box and small app computer.
 - The module also serves a small HTTP page at `http://192.168.4.1/` and a
   WebSocket status feed at `/ws`; file uploads still use the companion link.
   Apps can switch the same native server to their own page and game WebSocket
-  with `AppHostStart` (module 1.5.0+).
+  with `AppHostStart` (module 1.5.1+).
 - Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
@@ -119,7 +122,7 @@ launcher, tool box and small app computer.
 - **APPS** lists installed apps and launches them; **Y** opens the app manager:
   Launch, Reinstall, Edit config, Clear data, Remove.
 - Apps can use the PicoLibSDK display/input/SD APIs plus:
-  - system: exit, reboot, recovery, BOOTSEL, custom BSOD, crash log
+  - system: exit, reboot, recovery, BOOTSEL, custom BSOD (Y shows crash QR)
   - config: `AppConfigRead/Write`, `AppDataPath`
   - WiFi: status, scan, connect, disconnect, `AppHttpGet`
   - raw TCP: `AppNetOpen/Send/Recv/Close` (module 1.2.18+)
@@ -227,6 +230,14 @@ screens.
 dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
 MSC class. Existing apps under 248 KB keep working.
 
+**1.0.6** is the current beta update after 1.0.5. It hardens SD writes and
+overwrite handling, adds the saved-network manager and mDNS
+`picopad.local` (WiFi module 1.6.0), `AppToast`/`AppFilePicker`, theme schema
+`version=1` validation with rich metadata, the app theme palette v2, crash QR
+reports served as plaintext on `pico.msuii.dev/crash`, companion update
+checks (companion 1.2.1), safer WiFi-module detection, and a module UF2 whose
+boot2 preserves the recovery chain.
+
 ## Flash layout (1 MB default)
 
 ```
@@ -269,7 +280,7 @@ cd wifi_module
 ./build.sh
 ```
 
-Output: `wifi_module/dist/PICODECK_wifimod_1.5.0.uf2`. Copy it to the SD as
+Output: `wifi_module/dist/PICODECK_wifimod_1.6.0.uf2`. Copy it to the SD as
 `wifi_module.uf2` for the in-launcher installer.
 
 ### Apps

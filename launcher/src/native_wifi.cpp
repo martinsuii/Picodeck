@@ -33,6 +33,17 @@ static inline void mem_barrier(void)
 static const wifi_hdr_t* FindModule(void)
 {
     const u32 base = 0x10000100u;
+
+    // A fresh install UF2 overwrites the first 4 KB sector (boot2 shares it
+    // with the start of the game/module area) with 0xFF, which wipes the
+    // module's vector table but can leave its header in .rodata behind. Do
+    // not jump into an erased/corrupt module: check the vector table first.
+    const u32* vec = (const u32*)base;
+    u32 sp = vec[0];
+    u32 rst = vec[1] & ~1u;
+    if (sp < 0x20000000u || sp > 0x20042000u) return NULL;
+    if (rst < base || rst >= 0x10050000u) return NULL;
+
     // The module image is ~300 KB; its header sits wherever the linker put
     // .rodata, sometimes past 64 KB. Scan the whole game area below the app
     // slot, not just the first 64 KB.
@@ -45,6 +56,7 @@ static const wifi_hdr_t* FindModule(void)
         if (h->version != WIFI_PROTO_VERSION) continue;
         if (entry < base || entry >= LAUNCHER_FLASH_BASE) continue;
         if (h->shared != WIFI_SHARED_ADDR) continue;
+        if (*(const u16*)entry == 0xFFFFu) continue;   // erased code
         return h;
     }
     return NULL;
@@ -415,6 +427,7 @@ void WifiSaveCreds(const char* ssid, const char* pass)
     DiskAutoMount();
     sFile f;
     FileInit(&f);
+    FileDelete("/wifi.cnf");
     if (!FileCreate(&f, "/wifi.cnf")) return;
     FileWrite(&f, ssid, (u32)StrLen(ssid));
     FileWrite(&f, "\n", 1);
@@ -460,6 +473,7 @@ Bool WifiLoadCreds(char* ssid, int ssidlen, char* pass, int passlen)
 #define WIFI_STORE_MAX_BYTES 2048
 
 static Bool g_store_checked = False;
+static WifiSavedNet g_nets[WIFI_MAX_SAVED];
 
 static void WifiTrimEol(char* s)
 {
@@ -545,6 +559,7 @@ static Bool WifiStoreWrite(const WifiSavedNet* nets, int count)
 
     sFile f;
     FileInit(&f);
+    FileDelete(WIFI_STORE_PATH);
     if (!FileCreate(&f, WIFI_STORE_PATH)) return False;
     WifiStoreBody(&f, nets, count);
     FileClose(&f);
@@ -615,27 +630,65 @@ Bool WifiRememberNetwork(const char* ssid, const char* pass)
     if (!ssid || !ssid[0] || StrLen(ssid) > 32) return False;
     if (pass && StrLen(pass) > 64) return False;
 
-    WifiSavedNet nets[WIFI_MAX_SAVED];
+    // Copy first: callers may pass pointers into g_nets.
+    char s[33], p[65];
+    strncpy(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
+    strncpy(p, pass ? pass : "", sizeof(p) - 1); p[sizeof(p) - 1] = 0;
+
+    WifiSavedNet* nets = g_nets;
     int count = WifiLoadNetworks(nets, WIFI_MAX_SAVED);
 
     // Remove an older copy of this SSID, then insert at the front.
     int w = 0;
     for (int i = 0; i < count; i++)
     {
-        if (!strcmp(nets[i].ssid, ssid)) continue;
+        if (!strcmp(nets[i].ssid, s)) continue;
         if (w != i) nets[w] = nets[i];
         w++;
     }
     count = w;
     if (count >= WIFI_MAX_SAVED) count = WIFI_MAX_SAVED - 1;
     for (int i = count; i > 0; i--) nets[i] = nets[i - 1];
-    strncpy(nets[0].ssid, ssid, sizeof(nets[0].ssid) - 1);
-    nets[0].ssid[sizeof(nets[0].ssid) - 1] = 0;
-    strncpy(nets[0].pass, pass ? pass : "", sizeof(nets[0].pass) - 1);
-    nets[0].pass[sizeof(nets[0].pass) - 1] = 0;
+    strcpy(nets[0].ssid, s);
+    strcpy(nets[0].pass, p);
     count++;
 
     return WifiStoreWrite(nets, count);
+}
+
+int WifiGetNetworks(const WifiSavedNet** out)
+{
+    int count = WifiLoadNetworks(g_nets, WIFI_MAX_SAVED);
+    if (out) *out = g_nets;
+    return count;
+}
+
+Bool WifiForgetNetwork(const char* ssid)
+{
+    if (!ssid || !ssid[0]) return False;
+    char s[33];
+    strncpy(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
+    int count = WifiLoadNetworks(g_nets, WIFI_MAX_SAVED);
+    int w = 0;
+    for (int i = 0; i < count; i++)
+    {
+        if (!strcmp(g_nets[i].ssid, s)) continue;
+        if (w != i) g_nets[w] = g_nets[i];
+        w++;
+    }
+    if (w == count) return False;
+    return WifiStoreWrite(g_nets, w);
+}
+
+Bool WifiMoveNetwork(int index, int delta)
+{
+    int count = WifiLoadNetworks(g_nets, WIFI_MAX_SAVED);
+    int j = index + delta;
+    if (index < 0 || index >= count || j < 0 || j >= count) return False;
+    WifiSavedNet tmp = g_nets[index];
+    g_nets[index] = g_nets[j];
+    g_nets[j] = tmp;
+    return WifiStoreWrite(g_nets, count);
 }
 
 void WifiCredentialPoll(void)
@@ -675,7 +728,7 @@ void NativeWifiAutoConnectRestart(void)
 {
     if (!NativeWifiReady() || NativeWifiHotspotUp()) return;
 
-    WifiSavedNet nets[WIFI_MAX_SAVED];
+    WifiSavedNet* nets = g_nets;
     int count = WifiLoadNetworks(nets, WIFI_MAX_SAVED);
     if (count <= 0) return;
     if (g_connect_index >= count) g_connect_index = 0;

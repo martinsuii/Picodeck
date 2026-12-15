@@ -7,6 +7,7 @@
 #include "include.h"
 #include "../app_shared.h"
 #include "../wifi_module/wifi_shared.h"
+#include "qrcode.h"
 
 #define CFG_BUF_LEN 1024
 
@@ -45,6 +46,15 @@ static const uint16_t g_default_theme[APP_TH_COUNT] = {
     COL_RED,               // err
     COL_WHITE,             // sel
     RGBTO16(60, 60, 90),   // hl
+    RGBTO16(28, 28, 42),   // input_bg
+    COL_GRAY,              // border
+    RGBTO16(96, 96, 108),  // disabled
+    RGBTO16(24, 24, 36),   // dialog_bg
+    RGBTO16(24, 24, 36),   // toast_bg
+    COL_GRAY,              // scrollbar
+    COL_BLACK,             // shadow
+    COL_BLACK,             // selected_text
+    COL_WHITE,             // icon
 };
 
 const char* AppArgPath(void)
@@ -58,8 +68,29 @@ uint16_t AppTheme(int idx)
 {
     const app_info_t* ai = Info();
     if (idx < 0 || idx >= APP_TH_COUNT) return COL_WHITE;
-    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC) return ai->theme[idx];
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC)
+    {
+        if (idx < APP_TH_LEGACY_COUNT) return ai->theme[idx];
+        if (ai->theme_magic == APP_THEME_MAGIC && idx < ai->theme_count)
+            return ai->theme_ext[idx - APP_TH_LEGACY_COUNT];
+    }
     return g_default_theme[idx];
+}
+
+uint32_t AppThemeVersion(void)
+{
+    const app_info_t* ai = Info();
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC && ai->theme_magic == APP_THEME_MAGIC)
+        return ai->theme_version;
+    return 1;
+}
+
+int AppThemeCount(void)
+{
+    const app_info_t* ai = Info();
+    if (ai && ai->ext_magic == APP_INFO_EXT_MAGIC && ai->theme_magic == APP_THEME_MAGIC)
+        return ai->theme_count < APP_TH_COUNT ? ai->theme_count : APP_TH_COUNT;
+    return APP_TH_LEGACY_COUNT;
 }
 
 const char* AppThemeName(void)
@@ -156,16 +187,145 @@ void AppBootsel(void)
 }
 
 // ---------------------------------------------------------------------------
-// Crash screens
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Crash screen (full-screen BSOD style, direct display rows)
+// Crash screens (with QR report URL, no SD card required)
 // ---------------------------------------------------------------------------
 
 #define BSOD_BG   RGBTO16(96, 0, 0)
 #define BSOD_HDR  RGBTO16(48, 0, 0)
 #define BSOD_DIM  RGBTO16(255, 190, 190)
+
+#define CRASH_QR_PREFIX "https://pico.msuii.dev/crash?d="
+
+static const char CrashB64[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+static int CrashPut16(u8* p, int o, u32 v)
+{
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
+    return o;
+}
+
+static int CrashPut32(u8* p, int o, u32 v)
+{
+    p[o++] = (u8)(v & 0xFF);
+    p[o++] = (u8)((v >> 8) & 0xFF);
+    p[o++] = (u8)((v >> 16) & 0xFF);
+    p[o++] = (u8)((v >> 24) & 0xFF);
+    return o;
+}
+
+static Bool CrashUrl(const u8* p, int n, char* url, int max)
+{
+    const char* pre = CRASH_QR_PREFIX;
+    int o = 0;
+    for (int i = 0; pre[i]; i++)
+    {
+        if (o >= max - 1) return False;
+        url[o++] = pre[i];
+    }
+    int need = ((n + 2) / 3) * 4 - ((n % 3) ? (3 - n % 3) : 0);
+    if (o + need >= max) return False;
+    for (int i = 0; i < n; i += 3)
+    {
+        u32 v = (u32)p[i] << 16;
+        if (i + 1 < n) v |= (u32)p[i + 1] << 8;
+        if (i + 2 < n) v |= (u32)p[i + 2];
+        url[o++] = CrashB64[(v >> 18) & 63];
+        url[o++] = CrashB64[(v >> 12) & 63];
+        if (i + 1 < n) url[o++] = CrashB64[(v >> 6) & 63];
+        if (i + 2 < n) url[o++] = CrashB64[v & 63];
+    }
+    url[o] = 0;
+    return o <= 106;   // QR version 5-L byte mode limit
+}
+
+static int CrashPutId(u8* p, int o)
+{
+    const char* id = AppId();
+    int i = 0;
+    for (; i < 8 && id[i]; i++) p[o++] = (u8)id[i];
+    while (i++ < 8) p[o++] = 0;
+    return o;
+}
+
+static Bool AppBsodUrl(const char* title, const char* line1,
+                       const char* line2, u32 code,
+                       char* url, int max)
+{
+    u8 p[53];
+    int o = 0;
+    p[o++] = 'A';
+    o = CrashPutId(p, o);
+    o = CrashPut32(p, o, code);
+    const char* parts[3] = { title, line1, line2 };
+    for (int s = 0; s < 3; s++)
+    {
+        if (s > 0 && o < (int)sizeof(p)) p[o++] = 0x1F;
+        if (parts[s])
+        {
+            const char* c = parts[s];
+            while (*c && o < (int)sizeof(p)) p[o++] = (u8)*c++;
+        }
+    }
+    return CrashUrl(p, o, url, max);
+}
+
+static Bool AppFatalUrl(const sFatalFrame* f, char* url, int max)
+{
+    u8 p[55];
+    int o = 0;
+    p[o++] = 'F';
+    o = CrashPutId(p, o);
+    o = CrashPut16(p, o, f ? (u32)f->irq : 0);
+    u32 cfsr = *(volatile u32*)0xE000ED28u;
+    u32 hfsr = *(volatile u32*)0xE000ED2Cu;
+    u32 vals[11] = {
+        f ? f->pc : 0, cfsr, hfsr,
+        f ? f->r0 : 0, f ? f->r1 : 0, f ? f->r2 : 0, f ? f->r3 : 0,
+        f ? f->r12 : 0, f ? f->lr : 0, f ? f->xpsr : 0, f ? f->sp : 0
+    };
+    for (int i = 0; i < 11; i++) o = CrashPut32(p, o, vals[i]);
+    return CrashUrl(p, o, url, max);
+}
+
+static Bool CrashQrDraw(const char* text)
+{
+    const u8* m = NULL;
+    int size = 0;
+    if (!text || !QrEncode(text, &m, &size)) return False;
+
+    const int scale = 4;
+    const int total = size * scale;
+    const int margin = 4 * scale;
+    const int x0 = (WIDTH - total) / 2;
+    int y0 = (HEIGHT - total) / 2 - 8;
+    if (y0 < margin + 16) y0 = margin + 16;
+
+    int wx = x0 - margin;
+    int wy = y0 - margin;
+    int ww = total + margin * 2;
+    if (wx < 0 || wy < 0 || wx + ww > WIDTH || wy + ww > HEIGHT) return False;
+
+    DispStartImg((u16)wx, (u16)(wx + ww), (u16)wy, (u16)(wy + ww));
+    for (int py = 0; py < ww; py++)
+    {
+        for (int px = 0; px < ww; px++)
+        {
+            Bool dark = False;
+            if (px >= margin && px < margin + total &&
+                py >= margin && py < margin + total)
+            {
+                int r = (py - margin) / scale;
+                int c = (px - margin) / scale;
+                dark = m[r * size + c] != 0;
+            }
+            DispSendImg2(dark ? COL_BLACK : COL_WHITE);
+        }
+    }
+    DispStopImg();
+    return True;
+}
 
 static void BsodFill(u16 bg)
 {
@@ -188,59 +348,6 @@ static void BsodHeader(const char* title)
     DispDrawTextRow(":(", WIDTH - 24, 0, COL_WHITE, BSOD_HDR);
 }
 
-static char g_crash_path[32];
-
-static Bool AppSaveCrashLog(const char* title, const char* body)
-{
-    g_crash_path[0] = 0;
-
-    // App runtime init zeroes the SDK state (including SDType). If the crash
-    // happened before SDInit, the card is still there; mount it now.
-    if (!DiskValid())
-    {
-        SDInit();
-        DiskAutoMount();
-    }
-    if (!DiskValid()) return False;
-
-    DirCreate("/crash");
-
-    char path[32];
-    Bool found = False;
-    for (int i = 1; i < 1000; i++)
-    {
-        strcpy(path, "/crash/CRASH");
-        path[12] = (char)('0' + (i / 100) % 10);
-        path[13] = (char)('0' + (i / 10) % 10);
-        path[14] = (char)('0' + i % 10);
-        strcat(path, ".TXT");
-        if (!FileExist(path)) { found = True; break; }
-    }
-    if (!found) strcpy(path, "/crash/CRASH999.TXT");
-
-    char buf[512];
-    int o = 0;
-    const char* a = title ? title : "APP CRASH";
-    while (*a && o < 511) buf[o++] = *a++;
-    buf[o++] = '\n';
-    const char* b = "PicoDeck app log\n";
-    while (*b && o < 511) buf[o++] = *b++;
-    if (body) { const char* c = body; while (*c && o < 511) buf[o++] = *c++; }
-    if (o < 511) buf[o++] = '\n';
-    buf[o] = 0;
-
-    sFile f;
-    FileInit(&f);
-    if (!FileCreate(&f, path)) return False;
-    Bool ok = (FileWrite(&f, buf, (u32)o) == (u32)o);
-    FileClose(&f);
-    if (!ok) return False;
-
-    strncpy(g_crash_path, path, sizeof(g_crash_path) - 1);
-    g_crash_path[sizeof(g_crash_path) - 1] = 0;
-    return True;
-}
-
 // Direct GPIO read: in a fault the SysTick key scan is dead.
 static int BsodKey(void)
 {
@@ -251,23 +358,12 @@ static int BsodKey(void)
     return 0;
 }
 
-static __attribute__((noreturn)) void BsodWait(const char* body)
+static void BsodQrScreen(const char* url)
 {
-    for (;;)
-    {
-        int k = BsodKey();
-        if (k == 3) AppRecovery();
-        if (k == 1) AppExit();
-        if (k == 2) AppReboot();
-        if (k == 4)
-        {
-            Bool ok = AppSaveCrashLog("APP CRASH", body);
-            BsodRow(200, ok ? g_crash_path : "No SD card - log not saved",
-                    ok ? COL_WHITE : BSOD_DIM, BSOD_BG);
-            while (BsodKey() == 4) WaitMs(20);
-        }
-        WaitMs(30);
-    }
+    BsodHeader("CRASH QR");
+    if (!url || !CrashQrDraw(url))
+        BsodRow(100, "Could not build QR code.", COL_WHITE, BSOD_BG);
+    BsodRow(220, "Scan  Y: back  A: menu  X: reboot", COL_WHITE, BSOD_BG);
 }
 
 static void BsodFooter(void)
@@ -275,7 +371,7 @@ static void BsodFooter(void)
     BsodRow(152, "A: launcher", COL_WHITE, BSOD_BG);
     BsodRow(168, "X: restart", COL_WHITE, BSOD_BG);
     BsodRow(184, "UP+X: recovery", COL_WHITE, BSOD_BG);
-    BsodRow(200, "Y: save crash log", COL_WHITE, BSOD_BG);
+    BsodRow(200, "Y: crash QR code", COL_WHITE, BSOD_BG);
     BsodRow(224, "Press RESET if buttons do nothing", BSOD_DIM, BSOD_BG);
 }
 
@@ -285,29 +381,45 @@ void AppBsod(const char* title, const char* line1,
     SelFont8x8();
     DispBacklight(255);
 
-    BsodHeader(title ? title : "APP CRASH");
+    char url[112];
+    Bool have_url = AppBsodUrl(title, line1, line2, code, url, sizeof(url));
+    Bool qr = False;
 
-    char buf[40];
-    strcpy(buf, "App: ");
-    strcat(buf, AppId());
-    BsodRow(24, buf, COL_WHITE, BSOD_BG);
+    for (;;)
+    {
+        if (qr)
+        {
+            BsodQrScreen(have_url ? url : NULL);
+        }
+        else
+        {
+            BsodHeader(title ? title : "APP CRASH");
 
-    if (line1) BsodRow(40, line1, COL_WHITE, BSOD_BG);
-    if (line2) BsodRow(56, line2, BSOD_DIM, BSOD_BG);
+            char buf[40];
+            strcpy(buf, "App: ");
+            strcat(buf, AppId());
+            BsodRow(24, buf, COL_WHITE, BSOD_BG);
 
-    strcpy(buf, "CODE ");
-    DecHexNum(buf + 5, code, 8);
-    BsodRow(80, buf, COL_WHITE, BSOD_BG);
+            if (line1) BsodRow(40, line1, COL_WHITE, BSOD_BG);
+            if (line2) BsodRow(56, line2, BSOD_DIM, BSOD_BG);
 
-    // Text log body.
-    char body[256];
-    strcpy(body, "App: ");
-    strcat(body, AppId());
-    strcat(body, "\nCode: 0x");
-    DecHexNum(body + StrLen(body), code, 8);
+            strcpy(buf, "CODE ");
+            DecHexNum(buf + 5, code, 8);
+            BsodRow(80, buf, COL_WHITE, BSOD_BG);
 
-    BsodFooter();
-    BsodWait(body);
+            BsodFooter();
+        }
+
+        for (;;)
+        {
+            int k = BsodKey();
+            if (k == 3) AppRecovery();
+            if (k == 1) AppExit();
+            if (k == 2) AppReboot();
+            if (k == 4) { qr = !qr; break; }
+            WaitMs(30);
+        }
+    }
 }
 
 // Called by the crt0 unhandled-IRQ path.
@@ -317,58 +429,58 @@ void FatalErrorMsg(sFatalFrame* f)
     SelFont8x8();
     DispBacklight(255);
 
-    BsodHeader("APP CRASH");
-
-    char buf[48];
-    strcpy(buf, "App: ");
-    strcat(buf, AppId());
-    BsodRow(24, buf, COL_WHITE, BSOD_BG);
-    BsodRow(40, "Unhandled IRQ or hard fault", BSOD_DIM, BSOD_BG);
+    char url[112];
+    Bool have_url = AppFatalUrl(f, url, sizeof(url));
+    Bool qr = False;
 
     u32 irq = f ? (u32)f->irq : 0;
     u32 pc  = f ? f->pc : 0;
     u32 cfsr = *(volatile u32*)0xE000ED28u;
     u32 hfsr = *(volatile u32*)0xE000ED2Cu;
 
-    strcpy(buf, "IRQ ");
-    DecHexNum(buf + 4, irq, 2);
-    strcat(buf, "   PC ");
-    DecHexNum(buf + StrLen(buf), pc, 8);
-    BsodRow(64, buf, COL_WHITE, BSOD_BG);
-
-    strcpy(buf, "CFSR ");
-    DecHexNum(buf + 5, cfsr, 8);
-    BsodRow(80, buf, BSOD_DIM, BSOD_BG);
-
-    strcpy(buf, "HFSR ");
-    DecHexNum(buf + 5, hfsr, 8);
-    BsodRow(96, buf, BSOD_DIM, BSOD_BG);
-
-    char body[320];
-    strcpy(body, "App: ");
-    strcat(body, AppId());
-    strcat(body, "\nIRQ: ");
-    DecHexNum(body + StrLen(body), irq, 2);
-    strcat(body, "\nPC: 0x");
-    DecHexNum(body + StrLen(body), pc, 8);
-    strcat(body, "\nCFSR: 0x");
-    DecHexNum(body + StrLen(body), cfsr, 8);
-    strcat(body, "\nHFSR: 0x");
-    DecHexNum(body + StrLen(body), hfsr, 8);
-    if (f)
+    for (;;)
     {
-        strcat(body, "\nR0: 0x");
-        DecHexNum(body + StrLen(body), f->r0, 8);
-        strcat(body, " R1: 0x");
-        DecHexNum(body + StrLen(body), f->r1, 8);
-        strcat(body, "\nLR: 0x");
-        DecHexNum(body + StrLen(body), f->lr, 8);
-        strcat(body, " SP: 0x");
-        DecHexNum(body + StrLen(body), f->sp, 8);
-    }
+        if (qr)
+        {
+            BsodQrScreen(have_url ? url : NULL);
+        }
+        else
+        {
+            BsodHeader("APP CRASH");
 
-    BsodFooter();
-    BsodWait(body);
+            char buf[48];
+            strcpy(buf, "App: ");
+            strcat(buf, AppId());
+            BsodRow(24, buf, COL_WHITE, BSOD_BG);
+            BsodRow(40, "Unhandled IRQ or hard fault", BSOD_DIM, BSOD_BG);
+
+            strcpy(buf, "IRQ ");
+            DecHexNum(buf + 4, irq, 2);
+            strcat(buf, "   PC ");
+            DecHexNum(buf + StrLen(buf), pc, 8);
+            BsodRow(64, buf, COL_WHITE, BSOD_BG);
+
+            strcpy(buf, "CFSR ");
+            DecHexNum(buf + 5, cfsr, 8);
+            BsodRow(80, buf, BSOD_DIM, BSOD_BG);
+
+            strcpy(buf, "HFSR ");
+            DecHexNum(buf + 5, hfsr, 8);
+            BsodRow(96, buf, BSOD_DIM, BSOD_BG);
+
+            BsodFooter();
+        }
+
+        for (;;)
+        {
+            int k = BsodKey();
+            if (k == 3) AppRecovery();
+            if (k == 1) AppExit();
+            if (k == 2) AppReboot();
+            if (k == 4) { qr = !qr; break; }
+            WaitMs(30);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1288,5 +1400,283 @@ int AppHostReadInput(AppHostInput* out)
 
     __asm volatile ("dmb" ::: "memory");
     sh->host_in_tail = tail + 1;
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// AppToast / AppFilePicker
+// ---------------------------------------------------------------------------
+
+void AppToast(const char* text, uint32_t duration_ms)
+{
+    if (!text || !text[0]) return;
+    if (duration_ms == 0) duration_ms = 1600;
+    if (duration_ms > 5000) duration_ms = 5000;
+
+    char lines[3][40];
+    int nlines = 0;
+    const char* p = text;
+    int max_chars = (WIDTH - 44) / FONTW;
+    if (max_chars > 38) max_chars = 38;
+    while (*p && nlines < 3)
+    {
+        while (*p == ' ' || *p == '\n' || *p == '\r') p++;
+        if (!*p) break;
+        int n = 0;
+        while (p[n] && p[n] != '\n' && p[n] != '\r' && n < max_chars) n++;
+        int take = n;
+        while (take > 0 && p[take] != 0 && p[take] != ' ' && p[take] != '\n' && p[take] != '\r')
+            take--;
+        if (take <= 0) take = n;
+        if (take > (int)sizeof(lines[0]) - 1) take = (int)sizeof(lines[0]) - 1;
+        memcpy(lines[nlines], p, (u32)take);
+        lines[nlines][take] = 0;
+        nlines++;
+        p += take;
+    }
+    if (nlines == 0) return;
+
+    int h = 10 + nlines * 10;
+    int y = HEIGHT - 16 - h;
+    DrawRect(10, y, WIDTH - 20, h, AppTheme(APP_TH_PANEL));
+    DrawFrame(10, y, WIDTH - 20, h, AppTheme(APP_TH_ACCENT));
+    for (int i = 0; i < nlines; i++)
+        DrawText(lines[i], 20, y + 5 + i * 10, AppTheme(APP_TH_TEXT));
+    DispUpdate();
+    WaitMs(duration_ms);
+}
+
+typedef struct {
+    char name[24];
+    u8 is_dir;
+} AppPickEntry;
+
+static AppPickEntry g_pick[32];
+static int g_pick_count;
+static char g_pick_path[128];
+
+static void AppPickLoad(const char* dir, const char* ext)
+{
+    g_pick_count = 0;
+    strncpy(g_pick_path, dir, sizeof(g_pick_path) - 1);
+    g_pick_path[sizeof(g_pick_path) - 1] = 0;
+    if (g_pick_path[0] != '/') strcpy(g_pick_path, "/");
+
+    if (strcmp(g_pick_path, "/") != 0)
+    {
+        strcpy(g_pick[0].name, "..");
+        g_pick[0].is_dir = 1;
+        g_pick_count = 1;
+    }
+
+    sFile find;
+    sFileInfo info;
+
+    FileInit(&find);
+    if (FindOpen(&find, g_pick_path))
+    {
+        while (FindNext(&find, &info, ATTR_DIR_MASK, "*") && g_pick_count < 32)
+        {
+            if (info.namelen == 0 || info.name[0] == '.') continue;
+            if (!(info.attr & ATTR_DIR)) continue;
+            int n = info.namelen; if (n > 23) n = 23;
+            memcpy(g_pick[g_pick_count].name, info.name, (u32)n);
+            g_pick[g_pick_count].name[n] = 0;
+            g_pick[g_pick_count].is_dir = 1;
+            g_pick_count++;
+        }
+        FindClose(&find);
+    }
+
+    FileInit(&find);
+    if (!FindOpen(&find, g_pick_path)) return;
+    while (FindNext(&find, &info, ATTR_ARCH, "*") && g_pick_count < 32)
+    {
+        if (info.namelen == 0 || info.name[0] == '.') continue;
+        if (info.attr & ATTR_DIR) continue;
+        if (ext && ext[0])
+        {
+            const char* dot = NULL;
+            for (int i = 0; i < info.namelen; i++)
+                if (info.name[i] == '.') dot = info.name + i;
+            if (!dot) continue;
+            int k = 0;
+            while (ext[k] && dot[1 + k])
+            {
+                char c = dot[1 + k];
+                char want = ext[k];
+                if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+                if (want >= 'a' && want <= 'z') want = (char)(want - 'a' + 'A');
+                if (c != want) break;
+                k++;
+            }
+            if (ext[k] || dot[1 + k]) continue;
+        }
+        int n = info.namelen; if (n > 23) n = 23;
+        memcpy(g_pick[g_pick_count].name, info.name, (u32)n);
+        g_pick[g_pick_count].name[n] = 0;
+        g_pick[g_pick_count].is_dir = 0;
+        g_pick_count++;
+    }
+    FindClose(&find);
+}
+
+// Returns -1 cancel, -2 "use this folder" (save mode), or a file index.
+static int AppPickChoose(const char* ext, int save_mode, int sel)
+{
+    while (1)
+    {
+        int rows = g_pick_count + (save_mode ? 1 : 0);
+        if (rows <= 0)
+        {
+            DrawClearCol(AppTheme(APP_TH_BG));
+            DrawText2(save_mode ? "Save to folder" : "Open file", 10, 10,
+                      AppTheme(APP_TH_TITLE));
+            DrawText("No files here.", 12, 70, AppTheme(APP_TH_DIM));
+            DrawText("X: back", 12, HEIGHT - 14, AppTheme(APP_TH_DIM));
+            DispUpdate();
+            while (1)
+            {
+                u8 k = KeyGet();
+                if (k == KEY_X) return -1;
+                WaitMs(20);
+            }
+        }
+        if (sel < 0) sel = rows - 1;
+        if (sel >= rows) sel = 0;
+
+        DrawClearCol(AppTheme(APP_TH_BG));
+        DrawText2(save_mode ? "Save to folder" : "Open file", 10, 10,
+                  AppTheme(APP_TH_TITLE));
+        DrawRect(10, 34, WIDTH - 20, 1, AppTheme(APP_TH_DIM));
+        DrawText(g_pick_path, 10, 42, AppTheme(APP_TH_DIM));
+
+        int top = sel - 7;
+        if (top < 0) top = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            int idx = top + i;
+            if (idx >= rows) break;
+            int y = 62 + i * 17;
+            if (idx == sel)
+                DrawRect(8, y - 2, WIDTH - 16, FONTH + 4, AppTheme(APP_TH_HL));
+            char buf[40];
+            const char* label;
+            if (save_mode && idx == 0)
+                label = "[ Use this folder ]";
+            else
+            {
+                int ei = idx - (save_mode ? 1 : 0);
+                if (g_pick[ei].is_dir)
+                {
+                    strcpy(buf, "[");
+                    strncat(buf, g_pick[ei].name, sizeof(buf) - 4);
+                    strcat(buf, "]");
+                }
+                else
+                {
+                    strncpy(buf, g_pick[ei].name, sizeof(buf) - 1);
+                    buf[sizeof(buf) - 1] = 0;
+                }
+                label = buf;
+            }
+            DrawText(label, 18, y, idx == sel ? AppTheme(APP_TH_SEL) : AppTheme(APP_TH_TEXT));
+        }
+        DrawText("A: select  X: cancel", 10, HEIGHT - 14, AppTheme(APP_TH_DIM));
+        DispUpdate();
+
+        u8 k = KeyGet();
+        if (k == NOKEY) { WaitMs(20); continue; }
+        if (k == KEY_X) return -1;
+        if (k == KEY_UP) { sel = (sel + rows - 1) % rows; continue; }
+        if (k == KEY_DOWN) { sel = (sel + 1) % rows; continue; }
+        if (k != KEY_A) continue;
+
+        if (save_mode && sel == 0) return -2;
+        int ei = sel - (save_mode ? 1 : 0);
+        if (ei < 0 || ei >= g_pick_count) continue;
+        if (g_pick[ei].is_dir)
+        {
+            char next[128];
+            if (!strcmp(g_pick[ei].name, ".."))
+            {
+                int len = (int)StrLen(g_pick_path);
+                while (len > 1 && g_pick_path[len - 1] != '/') len--;
+                if (len > 1) len--;
+                if (len < 1) len = 1;
+                memcpy(next, g_pick_path, (u32)len);
+                next[len] = 0;
+            }
+            else
+            {
+                int n = (int)StrLen(g_pick_path);
+                strncpy(next, g_pick_path, sizeof(next) - 1);
+                next[sizeof(next) - 1] = 0;
+                if (n > 1) strncat(next, "/", sizeof(next) - StrLen(next) - 1);
+                strncat(next, g_pick[ei].name, sizeof(next) - StrLen(next) - 1);
+            }
+            AppPickLoad(next, ext);
+            sel = 0;
+            continue;
+        }
+        if (!save_mode) return ei;
+    }
+}
+
+int AppFilePicker(const char* start_dir, const char* ext, int mode,
+                  const char* suggested_name, char* out_path, int out_size)
+{
+    if (!out_path || out_size < 2) return -1;
+    out_path[0] = 0;
+    if (!DiskValid())
+    {
+        SDInit();
+        DiskAutoMount();
+    }
+    if (!DiskValid()) return -2;
+
+    const char* dir = (start_dir && start_dir[0]) ? start_dir : "/";
+    AppPickLoad(dir, ext);
+
+    if (mode == APP_FILE_SAVE)
+    {
+        int sel = AppPickChoose(ext, 1, 0);
+        if (sel == -1) return 0;
+        if (sel != -2) return 0;
+        const char* name = (suggested_name && suggested_name[0]) ? suggested_name : "FILE.BIN";
+        // Validate an 8.3-safe file name (no path separators or wildcards).
+        int base_len = 0, ext_len = 0, seen_dot = 0;
+        for (int i = 0; name[i]; i++)
+        {
+            char c = name[i];
+            if (c == '/' || c == '\\' || c == ':' || c == '*' ||
+                c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                return -4;
+            if (c == '.')
+            {
+                if (seen_dot) return -4;
+                seen_dot = 1;
+                continue;
+            }
+            if (seen_dot) ext_len++; else base_len++;
+            if (ext_len > 3 || base_len > 8) return -4;
+        }
+        if (base_len == 0 || (seen_dot && ext_len == 0)) return -4;
+        int n = (int)StrLen(g_pick_path);
+        if (n + 1 + (int)StrLen(name) >= out_size) return -3;
+        strcpy(out_path, g_pick_path);
+        if (n > 1) strcat(out_path, "/");
+        strncat(out_path, name, (size_t)(out_size - StrLen(out_path) - 1));
+        return 1;
+    }
+
+    int sel = AppPickChoose(ext, 0, 0);
+    if (sel < 0) return 0;
+    if (sel >= g_pick_count) return 0;
+    int n = (int)StrLen(g_pick_path);
+    if (n + 1 + (int)StrLen(g_pick[sel].name) >= out_size) return -3;
+    strcpy(out_path, g_pick_path);
+    if (n > 1) strcat(out_path, "/");
+    strncat(out_path, g_pick[sel].name, (size_t)(out_size - StrLen(out_path) - 1));
     return 1;
 }

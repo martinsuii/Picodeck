@@ -10,6 +10,7 @@ add_executable(wifi_module
     wifi_module.c
     wifi_ap.c
     wifi_web.c
+    wifi_mdns.c
     dhcpserver.c
 )
 

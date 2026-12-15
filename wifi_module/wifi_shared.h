@@ -20,7 +20,7 @@
 #define WIFI_HOST_EV_SLOTS  6
 #define WIFI_HOST_IN_SLOTS  8
 #define WIFI_HOST_IN_MAX    120
-#define WIFI_HOST_CONN_BYTES 4096u   // app-owned connection table for the host
+#define WIFI_HOST_CONN_BYTES 6144u   // app-owned connection table for the host
 #define WIFI_HOST_CONN_HDR   16u     // magic + generation at the start of the table
 #define WIFI_HOST_CONN_MAGIC 0x4B474850u // "PHGK"
 
@@ -138,7 +138,8 @@ typedef struct {
 #define WIFI_NET_FEATURE_SOCKETS  1u
 #define WIFI_FEATURE_HOTSPOT      1u
 #define WIFI_HOST_FEATURE_HOST    1u
-#define WIFI_PROTO_VERSION_STR    "1.5.0"
+#define WIFI_HOST_FEATURE_GAME    2u   // 1 KB request buffer + 6 KB app table
+#define WIFI_PROTO_VERSION_STR    "1.6.0"
 
 #define WIFI_HTTP_BUF_ADDR  0x20038000u
 #define WIFI_HTTP_BUF_SIZE  0x1000u

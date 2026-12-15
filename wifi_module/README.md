@@ -54,6 +54,11 @@ The module replaces whatever game was in the game area. Flashing a game later
 erases it; flash the module again to get WiFi back. The launcher's PLAY option
 detects the module and refuses to jump into it.
 
+The generated module UF2 now also patches its bundled boot2 to jump to
+PicoDeck recovery (1 MB layout), so flashing it directly through BOOTSEL/RPI-RP2
+is safe too — never use an older unpatched module UF2 there, because its
+standard boot2 overwrites the launcher's recovery boot chain.
+
 ## WiFi credentials
 
 The launcher reads `/wifi.cfg` from the SD card at boot and sends it to the
@@ -82,6 +87,8 @@ The launcher's **SETTINGS → WIFI** menu drives this module when installed:
 
 - **Scan networks** — live scan, pick a network, enter the password
 - **Connect saved** — cycles through `/wifi_networks.cnf`
+- **Saved networks** — list saved networks, **A** connect, **Y** forget,
+  **LEFT/RIGHT** reorder, **X** back
 - **Companion hotspot** — AP-only SoftAP (`PicoPad` / `picodeck`, 192.168.4.1)
 - **Disconnect** — leaves the network or stops the hotspot
 
@@ -102,7 +109,16 @@ re-enables station mode and reconnects the last saved network. DHCP is built
 in. TCP 2323 is reachable at `192.168.4.1`; the companion's FS commands are
 forwarded to core 0 over the shared rings.
 
-## Game host (module 1.5.0)
+## mDNS (module 1.6.0)
+
+The module runs a small mDNS responder on UDP 5353 / multicast
+`224.0.0.251`. It answers A queries for `picopad.local` with the current
+station address, or `192.168.4.1` while the hotspot is up. The responder is
+started/stopped with the module and joins/leaves the multicast group as STA or
+AP interfaces come up. Use it directly (`http://picopad.local/`,
+`picopad.local:2323`) or in the companion's WiFi host field.
+
+## Game host (module 1.5.1+)
 
 ```
 HOST SET <page> <page_len> <snap> <stride> <max> <conns> <conns_len>

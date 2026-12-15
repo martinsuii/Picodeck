@@ -116,7 +116,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         WaitMs(50);
     }
 
-    strcpy(g_last_wifi_reason, "Timed out. Check signal and password.");
+    strcpy(g_last_wifi_reason, "Timed out. Check signal/password.");
     return NativeWifiLinkUp();
 }
 
@@ -283,17 +283,17 @@ static void WifiScanMenu(void)
     int n = NativeWifiScan(nets, WIFI_NET_MAX, 20000);
     if (n == -2)
     {
-        WifiMessage("Scan timed out.", "Try again.");
+        WifiMessage("Scan timed out.", NULL);
         return;
     }
     if (n < 0)
     {
-        WifiMessage("Module is not ready.", "Check SETTINGS > WIFI status.");
+        WifiMessage("Module not ready.", "See WIFI status.");
         return;
     }
     if (n == 0)
     {
-        WifiMessage("No networks found.", "Move closer to the router.");
+        WifiMessage("No networks.", "Move closer to router.");
         return;
     }
 
@@ -337,6 +337,96 @@ static void WifiHotspotToggle(void)
     else WifiMessage("PicoPad / picodeck", NativeWifiHotspotIp());
 }
 
+static Bool WifiSsidIsActive(const char* ssid)
+{
+    if (!NativeWifiLinkUp() || NativeWifiHotspotUp()) return False;
+    int i = 0;
+    for (; ssid[i]; i++)
+        if ((char)WIFI_SHARED->ssid[i] != ssid[i]) return False;
+    return WIFI_SHARED->ssid[i] == 0;
+}
+
+static void WifiSavedNetworksMenu(void)
+{
+    int sel = 0;
+    Bool redraw = True;
+
+    const WifiSavedNet* nets = NULL;
+    int count = 0;
+
+    while (1)
+    {
+        if (redraw)
+        {
+            count = WifiGetNetworks(&nets);
+            if (sel >= count) sel = count > 0 ? count - 1 : 0;
+            WifiFrame("SAVED NETWORKS", "A:connect Y:forget L/R:move X:back");
+            if (count == 0)
+            {
+                DrawText("No saved networks.", 20, 100, g_theme.menu_dim);
+            }
+            int top = sel - 6;
+            if (top < 0) top = 0;
+            for (int i = 0; i < 7; i++)
+            {
+                int idx = top + i;
+                if (idx >= count) break;
+                int y = 56 + i * 20;
+                Bool cur = (idx == sel);
+                Bool active = WifiSsidIsActive(nets[idx].ssid);
+                if (cur)
+                    DrawRect(24, y - 2, WIDTH - 48, FONTH + 4, g_theme.menu_hl);
+                DrawText(cur ? ">" : (active ? "*" : " "), 30, y,
+                         cur ? g_theme.menu_sel : g_theme.menu_text);
+                DrawText(nets[idx].ssid, 46, y, cur ? g_theme.menu_sel : g_theme.menu_text);
+            }
+            DispUpdate();
+            redraw = False;
+        }
+
+        u8 k = KeyGet();
+        if (k == NOKEY) { WaitMs(20); continue; }
+        if (k == KEY_UP) { if (count) sel = (sel + count - 1) % count; }
+        else if (k == KEY_DOWN) { if (count) sel = (sel + 1) % count; }
+        else if (k == KEY_LEFT) { if (WifiMoveNetwork(sel, -1)) sel--; }
+        else if (k == KEY_RIGHT) { if (WifiMoveNetwork(sel, 1)) sel++; }
+        else if (k == KEY_Y)
+        {
+            if (count > 0)
+            {
+                char ssid[33];
+                strncpy(ssid, nets[sel].ssid, sizeof(ssid) - 1);
+                ssid[sizeof(ssid) - 1] = 0;
+                Bool active = WifiSsidIsActive(ssid);
+                if (WifiForgetNetwork(ssid))
+                {
+                    if (active)
+                    {
+                        NativeWifiSend("WIFI CLEAR");
+                        NativeWifiAutoConnectRestart();
+                    }
+                    WifiMessage("Network forgotten.", active ? "Trying next saved network..." : NULL);
+                }
+                else WifiMessage("Could not forget.", NULL);
+            }
+        }
+        else if (k == KEY_A)
+        {
+            if (count > 0)
+            {
+                if (WifiConnectAndWait(nets[sel].ssid, nets[sel].pass))
+                {
+                    sel = 0;
+                    WifiMessage("Connected.", NativeWifiIp());
+                }
+                else WifiMessage("Connection failed.", g_last_wifi_reason);
+            }
+        }
+        else if (k == KEY_X) return;
+        redraw = True;
+    }
+}
+
 void WifiMenuRun(void)
 {
     if (!NativeWifiPresent())
@@ -364,6 +454,7 @@ void WifiMenuRun(void)
     static const char* const labels[] = {
         "Scan networks",
         "Connect saved",
+        "Saved networks",
         "Companion hotspot",
         "Disconnect",
     };
@@ -413,8 +504,9 @@ void WifiMenuRun(void)
                 NativeWifiAutoConnectRestart();
                 WifiMessage("Trying saved networks...", NULL);
                 break;
-            case 2: WifiHotspotToggle(); break;
-            case 3:
+            case 2: WifiSavedNetworksMenu(); break;
+            case 3: WifiHotspotToggle(); break;
+            case 4:
                 if (NativeWifiHotspotUp())
                 {
                     NativeWifiHotspotStop();

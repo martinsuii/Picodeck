@@ -27,6 +27,8 @@
 #define APP_INFO_EXT_MAGIC  0x324E4649u  // "IFN2"
 
 // Semantic colours apps can use to match the active launcher theme.
+// Tokens 0..10 are the v1 handoff layout (kept in app_info_t.theme[] for old
+// apps); tokens 11+ live in the appended theme_ext[] table.
 enum {
     APP_TH_BG = 0,
     APP_TH_PANEL,
@@ -39,8 +41,22 @@ enum {
     APP_TH_ERR,
     APP_TH_SEL,
     APP_TH_HL,
+    APP_TH_INPUT_BG,
+    APP_TH_BORDER,
+    APP_TH_DISABLED,
+    APP_TH_DIALOG_BG,
+    APP_TH_TOAST_BG,
+    APP_TH_SCROLLBAR,
+    APP_TH_SHADOW,
+    APP_TH_SELECTED_TEXT,
+    APP_TH_ICON,
     APP_TH_COUNT
 };
+
+#define APP_TH_LEGACY_COUNT 11
+#define APP_THEME_VERSION   2u
+#define APP_THEME_MAGIC     0x324D4854u  // "THM2"
+#define APP_TH_EXT_COUNT    (APP_TH_COUNT - APP_TH_LEGACY_COUNT)
 
 // Handoff struct written by the launcher at APP_INFO_ADDR just before the
 // jump. Not part of app RAM (the app heap ends at 0x20037800).
@@ -76,8 +92,16 @@ typedef struct {
     // Extended fields (check ext_magic first). Old apps ignore these.
     uint32_t ext_magic;      // APP_INFO_EXT_MAGIC
     char     arg_path[96];   // file passed by "Open with app", or ""
-    uint16_t theme[APP_TH_COUNT];
+    uint16_t theme[APP_TH_LEGACY_COUNT];
     char     theme_name[16];
+
+    // Theme palette v2 (appended so v1 apps keep their offsets). Check
+    // theme_magic == APP_THEME_MAGIC and idx < theme_count before using
+    // tokens 11+; AppTheme() falls back to safe defaults otherwise.
+    uint32_t theme_magic;    // APP_THEME_MAGIC
+    uint16_t theme_version;  // APP_THEME_VERSION
+    uint16_t theme_count;    // number of valid APP_TH_* tokens
+    uint16_t theme_ext[APP_TH_EXT_COUNT];
 } app_info_t;
 
 #endif // _APP_SHARED_H

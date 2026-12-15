@@ -126,11 +126,14 @@ static int ReadText(const char* path, char* buf, int max)
 
 static Bool WriteText(const char* path, const char* buf, int len)
 {
+    if (!DiskAutoMount()) return False;
     sFile f;
     FileInit(&f);
+    FileDelete(path);
     if (!FileCreate(&f, path)) return False;
     Bool ok = (FileWrite(&f, buf, (u32)len) == (u32)len);
     FileClose(&f);
+    DiskFlush();
     return ok;
 }
 
@@ -731,6 +734,7 @@ static Bool AppInstallPapp(const char* pappName)
 
         sFile o;
         FileInit(&o);
+        FileDelete(outpath);
         if (!FileCreate(&o, outpath))
         {
             ok = False;
@@ -792,7 +796,7 @@ static Bool AppInstallPapp(const char* pappName)
         DiskAutoMount();
         if (!AppsCfgAdd(id) || !AppCreateConfig(id))
         {
-            AppMessage("Files installed, but apps.cfg write failed.", id);
+            AppMessage("apps.cfg write failed.", id);
             return False;
         }
     }
@@ -1035,6 +1039,7 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
             {
                 char path[96];
                 JoinPath(path, sizeof(path), APPS_DIR, name);
+                FileDelete(path);
                 if (FileCreate(&f, path)) open = True;
             }
         }
@@ -1417,6 +1422,19 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
         ai->theme[APP_TH_ERR]    = g_theme.err_color;
         ai->theme[APP_TH_SEL]    = g_theme.menu_sel;
         ai->theme[APP_TH_HL]     = g_theme.menu_hl;
+
+        ai->theme_magic = APP_THEME_MAGIC;
+        ai->theme_version = APP_THEME_VERSION;
+        ai->theme_count = APP_TH_COUNT;
+        ai->theme_ext[APP_TH_INPUT_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_hl;
+        ai->theme_ext[APP_TH_BORDER - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_DISABLED - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_DIALOG_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_bg;
+        ai->theme_ext[APP_TH_TOAST_BG - APP_TH_LEGACY_COUNT] = g_theme.menu_bg;
+        ai->theme_ext[APP_TH_SCROLLBAR - APP_TH_LEGACY_COUNT] = g_theme.menu_dim;
+        ai->theme_ext[APP_TH_SHADOW - APP_TH_LEGACY_COUNT] = COL_BLACK;
+        ai->theme_ext[APP_TH_SELECTED_TEXT - APP_TH_LEGACY_COUNT] = g_theme.menu_sel;
+        ai->theme_ext[APP_TH_ICON - APP_TH_LEGACY_COUNT] = g_theme.menu_text;
 
         const char* tn = ThemeActiveName();
         if (!tn || !tn[0]) tn = "default";
@@ -1974,7 +1992,7 @@ void AppsMenuRun(void)
     AppMessage("Apps need the 1 MB layout.", NULL);
     return;
 #else
-    if (!DiskValid())
+    if (!DiskAutoMount())
     {
         AppMessage("No SD card.", "Insert the card and try again.");
         return;

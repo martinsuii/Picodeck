@@ -95,24 +95,45 @@ function parseTheme(buf) {
   }
 
   let keys = 0;
-  let declaredName = '';
+  const meta = {
+    name: '', author: '', description: '', version: '', tags: [], min_launcher: '', preview: '',
+  };
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#') || line.startsWith(';')) continue;
     const eq = line.indexOf('=');
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim().toLowerCase();
-    const value = line.slice(eq + 1).trim();
+    let value = line.slice(eq + 1).trim();
+    if (!key.startsWith('duck')) {
+      const m = value.match(/^(.*?)(?:\s;.*)$/);
+      if (m) value = m[1].trim();
+    }
     if (/^[a-z][a-z0-9_]*$/.test(key)) keys++;
-    if (key === 'name' && value) declaredName = value;
+    if (key === 'version') {
+      const m = value.match(/^v?(\d+)/i);
+      if (!m || Number(m[1]) !== 1) throw new Error(`Unsupported theme version "${value}".`);
+      meta.version = oneLine(value, 16);
+    } else if (key === 'name') meta.name = oneLine(value, 40);
+    else if (key === 'author') meta.author = oneLine(value, 40);
+    else if (key === 'description') meta.description = cleanText(value, 400);
+    else if (key === 'tags') {
+      meta.tags = value.split(',').map((x) => oneLine(x, 24)).filter(Boolean).slice(0, 12);
+    } else if (key === 'min_launcher') meta.min_launcher = oneLine(value, 16);
+    else if (key === 'preview') meta.preview = oneLine(value, 120);
   }
 
   if (keys < 2) throw new Error('This does not look like a theme (no key=value settings found).');
 
   return {
     kind: 'theme',
-    name: oneLine(declaredName, 40),
-    version: '',
+    name: meta.name,
+    version: meta.version,
+    author: meta.author,
+    description: meta.description,
+    tags: meta.tags,
+    min_launcher: meta.min_launcher,
+    preview: meta.preview,
     files: [],
   };
 }

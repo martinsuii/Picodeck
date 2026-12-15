@@ -2,6 +2,14 @@
 ; Drop this file into /themes/ on the SD card, then pick it in Themes.
 
 ; base colours
+version=1
+name=Neon
+author=PicoDeck
+description=Cyberpunk magenta and cyan palette with a custom mascot.
+tags=neon,cyberpunk,magenta,cyan,dark
+min_launcher=1.0.6
+preview=Neon boot splash and magenta menu
+
 bg=0A0114
 duck_color=00FFFF
 

@@ -24,6 +24,10 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -214,6 +218,13 @@ public class NativeBridge {
             case "assetText":
                 return new String(readAsset(a.getString("path")), StandardCharsets.UTF_8);
 
+            case "appVersion":
+                return activity.getPackageManager()
+                        .getPackageInfo(activity.getPackageName(), 0)
+                        .versionName;
+            case "checkUpdate":
+                return checkUpdate(a.getString("currentVersion"));
+
             case "usbList":
                 return usbList();
             case "tcpConnect":
@@ -229,6 +240,102 @@ public class NativeBridge {
                 return sendBatch(a);
             default:
                 throw new Exception("Unknown native call: " + method);
+        }
+    }
+
+    // --- update check ------------------------------------------------------
+
+    private static final String RELEASES_URL =
+            "https://api.github.com/repos/martinsuii/Picodeck/releases/latest";
+    private static final Pattern COMPANION_ASSET =
+            Pattern.compile(
+                    "^PicoDeckCompanion-android-(\\d+\\.\\d+(?:\\.\\d+)?)\\.apk$",
+                    Pattern.CASE_INSENSITIVE);
+
+    private static int[] parseVersion(String v) {
+        if (v == null) return null;
+        Matcher m = Pattern.compile("^v?(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?")
+                .matcher(v.trim());
+        if (!m.find()) return null;
+        int[] out = new int[3];
+        for (int i = 0; i < 3; i++) {
+            String g = m.group(i + 1);
+            out[i] = g == null ? 0 : Integer.parseInt(g);
+        }
+        return out;
+    }
+
+    private static int compareVersions(int[] a, int[] b) {
+        for (int i = 0; i < 3; i++) {
+            if (a[i] != b[i]) return a[i] > b[i] ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private Object checkUpdate(String currentVersion) throws Exception {
+        int[] cur = parseVersion(currentVersion);
+        if (cur == null) throw new Exception("Invalid current version");
+        HttpURLConnection conn = (HttpURLConnection) new URL(RELEASES_URL).openConnection();
+        try {
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("User-Agent", "PicoDeckCompanion/" + currentVersion);
+            int code = conn.getResponseCode();
+            if (code == 403 || code == 429) {
+                throw new Exception("GitHub rate limit reached (HTTP " + code + ")");
+            }
+            if (code != 200) throw new Exception("GitHub returned HTTP " + code);
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream in = conn.getInputStream()) {
+                byte[] chunk = new byte[8192];
+                int n;
+                while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
+            }
+            JSONObject release = new JSONObject(buf.toString("UTF-8"));
+            JSONArray assets = release.optJSONArray("assets");
+            String bestVersion = null;
+            int[] bestParsed = null;
+            String bestName = null;
+            String bestUrl = null;
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject asset = assets.optJSONObject(i);
+                    if (asset == null) continue;
+                    String name = asset.optString("name", "");
+                    Matcher m = COMPANION_ASSET.matcher(name);
+                    if (!m.matches()) continue;
+                    String ver = m.group(1);
+                    int[] parsed = parseVersion(ver);
+                    if (parsed == null) continue;
+                    if (bestParsed == null || compareVersions(parsed, bestParsed) > 0) {
+                        bestVersion = ver;
+                        bestParsed = parsed;
+                        bestName = name;
+                        bestUrl = asset.optString("browser_download_url", "");
+                    }
+                }
+            }
+            if (bestVersion == null) {
+                throw new Exception("Latest release has no companion APK asset");
+            }
+            JSONObject result = new JSONObject();
+            result.put("currentVersion", currentVersion);
+            result.put("latestVersion", bestVersion);
+            result.put("updateAvailable", compareVersions(bestParsed, cur) > 0);
+            result.put("assetName", bestName);
+            result.put("downloadUrl", bestUrl);
+            result.put("releaseUrl", release.optString("html_url", ""));
+            result.put("releaseTag", release.optString("tag_name", ""));
+            result.put("publishedAt", release.optString("published_at", ""));
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat(
+                    "yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US);
+            fmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            result.put("checkedAt", fmt.format(new java.util.Date()));
+            result.put("cached", false);
+            return result;
+        } finally {
+            conn.disconnect();
         }
     }
 

@@ -124,8 +124,15 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 
 - **SETTINGS → WIFI → Scan networks** lists nearby SSIDs.
 - **Connect saved** cycles through `/wifi_networks.cnf`.
+- **Saved networks** lists the saved networks (`*` marks the active one):
+  **A** connect, **Y** forget, **LEFT/RIGHT** move the network up/down, **X**
+  back. Forgetting the active network clears the link and tries the next saved
+  network.
 - Every successful connection is saved automatically, newest first, up to 16
   networks. The newest is mirrored to `/wifi.cnf` for the ESP32 bridge.
+- **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
+  address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
+  companion's WiFi host field or a browser on the same network.
 - **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
@@ -145,8 +152,8 @@ shortened to 8.3, and the saved name is shown after the upload.
 - **PLAY is disabled** while the module is installed.
 - No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.
-- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage /
-  crash log to diagnose. A missing or half-flashed module is the usual cause.
+- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage
+  to diagnose. A missing or half-flashed module is the usual cause.
 
 ## Apps
 
@@ -216,9 +223,13 @@ for the file format.
 
 ### Pick a theme
 
-**SETTINGS → Themes** lists `Default` plus every `.thm` file on the card.
+**SETTINGS → Themes** lists `Default` plus every `.thm` file on the card
+(deduplicated when `/themes` and `/Themes` are the same FAT folder).
 **A** applies the highlighted theme, **X** goes back. The active theme is
-marked with `*`.
+marked with `*`. Theme validation issues are reported with line numbers by the
+companion theme studio and storefront. Theme metadata (`name=`, `author=`,
+`description=`, `tags=`, `min_launcher=`, `preview=`, `version=1`) is shown in
+the companion theme list and used by the theme store.
 
 ### Install from the internet
 
@@ -285,6 +296,8 @@ The desktop and Android companion can:
   `Conf`, `Themes` and the first-boot marker
 - edit themes with a live 320×240 preview
 - inspect UF2 files and stage updates
+- check the installed version and look for a newer companion release
+  (**Help → Companion → Check for updates**)
 - show device status, launch apps, switch themes, reboot, enter BOOTSEL
 
 The PicoPad exposes **USB CDC at boot** and runs the companion service in the
@@ -306,17 +319,17 @@ background. You do **not** need to open the Companion Link screen.
 - Recovery menu: **Boot launcher**, **Boot to BOOTSEL**, **Restart**.
 - If recovery itself is broken, use **BOOTSEL** and flash the install image.
 
-## Crash logs
+## Crash QR reports
 
-On a launcher, app or WiFi BSOD press **Y**:
+On a launcher or app BSOD press **Y** to show a QR code. Scan it with a phone
+to open a plaintext crash report at `https://pico.msuii.dev/crash`:
 
-- Launcher: IRQ, PC, CFSR, HFSR and registers
-- App: app id + the same fault details
-- WiFi: stage, reason, module version, fault registers
+- Launcher: version, IRQ, PC, CFSR, HFSR, R0–R3, R12, LR, xPSR and SP
+- App: app id, custom crash lines/code, and full fault registers on hard faults
 
-Logs are written to `/crash/CRASHnnn.TXT` on the SD card. If the card is
-read-only or missing, the screen says so. The crash log tries to re-mount the
-card first, so a crash before the app initialised the SD can still be saved.
+Press **Y** again to return to the BSOD, or **A/X** to restart. No SD card is
+needed. The site simply decodes the report from the URL query parameter and
+returns it as `text/plain`; `/crash?text=hello` echoes any plain query text.
 
 ## Troubleshooting
 
@@ -326,7 +339,7 @@ card first, so a crash before the app initialised the SD can still be saved.
 | app install fails / SD write error | card is read-only/full or the FAT is damaged; backup, `fsck`, retry |
 | WiFi scan times out | check **SETTINGS → WIFI → Status**, reinstall the module, check the BSOD |
 | WiFi says wrong password / no network | verify `/wifi.cnf`, 2.4 GHz network, WPA2 |
-| app crashes | press **Y** and read `/crash/CRASHnnn.TXT` |
+| app crashes | press **Y** and scan the crash QR code |
 | device won't boot | **UP + X** for recovery, or **BOOTSEL** + install UF2 |
 | app shows `(update)` forever | bump `version=` in the app's `app.ini` and the index together |
 

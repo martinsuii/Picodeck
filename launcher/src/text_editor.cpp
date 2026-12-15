@@ -59,6 +59,7 @@ static Bool TedSave(const char* path)
 {
     sFile f;
     FileInit(&f);
+    FileDelete(path);
     if (!FileCreate(&f, path)) return False;
     for (int i = 0; i < g_ted_count; i++)
     {

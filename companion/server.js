@@ -13,12 +13,14 @@ const theme = require('./lib/theme');
 const store = require('./lib/store');
 const { Device, serialAvailable, serialError } = require('./lib/device');
 const devicefs = require('./lib/devicefs');
+const updates = require('./lib/updates');
 
 const PORT = Number(process.env.PORT || argValue('--port') || 8787);
 const HOST = process.env.HOST || argValue('--host') || '0.0.0.0';
 const WEB = path.join(__dirname, 'web');
 const ASSETS = path.join(__dirname, 'assets');
 const REPO_THEMES = path.join(__dirname, '..', 'themes');
+const VERSION = require('./package.json').version;
 
 const device = new Device();
 const sse = new Set();
@@ -121,7 +123,9 @@ async function listThemes(source) {
     roots = [path.join(root, 'themes'), path.join(root, 'Themes')];
   }
 
-  const names = new Set();
+  // Deduplicate case-insensitively: /themes and /Themes are the same folder
+  // on the PicoPad's FAT card and on case-insensitive desktop filesystems.
+  const names = new Map();
   for (const d of roots) {
     let entries;
     try {
@@ -132,7 +136,8 @@ async function listThemes(source) {
     for (const ent of entries) {
       if (!ent.isFile()) continue;
       if (!/\.(thm|ini)$/i.test(ent.name)) continue;
-      names.add(ent.name);
+      const key = ent.name.toLowerCase();
+      if (!names.has(key)) names.set(key, ent.name);
     }
   }
 
@@ -148,17 +153,26 @@ async function listThemes(source) {
     }
   }
 
+  const namesSorted = [...names.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  );
   return {
     source: dir ? 'repo' : 'sd',
     active,
-    themes: [...names].sort().map((name) => {
+    themes: namesSorted.map((name) => {
       let file = null;
       for (const d of roots) {
         const p = path.join(d, name);
         if (fs.existsSync(p)) file = p;
       }
       const st = file ? fs.statSync(file) : null;
-      return { name, size: st ? st.size : 0, mtime: st ? st.mtimeMs : 0 };
+      let meta = null;
+      try {
+        if (file) meta = theme.parse(fs.readFileSync(file, 'utf8')).meta;
+      } catch {
+        /* metadata is optional */
+      }
+      return { name, size: st ? st.size : 0, mtime: st ? st.mtimeMs : 0, meta };
     }),
   };
 }
@@ -197,6 +211,15 @@ async function api(req, res, url) {
   const q = url.searchParams;
 
   if (p === '/api/health') return sendJson(res, 200, { ok: true, version: 1 });
+
+  if (p === '/api/updates/check') {
+    if (req.method !== 'GET') return error(res, 405, 'Method not allowed');
+    try {
+      return sendJson(res, 200, await updates.checkForUpdate({ currentVersion: VERSION }));
+    } catch (e) {
+      return error(res, 502, e.message);
+    }
+  }
 
   if (p === '/api/state') {
     return sendJson(res, 200, {
@@ -444,6 +467,22 @@ async function api(req, res, url) {
     try {
       const body = await readJson(req, 1024 * 1024);
       return sendJson(res, 200, { theme: theme.parse(String(body.text ?? '')) });
+    } catch (e) {
+      return error(res, 400, e.message);
+    }
+  }
+
+  if (p === '/api/themes/validate' && req.method === 'POST') {
+    try {
+      const body = await readJson(req, 1024 * 1024);
+      const v = theme.validate(String(body.text ?? ''));
+      return sendJson(res, 200, {
+        ok: v.ok,
+        schema: v.schema,
+        meta: v.meta,
+        issues: v.issues,
+        warnings: v.warnings,
+      });
     } catch (e) {
       return error(res, 400, e.message);
     }

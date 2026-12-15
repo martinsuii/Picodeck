@@ -16,6 +16,7 @@ TARGET         ?= app
 # SDK runtime pieces we replace (radio-safe init, compact fatal screen).
 CSRC += app_runtime.c
 CSRC += app_api.c
+CSRC += qrcode.c
 CSRC += $(APP_CSRC)
 SRC  += $(APP_SRC)
 
