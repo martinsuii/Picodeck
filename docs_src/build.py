@@ -48,6 +48,7 @@ def fix_links(md):
         "../apps_sdk/examples/nettest": f"{REPO}/tree/main/apps_sdk/examples/nettest",
         "../themes/README.md": f"{REPO}/blob/main/themes/README.md",
         "../companion/README.md": f"{REPO}/blob/main/companion/README.md",
+        "../AGENTS.md": f"{REPO}/blob/main/AGENTS.md",
     }
     for a, b in replacements.items():
         md = md.replace(a, b)

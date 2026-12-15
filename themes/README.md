@@ -25,7 +25,7 @@ useful entries:
 | `author` | author or maintainer |
 | `description` | one-line description |
 | `tags` | comma-separated tags (`neon,dark,cyberpunk`) |
-| `min_launcher` | minimum launcher version, e.g. `1.0.9` |
+| `min_launcher` | minimum launcher version, e.g. `1.0.6` |
 | `preview` | short preview caption shown in theme pickers/store |
 
 ## Validation

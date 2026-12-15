@@ -729,7 +729,7 @@ $('#thNew').addEventListener('click', async () => {
     'author=',
     'description=New PicoDeck theme',
     'tags=custom',
-    'min_launcher=1.0.9',
+    'min_launcher=1.0.6',
     'preview=New theme preview',
     '',
     'set accent=FFD23F',

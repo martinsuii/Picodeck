@@ -230,37 +230,13 @@ screens.
 dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
 MSC class. Existing apps under 248 KB keep working.
 
-**1.0.6** hardens SD writes: APPS mounts the card before installing, text/config
-writes flush explicitly, credential/crash writes verify results, and Mount SD
-runs a write test before exposing the card. It also reports a full,
-write-protected or damaged card instead of failing silently.
-
-**1.0.12** trims launcher flash use so the GCC 13 CI release build also fits
-the 112 KB partition, and keeps the crash QR flow on launcher/app BSODs
-(WiFi BSOD QR was dropped to make room).
-
-**1.0.11** hardens WiFi module detection so an erased/corrupt module left by
-a fresh install UF2 (or a game flash) is treated as missing instead of jumping
-to erased flash and crashing.
-
-**1.0.10** replaces SD-card crash logs with crash QR codes on launcher/app
-BSOD screens served as plaintext at `https://pico.msuii.dev/crash`, and adds
-the storefront decoder for those reports.
-
-**1.0.9** adds theme schema `version=1` with line-numbered validation
-(`ThemeValidate()` and `/api/themes/validate`), rich theme metadata (`name`,
-`author`, `description`, `tags`, `min_launcher`, `preview`), the extended app
-theme palette v2 (`AppThemeVersion()`/`AppThemeCount()`), and deduplicates
-themes when `/themes` and `/Themes` resolve to the same FAT folder.
-
-**1.0.8** adds the saved-network manager (connect/forget/reorder), mDNS
-`picopad.local` in WiFi module 1.6.0, `AppToast`/`AppFilePicker` app SDK
-helpers and the companion update check (companion 1.2.0).
-
-**1.0.7** fixes overwrite writes. `FileCreate` refuses existing files, so
-app extraction, `apps.cfg`, app configs, credentials, `/wifi.cnf`, themes,
-text-editor/paint saves and store downloads now delete the old file first.
-Flasher trasher now erases the WiFi module area even when no game is present.
+**1.0.6** is the current beta update after 1.0.5. It hardens SD writes and
+overwrite handling, adds the saved-network manager and mDNS
+`picopad.local` (WiFi module 1.6.0), `AppToast`/`AppFilePicker`, theme schema
+`version=1` validation with rich metadata, the app theme palette v2, crash QR
+reports served as plaintext on `pico.msuii.dev/crash`, companion update
+checks (companion 1.2.1), safer WiFi-module detection, and a module UF2 whose
+boot2 preserves the recovery chain.
 
 ## Flash layout (1 MB default)
 

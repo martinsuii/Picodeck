@@ -7,7 +7,7 @@ name=Neon
 author=PicoDeck
 description=Cyberpunk magenta and cyan palette with a custom mascot.
 tags=neon,cyberpunk,magenta,cyan,dark
-min_launcher=1.0.9
+min_launcher=1.0.6
 preview=Neon boot splash and magenta menu
 
 bg=0A0114

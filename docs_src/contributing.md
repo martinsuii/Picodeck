@@ -240,6 +240,14 @@ mechanical rewrite without hardware testing.
 
 ## Git and releases
 
+- AI/coding agents must follow [`AGENTS.md`](../AGENTS.md).
+- **Do not bump version numbers on every commit or update.** Launcher
+  (`launcher/src/main.h`), module (`wifi_module/wifi_shared.h` + `build.sh`),
+  companion (`companion/package.json` + manifest/build versionCode) and app
+  versions are bumped when preparing a release (or when the user explicitly
+  asks). Beta normally carries the next release version.
+- `main` only accepts pull requests whose required CI checks all pass. Work
+  on `beta` and open/merge a PR when the user asks.
 - Don't commit build outputs. The repo `.gitignore` covers `build/`, UF2/BIN/
   ELF/MAP, `*.pap`, `node_modules`, `companion/dist`. Use `scripts/clean.sh`
   (or `scripts/clean.sh --all`) instead of `git clean -Xdf`, which would also
