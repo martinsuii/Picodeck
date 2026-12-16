@@ -53,7 +53,7 @@ static void SysInfoRender(void)
 {
     DrawClear();
 
-    DrawText2("System Info", (WIDTH - 11 * FONTW * 2) / 2, 12, COL_YELLOW);
+    DrawText2("System", (WIDTH - 11 * FONTW * 2) / 2, 12, COL_YELLOW);
     DrawRect(20, 36, WIDTH - 40, 1, COL_GRAY);
 
     int y = SI_TOP_Y;

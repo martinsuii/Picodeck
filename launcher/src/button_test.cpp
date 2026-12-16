@@ -103,7 +103,7 @@ static void RenderAll(u8 pressed_mask, u8 seen_mask, const char* last_label)
 {
     DrawClearCol(g_theme.menu_bg);
 
-    DrawText2("Button Test", (WIDTH - 11 * FONTW * 2) / 2, BT_TITLE_Y,
+    DrawText2("Buttons", (WIDTH - 11 * FONTW * 2) / 2, BT_TITLE_Y,
               g_theme.menu_title);
     DrawRect(20, BT_DIV_Y, WIDTH - 40, 1, g_theme.menu_dim);
 

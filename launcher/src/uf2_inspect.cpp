@@ -210,7 +210,7 @@ static void ScanFile(const char* path, Uf2Report* r)
 
 static void DrawReport(const char* path, const Uf2Report* r)
 {
-    Frame("UF2 Inspector");
+    Frame("UF2 Info");
     DrawText(BaseName(path), UI_X, UI_NAME_Y, g_theme.menu_text);
 
     char buf[48];
@@ -266,7 +266,7 @@ static void DrawReport(const char* path, const Uf2Report* r)
 
 static void DrawNoCard(void)
 {
-    Frame("UF2 Inspector");
+    Frame("UF2 Info");
     DrawText("SD not found", UI_X, 80, g_theme.err_color);
     DrawText("X:back", UI_X, UI_FOOT_Y, g_theme.menu_dim);
     DispUpdate();

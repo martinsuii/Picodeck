@@ -175,7 +175,7 @@ static void WifiInstallModule(Bool ask)
     const char* path = FindModuleUf2();
     if (!path)
     {
-        WifiMessage("No wifi_module.uf2", "Put / or /apps");
+        WifiMessage("No wifi_module", "Put / or /apps");
         return;
     }
 

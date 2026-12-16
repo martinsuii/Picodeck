@@ -575,11 +575,11 @@ static void FlashSettingsMenuRun(void);   // nested SETTINGS submenu
 static const char* const ToolLabels[] = {
     "GPIO Control",
     "Rubber Ducky",
-    "File Manager",
-    "Image Viewer",
+    "Files",
+    "Images",
     "WiFi",
-    "Button Test",
-    "UF2 Inspector",
+    "Buttons",
+    "UF2 Info",
 #if LAUNCHER_HAS_USB_MSC
     "Mount SD",
 #endif
@@ -642,13 +642,13 @@ typedef struct {
 
 static const CompanionApp CompanionApps[] = {
     { "GPIO Control",    GpioAppRun },
-    { "File Manager", FileManagerRun },
-    { "Image Viewer",    ImageViewerRun },
-    { "Button Test",     ButtonTestRun },
-    { "UF2 Inspector",   Uf2InspectRun },
+    { "Files", FileManagerRun },
+    { "Images",    ImageViewerRun },
+    { "Buttons",     ButtonTestRun },
+    { "UF2 Info",   Uf2InspectRun },
     { "Themes",          ThemesRun },
-    { "System Info",     SysInfoRun },
-    { "Backlight",       BacklightRun },
+    { "System",     SysInfoRun },
+    { "Light",       BacklightRun },
     { "Snake",           SnakeRun },
     { "Paint",           PaintAppRun },
     { "Calculator",      CalculatorRun },
@@ -677,9 +677,9 @@ Bool CompanionAppLaunch(int index)
 // --- SETTINGS -------------------------------------------------------------
 // The visible list is built at runtime: developer mode adds one entry.
 static const char* const SettingBaseLabels[] = {
-    "System Info",
+    "System",
     "Storage",
-    "Backlight",
+    "Light",
     "Themes",
     "WIFI",
     "Flash cfg",
@@ -702,7 +702,7 @@ static ToolFunc const SettingBaseFuncs[] = {
 // --- SETTINGS > FLASH SETTINGS -------------------------------------------
 static const char* const FlashSettingLabels[] = {
     "Flasher",
-    "Flash backup",
+    "Backup",
 };
 static ToolFunc const FlashSettingFuncs[] = {
     FlasherTrashGame,

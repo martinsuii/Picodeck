@@ -257,7 +257,7 @@ static void FmRender(int selected, int scroll)
     }
 
     DrawRect(10, FM_FOOT_Y - 8, WIDTH - 20, 1, COL_GRAY);
-    DrawText(g_fm_sizes ? "A:Open X:Back" : "A:Open Y:Del L:New R:mv X:Up",
+    DrawText(g_fm_sizes ? "A:Open X:Back" : "A:Op Y:Del L:New R:mv X:Up",
              10, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 }

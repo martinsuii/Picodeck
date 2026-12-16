@@ -513,7 +513,7 @@ void FlasherTrashGame(void)
 }
 
 // ---------------------------------------------------------------------------
-// "Flash backup" — dump the flashed game to a UF2 on the SD card
+// "Backup" — dump the flashed game to a UF2 on the SD card
 // ---------------------------------------------------------------------------
 
 static void WriteLE32(u8* p, u32 v)
@@ -552,7 +552,7 @@ static u32 FlashBackupEnd(void)
 static void FlashBackupMessage(const char* l1, const char* l2)
 {
     DrawClear();
-    DrawText2("Flash backup", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
+    DrawText2("Backup", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
     DrawText("X:back", 20, 205, COL_GRAY);
