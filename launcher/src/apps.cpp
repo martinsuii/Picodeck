@@ -683,7 +683,7 @@ static Bool AppCreateConfig(const char* id)
 {
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "config.ini");
     if (FileExist(g_path)) return True;
-    const char* hdr = "; PicoPad app config\n";
+    const char* hdr = "; PicoPad config\n";
     return WriteText(g_path, hdr, (int)StrLen(hdr));
 }
 
@@ -1473,7 +1473,7 @@ static Bool LauncherSnapshotSave(void)
     for (u32 off = 0; off < LAUNCHER_SNAPSHOT_SIZE; off += 4096u)
     {
         FlashProgram(base_off + off, src + off, 4096u);
-        AppProgress("Preparing app", off, LAUNCHER_SNAPSHOT_SIZE);
+        AppProgress("Preparing", off, LAUNCHER_SNAPSHOT_SIZE);
     }
 
     NativeWifiResume();
@@ -1628,7 +1628,7 @@ static Bool AppConfigSave(const char* id)
     AppConfigPath(id, g_path, sizeof(g_path));
 
     int o = 0;
-    const char* hdr = "; PicoPad app config\n";
+    const char* hdr = "; PicoPad config\n";
     for (int i = 0; hdr[i] && o < APPS_BUF_LEN - 1; i++) g_text[o++] = hdr[i];
 
     for (int i = 0; i < g_cfg_items_count; i++)
@@ -2070,7 +2070,7 @@ void AppsMenuRun(void)
     int total = count + 1;
     int selected = 0;   // App Store first
 
-    AppDrawList("APPS", "A:run Y:menu X:back",
+    AppDrawList("APPS", "A:run Y:menu X:ok",
                 labels, total, selected, NULL);
 
     while (1)
@@ -2080,7 +2080,7 @@ void AppsMenuRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("APPS", "A:run Y:menu X:back",
+            AppDrawList("APPS", "A:run Y:menu X:ok",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2092,7 +2092,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A:run Y:menu X:back",
+            AppDrawList("APPS", "A:run Y:menu X:ok",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2111,7 +2111,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A:run Y:menu X:back",
+            AppDrawList("APPS", "A:run Y:menu X:ok",
                         labels, total, selected, NULL);
         }
     }

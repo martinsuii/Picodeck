@@ -57,7 +57,7 @@ static void PaintChrome(void)
 
     // Bottom hint
     DrawRect(0, PAINT_BOTTOM, WIDTH, HEIGHT - PAINT_BOTTOM, COL_BLACK);
-    DrawText("A:Draw UD:Brush Y:Col X:OK",
+    DrawText("A:Pen UD:Brush Y:Col X:OK",
              4, PAINT_BOTTOM + 1, COL_LTGRAY);
 }
 

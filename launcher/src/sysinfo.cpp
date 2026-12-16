@@ -73,7 +73,7 @@ static void SysInfoRender(void)
     DrawLine("Battery", buf, y, batt_col);
     y += SI_LINE_H;
 
-    // Battery voltage, shown as "3.95 V (3950 mV)"
+    // Battery V, shown as "3.95 V (3950 mV)"
     {
         char vbuf[32];
         int whole = mv / 1000;
@@ -97,7 +97,7 @@ static void SysInfoRender(void)
         AppendU32(vbuf, (u32)mv);
         strcat(vbuf, " mV)");
 
-        DrawLine("Battery voltage", vbuf, y, batt_col);
+        DrawLine("Battery V", vbuf, y, batt_col);
         y += SI_LINE_H;
     }
 

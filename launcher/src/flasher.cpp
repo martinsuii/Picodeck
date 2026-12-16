@@ -408,7 +408,7 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
     line("CF2 @ 0x100FF000", opts->apply_cf2,         True);
     line("Swap Y/B", opts->swap_yb,           swap_ok);
     if (opts->apply_st7789_init && !st7789_ok) {
-        DrawText("ST7789 mismatch", 20, y + 8, COL_YELLOW);
+        DrawText("ST7789 bad", 20, y + 8, COL_YELLOW);
         DrawText("may stay black", 20, y + 22, COL_YELLOW);
     }
     DrawText("Restart 2s",

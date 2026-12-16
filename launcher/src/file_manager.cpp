@@ -40,6 +40,7 @@ typedef struct {
 static FmEntry g_fm[FM_MAX];
 static int     g_fm_count;
 static char    g_fm_path[FM_PATH_LEN];
+static Bool    g_fm_sizes;
 
 // ---------------------------------------------------------------------------
 // Path helpers
@@ -86,6 +87,30 @@ static void FmFullPath(char* out, int outlen, const char* dir, const char* name)
 // ---------------------------------------------------------------------------
 // Directory listing
 // ---------------------------------------------------------------------------
+
+// Recursive size of a folder in bytes (used by the storage analyzer).
+static u32 FmDirSize(const char* path, int depth)
+{
+    u32 total = 0;
+    sFile find;
+    sFileInfo info;
+    FileInit(&find);
+    if (!FindOpen(&find, path)) return 0;
+    while (FindNext(&find, &info, ATTR_DIR_MASK, "*"))
+    {
+        if (info.namelen == 0 || info.name[0] == '.') continue;
+        u32 sz = info.size;
+        if ((info.attr & ATTR_DIR) && depth < 5)
+        {
+            char child[192];
+            FmFullPath(child, sizeof(child), path, info.name);
+            sz = FmDirSize(child, depth + 1);
+        }
+        total += sz;
+    }
+    FindClose(&find);
+    return total;
+}
 
 static int FmLoad(const char* dir)
 {
@@ -138,6 +163,26 @@ static int FmLoad(const char* dir)
     }
     FindClose(&find);
 
+    if (g_fm_sizes)
+    {
+        int first = FmIsRoot(dir) ? 0 : 1;
+        for (int i = first; i < g_fm_count; i++)
+        {
+            if (g_fm[i].type != 1) continue;
+            char full[FM_PATH_LEN];
+            FmFullPath(full, sizeof(full), dir, g_fm[i].name);
+            g_fm[i].size = FmDirSize(full, 0);
+        }
+        for (int i = first; i < g_fm_count; i++)
+            for (int j = i + 1; j < g_fm_count; j++)
+                if (g_fm[j].size > g_fm[i].size)
+                {
+                    FmEntry t = g_fm[i];
+                    g_fm[i] = g_fm[j];
+                    g_fm[j] = t;
+                }
+    }
+
     return g_fm_count;
 }
 
@@ -162,9 +207,12 @@ static void FmRender(int selected, int scroll)
 
     // Title = current path (truncated from the left if too long)
     char title[64];
+    if (g_fm_sizes) strcpy(title, "Storage ");
+    else title[0] = 0;
+    int base = (int)StrLen(title);
     int plen = (int)StrLen(g_fm_path);
-    if (plen <= 40) strcpy(title, g_fm_path);
-    else { strcpy(title, "..."); strcat(title, g_fm_path + plen - 37); }
+    if (base + plen <= 40) strcat(title, g_fm_path);
+    else { strcpy(title + base, "..."); strcat(title, g_fm_path + plen - (37 - base)); }
     DrawText(title, 10, FM_TITLE_Y, COL_YELLOW);
     DrawRect(10, FM_DIV_Y, WIDTH - 20, 1, COL_GRAY);
 
@@ -185,7 +233,22 @@ static void FmRender(int selected, int scroll)
         DrawText(tag, 12, y, (e->type == 1) ? COL_CYAN : col);
         DrawText(e->name, 44, y, col);
 
-        if (e->type == 0)
+        if (g_fm_sizes)
+        {
+            char b[16];
+            if (e->size >= 1024u * 1024u)
+            {
+                DecNum(b, (s32)((e->size + 524288u) >> 20), 0);
+                strcat(b, " MB");
+            }
+            else
+            {
+                DecNum(b, (s32)((e->size + 512u) >> 10), 0);
+                strcat(b, " KB");
+            }
+            DrawText(b, WIDTH - 12 - (int)StrLen(b) * FONTW, y, COL_LTGRAY);
+        }
+        else if (e->type == 0)
         {
             char b[16];
             DecNum(b, e->size, 0);
@@ -194,7 +257,8 @@ static void FmRender(int selected, int scroll)
     }
 
     DrawRect(10, FM_FOOT_Y - 8, WIDTH - 20, 1, COL_GRAY);
-    DrawText("A:Open Y:Del L:New R:Ren X:Up", 10, FM_FOOT_Y, COL_LTGRAY);
+    DrawText(g_fm_sizes ? "A:Open X:Back" : "A:Open Y:Del L:New R:mv X:Up",
+             10, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 }
 
@@ -330,8 +394,9 @@ static void FmTextViewer(const char* name, const char* path)
 // Main loop
 // ---------------------------------------------------------------------------
 
-void FileManagerRun(void)
+static void FmRun(Bool sizes)
 {
+    g_fm_sizes = sizes;
     if (!DiskAutoMount())
     {
         FmShowMessage("SD not found", "Insert SD, retry");
@@ -387,6 +452,7 @@ void FileManagerRun(void)
 
         case KEY_LEFT:   // New folder
         {
+            if (g_fm_sizes) break;
             char name[32];
             name[0] = 0;
             if (KeyboardInput("New folder", name, sizeof(name)) && name[0])
@@ -402,6 +468,7 @@ void FileManagerRun(void)
 
         case KEY_RIGHT:  // Rename selected
         {
+            if (g_fm_sizes) break;
             if (g_fm_count == 0 || g_fm[selected].type == 2)
             {
                 need_redraw = True;
@@ -448,6 +515,7 @@ void FileManagerRun(void)
             break;
 
         case KEY_Y:
+            if (g_fm_sizes) break;
             if (g_fm_count == 0) break;
             if (g_fm[selected].type == 2) break;   // don't delete ".."
             {
@@ -477,3 +545,6 @@ void FileManagerRun(void)
         }
     }
 }
+
+void FileManagerRun(void) { FmRun(False); }
+void StorageRun(void) { FmRun(True); }

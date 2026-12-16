@@ -113,7 +113,7 @@ void TimerRun(void)
                 DrawText("UD:1m LR:5s A:Go X:Exit",
                          10, 220, COL_LTGRAY);
             else
-                DrawText("A:Pause X:Exit", 10, 220, COL_LTGRAY);
+                DrawText("A:Pause X:Out", 10, 220, COL_LTGRAY);
         }
         DispUpdate();
 

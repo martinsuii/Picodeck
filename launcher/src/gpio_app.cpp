@@ -153,7 +153,7 @@ static void GpioAppRender(int selected)
 
     DrawRect(24, GA_FOOT_Y - 8, WIDTH - 48, 1, COL_GRAY);
 
-    const char* hint = "A:Set Y:View X:Exit";
+    const char* hint = "A:Set Y:See X:Exit";
     DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2, GA_FOOT_Y,
              COL_LTGRAY);
 

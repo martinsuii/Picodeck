@@ -17,6 +17,10 @@ extern "C" {
 // Returns on X at the root.
 void FileManagerRun(void);
 
+// Storage analyzer: same SD browser, but entries are sorted by total size
+// (folders include their contents) and destructive actions are disabled.
+void StorageRun(void);
+
 #ifdef __cplusplus
 }
 #endif

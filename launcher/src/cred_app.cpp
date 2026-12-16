@@ -278,7 +278,7 @@ static void CredShowToken(const char* token)
 {
     CredTitle("CREDENTIALS");
 
-    DrawText("Reg at pico.msuii.dev", 16, 38, g_theme.menu_text);
+    DrawText("Reg: pico.msuii.dev", 16, 38, g_theme.menu_text);
 
     char url[CRED_URL_LEN];
     int n = 0;

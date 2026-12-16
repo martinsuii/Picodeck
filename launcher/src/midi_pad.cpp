@@ -106,7 +106,7 @@ void MidiPadRun(void)
 
     DrawClear();
     DrawText2("MIDI Pad", (WIDTH - 8 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to PC..", 20, 110, COL_LTGRAY);
+    DrawText("Connect PC..", 20, 110, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
