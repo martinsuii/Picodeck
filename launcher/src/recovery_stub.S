@@ -23,6 +23,8 @@
     .type RecoveryStubEntry, %function
 RecoveryStubEntry:
     ldr r0, =__recovery_base
+    ldr r1, =0xE000ED08
+    str r0, [r1]                  // VTOR = new recovery vector table
     ldr r0, [r0, #4]              // new recovery reset handler
     bx  r0
     .ltorg

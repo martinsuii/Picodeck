@@ -88,14 +88,21 @@ def bin_to_uf2(bin_path: Path, uf2_path: Path, base_addr: int, family_id: int,
     print(f"  Used sectors:    {len(used_sectors)} "
           f"(each is {SECTOR_SIZE} B = {PAGES_PER_SECTOR} pages)")
 
-    # Build full page list: every page in any used sector
+    # Build full page list: every page in any used sector. Include pages
+    # past the end of the binary too (as 0xFF), so the final partial sector
+    # also gets the full 16-page E14 workaround.
     pages_to_write = sorted(
-        p for p in range(total_pages)
-        if (p // PAGES_PER_SECTOR) in used_sectors
+        p
+        for sector in used_sectors
+        for p in range(sector * PAGES_PER_SECTOR,
+                       (sector + 1) * PAGES_PER_SECTOR)
+        if skip_page_below is None or p >= skip_page_below
     )
     non_empty_pages = []
     for i in pages_to_write:
         page = data[i*PAGE_SIZE : (i+1)*PAGE_SIZE]
+        if len(page) < PAGE_SIZE:
+            page = page + b'\xff' * (PAGE_SIZE - len(page))
         # If this page is currently 0x00-padded (objcopy gap), replace with 0xFF
         # so we write proper erased state to flash.
         if is_empty_page(page):

@@ -99,6 +99,18 @@ class BinToUf2Test(unittest.TestCase):
             self.assertEqual(b["magic_end"], 0x0AB16F30)
             self.assertEqual(b["no"], i)
 
+    def test_partial_final_sector_is_padded_to_full_sector(self):
+        # A binary that ends in the middle of a sector must still emit all
+        # 16 pages of that sector for the RP2040-E14 workaround.
+        pages = [None] * 16
+        pages[0] = b"\xaa" * PAGE
+        blocks = self.convert(make_image(pages[:3]))
+        self.assertEqual(len(blocks), 16)
+        self.assertEqual(blocks[0]["payload"], b"\xaa" * PAGE)
+        self.assertTrue(all(b["payload"] == b"\xff" * PAGE for b in blocks[1:]))
+        self.assertEqual([b["total"] for b in blocks], [16] * 16)
+        self.assertEqual(blocks[-1]["addr"], 0x10000000 + 15 * PAGE)
+
     def test_skip_below_drops_earlier_sectors(self):
         pages = [None] * 32
         pages[0] = b"\xaa" * PAGE
