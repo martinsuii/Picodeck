@@ -714,6 +714,154 @@ int AppEsp32ServoStop(int pin)
     return RunTyped(APP_ESP32_DEFAULT_TIMEOUT_MS);
 }
 
+
+// ---------------------------------------------------------------------------
+// ESP32 mDNS (esp32-ctrl >= 1.1.0) and credits
+// ---------------------------------------------------------------------------
+
+int AppEsp32MdnsStart(const char* hostname)
+{
+    int o = CmdReset();
+    CAT("mdns start");
+    if (hostname && hostname[0]) { CATC(' '); CATQ(hostname); }
+    return RunTyped(5000u);
+}
+
+int AppEsp32MdnsStop(void)
+{
+    int o = CmdReset();
+    CAT("mdns stop");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MdnsReset(const char* hostname)
+{
+    int o = CmdReset();
+    CAT("mdns reset");
+    if (hostname && hostname[0]) { CATC(' '); CATQ(hostname); }
+    return RunTyped(5000u);
+}
+
+int AppEsp32MdnsSetInstance(const char* name)
+{
+    if (!name) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("mdns instance "); CATQ(name);
+    return RunTyped(3000u);
+}
+
+int AppEsp32MdnsGetStatus(AppEsp32MdnsStatus* out)
+{
+    if (!out) return APP_ESP32_ERR_PARSE;
+    ZeroMem(out, (u32)sizeof(*out));
+    int o = CmdReset();
+    CAT("mdns status");
+    int r = RunTyped(3000u);
+    if (r) return r;
+    int v = 0;
+    if (AppEsp32JsonBool(g_rsp, "running", &v)) out->running = v;
+    FieldStrOpt("hostname", out->hostname, (int)sizeof(out->hostname));
+    FieldStrOpt("host", out->host, (int)sizeof(out->host));
+    FieldStrOpt("ip", out->ip, (int)sizeof(out->ip));
+    FieldStrOpt("instance", out->instance, (int)sizeof(out->instance));
+    return APP_ESP32_OK;
+}
+
+int AppEsp32MdnsServiceAdd(const char* service, const char* proto, int port)
+{
+    if (!service || !proto) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("mdns service add "); CATQ(service); CATC(' '); CATQ(proto);
+    CATC(' '); CATI(port);
+    return RunTyped(3000u);
+}
+
+int AppEsp32MdnsServiceTxt(const char* service, const char* proto,
+                           const char* key, const char* value)
+{
+    if (!service || !proto || !key) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("mdns service txt "); CATQ(service); CATC(' '); CATQ(proto);
+    CATC(' '); CATQ(key); CATC(' '); CATQ(value ? value : "");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MdnsQuery(const char* service, const char* proto,
+                      AppEsp32MdnsResult* out, int max)
+{
+    if (!service || !proto || !out || max <= 0) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("mdns query "); CATQ(service); CATC(' '); CATQ(proto);
+    int r = RunTyped(12000u);
+    if (r) return r;
+
+    const char* p = AppEsp32ProtoFind(g_rsp, "results");
+    if (!p || *p != '[') return APP_ESP32_ERR_PARSE;
+    p++;
+    int count = 0;
+    while (*p)
+    {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p == ']') return count;
+        if (*p == ',') { p++; continue; }
+        if (*p != '{') return APP_ESP32_ERR_PARSE;
+        if (count < max)
+        {
+            AppEsp32MdnsResult* n = &out[count];
+            ZeroMem(n, (u32)sizeof(*n));
+            if (AppEsp32JsonStr(p, "hostname", n->hostname,
+                                (int)sizeof(n->hostname)) < 0)
+                n->hostname[0] = 0;
+            if (AppEsp32JsonStr(p, "instance", n->instance,
+                                (int)sizeof(n->instance)) < 0)
+                n->instance[0] = 0;
+            if (AppEsp32JsonStr(p, "address", n->address,
+                                (int)sizeof(n->address)) < 0)
+                n->address[0] = 0;
+            (void)AppEsp32JsonInt(p, "port", &n->port);
+            count++;
+        }
+        p = AppEsp32ProtoSkipValue(p);
+        if (!p || !*p) return APP_ESP32_ERR_PARSE;
+    }
+    return APP_ESP32_ERR_PARSE;
+}
+
+int AppEsp32MdnsResolve(const char* hostname, uint32_t timeout_ms,
+                        char* ip, int ip_max)
+{
+    if (!hostname || !ip || ip_max <= 0) return APP_ESP32_ERR_PARSE;
+    if (timeout_ms == 0) timeout_ms = 2000u;
+    if (timeout_ms > 10000u) timeout_ms = 10000u;
+
+    int o = CmdReset();
+    CAT("mdns resolve "); CATQ(hostname); CATC(' '); CATU(timeout_ms);
+    int n = AppEsp32Command(g_cmd, g_rsp, RSP_MAX, timeout_ms + 4000u);
+    if (n < 0) return n;
+    if (!AppEsp32Ok(g_rsp)) return APP_ESP32_ERR_REMOTE;
+    if (AppEsp32JsonStr(g_rsp, "ip", ip, ip_max) != 1)
+    {
+        ip[0] = 0;
+        return APP_ESP32_ERR_PARSE;
+    }
+    return APP_ESP32_OK;
+}
+
+int AppEsp32CreditsGet(AppEsp32Credits* out)
+{
+    if (!out) return APP_ESP32_ERR_PARSE;
+    ZeroMem(out, (u32)sizeof(*out));
+    int o = CmdReset();
+    CAT("credits");
+    int r = RunTyped(3000u);
+    if (r) return r;
+    FieldStrOpt("name", out->name, (int)sizeof(out->name));
+    FieldStrOpt("version", out->version, (int)sizeof(out->version));
+    FieldStrOpt("author", out->author, (int)sizeof(out->author));
+    FieldStrOpt("repo", out->repo, (int)sizeof(out->repo));
+    return APP_ESP32_OK;
+}
+
 // ---------------------------------------------------------------------------
 // ESP32 WiFi
 // ---------------------------------------------------------------------------

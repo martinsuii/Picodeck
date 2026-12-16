@@ -365,6 +365,17 @@ if (AppEsp32Init() == APP_ESP32_OK && AppEsp32Ping(2000))
   `AppEsp32WifiConnect(ssid, pass, timeout_ms)` (0 connected, 1 accepted but
   not connected, negative error), `AppEsp32WifiDisconnect()`,
   `AppEsp32WifiMode("sta"|"ap"|"apsta"|"off")`.
+- **ESP32 mDNS** (esp32-ctrl 1.1.0+; needs a WiFi IP):
+  `AppEsp32MdnsStart(hostname)`, `AppEsp32MdnsStop()`,
+  `AppEsp32MdnsReset(hostname)`, `AppEsp32MdnsSetInstance(name)`,
+  `AppEsp32MdnsGetStatus(&st)`, `AppEsp32MdnsServiceAdd(service, proto, port)`,
+  `AppEsp32MdnsServiceTxt(service, proto, key, value)`,
+  `AppEsp32MdnsQuery(service, proto, results, max)` (returns count),
+  `AppEsp32MdnsResolve(hostname, timeout_ms, ip, sizeof(ip))`. Services are not
+  removed individually; use `Reset` to clear all advertised services/TXT.
+- **Credits** (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet(&credits)` fills
+  `name`, `version`, `author` and `repo`; use `AppEsp32Command("credits", ...)`
+  for the full `built_with`/`credits` text.
 - Return values: typed helpers return `APP_ESP32_OK` (or a byte count) or a
   negative `APP_ESP32_ERR_*`: `DENIED`, `TIMEOUT`, `BUFFER` (response larger
   than the buffer), `TOOLONG`, `REMOTE` (firmware replied `ok:false`, see

@@ -122,6 +122,9 @@ ESP32 control link (martinsuii/esp32-ctrl over UART0 GP0/GP1, 115200):
 - ESP32 UART1/2: `AppEsp32UartInit/Write/Read/End`
 - Peripherals: `AppEsp32Rgb/Tone/ToneStop/Servo/ServoStop`
 - ESP32 WiFi: `AppEsp32WifiGetStatus/Scan/Connect/Disconnect/Mode`
+- ESP32 mDNS (esp32-ctrl 1.1.0+): `AppEsp32MdnsStart/Stop/Reset/SetInstance/GetStatus/ServiceAdd/ServiceTxt/Query/Resolve`
+- Credits (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet`; full `built_with` and
+  `credits` text via `AppEsp32Command("credits", ...)`
 - BLE, ESP-NOW, TWAI/CAN, net/TCP/UDP/HTTP/MQTT, LittleFS, NVS, monitor mode,
   OTA: use `AppEsp32Command()` with the syntax from esp32-ctrl `docs.md`.
 - See `examples/esp32ctl/` and `docs_src/making-apps.md` for wiring and an

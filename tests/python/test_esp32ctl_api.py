@@ -328,6 +328,49 @@ int main(void)
     CHECK(st.connected == 1 && st.status == 3 && strcmp(st.mode, "sta") == 0);
     CHECK(strcmp(st.ip, "10.0.0.5") == 0);
 
+    mock_suffix = "\"ok\":true,\"name\":\"esp32-ctrl\",\"version\":\"1.1.0\",\"author\":\"martinsuii\",\"repo\":\"https://github.com/martinsuii/esp32-ctrl\",\"credits\":\"x\"}";
+    AppEsp32Credits cr;
+    CHECK(AppEsp32CreditsGet(&cr) == APP_ESP32_OK);
+    CHECK(strcmp(cr.name, "esp32-ctrl") == 0 && strcmp(cr.version, "1.1.0") == 0);
+    CHECK(strcmp(cr.author, "martinsuii") == 0);
+    CHECK(strstr(last_req, "credits") != 0);
+
+    mock_suffix = "\"ok\":true,\"hostname\":\"my-esp32\",\"host\":\"my-esp32.local\",\"ip\":\"10.0.0.5\",\"running\":true}";
+    CHECK(AppEsp32MdnsStart("my-esp32") == APP_ESP32_OK);
+    CHECK(strstr(last_req, "mdns start") != 0);
+
+    mock_suffix = "\"ok\":true,\"running\":true,\"hostname\":\"my-esp32\",\"host\":\"my-esp32.local\",\"ip\":\"10.0.0.5\",\"instance\":\"PicoPad\",\"services\":[]}";
+    AppEsp32MdnsStatus ms;
+    CHECK(AppEsp32MdnsGetStatus(&ms) == APP_ESP32_OK);
+    CHECK(ms.running == 1 && strcmp(ms.hostname, "my-esp32") == 0);
+    CHECK(strcmp(ms.host, "my-esp32.local") == 0 && strcmp(ms.instance, "PicoPad") == 0);
+
+    mock_suffix = "\"ok\":true,\"service\":\"_http\",\"proto\":\"_tcp\",\"port\":80}";
+    CHECK(AppEsp32MdnsServiceAdd("http", "tcp", 80) == APP_ESP32_OK);
+    CHECK(strstr(last_req, "mdns service add") != 0);
+
+    mock_suffix = "\"ok\":true,\"service\":\"_http\",\"proto\":\"_tcp\",\"key\":\"path\",\"value\":\"a b\"}";
+    CHECK(AppEsp32MdnsServiceTxt("http", "tcp", "path", "a b") == APP_ESP32_OK);
+
+    mock_suffix =
+        "\"ok\":true,\"count\":2,\"results\":["
+        "{\"hostname\":\"peer\",\"instance\":\"Peer App\",\"address\":\"10.0.0.9\",\"port\":8080,\"txt\":[{\"key\":\"path\",\"value\":\"/\"}]},"
+        "{\"hostname\":\"two\",\"instance\":\"Two\",\"address\":\"10.0.0.10\",\"port\":81,\"txt\":[]}]}";
+    AppEsp32MdnsResult mr[4];
+    CHECK(AppEsp32MdnsQuery("_http", "_tcp", mr, 4) == 2);
+    CHECK(strcmp(mr[0].hostname, "peer") == 0 && mr[0].port == 8080);
+    CHECK(strcmp(mr[1].address, "10.0.0.10") == 0);
+
+    mock_suffix = "\"ok\":true,\"host\":\"peer.local\",\"ip\":\"10.0.0.9\"}";
+    char ip[16];
+    CHECK(AppEsp32MdnsResolve("peer.local", 500, ip, sizeof(ip)) == APP_ESP32_OK);
+    CHECK(strcmp(ip, "10.0.0.9") == 0);
+
+    mock_suffix = "\"ok\":true,\"instance\":\"Pad\"}";
+    CHECK(AppEsp32MdnsSetInstance("Pad") == APP_ESP32_OK);
+    mock_suffix = "\"ok\":true,\"running\":false}";
+    CHECK(AppEsp32MdnsStop() == APP_ESP32_OK);
+
     mock_suffix = "\"ok\":true,\"bytes\":2,\"rx\":\"aabb\"}";
     uint8_t t[2] = { 0x12, 0x34 };
     uint8_t r[2];

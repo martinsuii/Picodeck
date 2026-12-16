@@ -405,6 +405,17 @@ pins directly at the same time. The first call asks for <code>APP_PERM_ESP32</co
   <code>AppEsp32WifiConnect(ssid, pass, timeout_ms)</code> (0 connected, 1 accepted but
   not connected, negative error), <code>AppEsp32WifiDisconnect()</code>,
   <code>AppEsp32WifiMode("sta"|"ap"|"apsta"|"off")</code>.</li>
+<li><strong>ESP32 mDNS</strong> (esp32-ctrl 1.1.0+; needs a WiFi IP):
+  <code>AppEsp32MdnsStart(hostname)</code>, <code>AppEsp32MdnsStop()</code>,
+  <code>AppEsp32MdnsReset(hostname)</code>, <code>AppEsp32MdnsSetInstance(name)</code>,
+  <code>AppEsp32MdnsGetStatus(&amp;st)</code>, <code>AppEsp32MdnsServiceAdd(service, proto, port)</code>,
+  <code>AppEsp32MdnsServiceTxt(service, proto, key, value)</code>,
+  <code>AppEsp32MdnsQuery(service, proto, results, max)</code> (returns count),
+  <code>AppEsp32MdnsResolve(hostname, timeout_ms, ip, sizeof(ip))</code>. Services are not
+  removed individually; use <code>Reset</code> to clear all advertised services/TXT.</li>
+<li><strong>Credits</strong> (esp32-ctrl 1.1.0+): <code>AppEsp32CreditsGet(&amp;credits)</code> fills
+  <code>name</code>, <code>version</code>, <code>author</code> and <code>repo</code>; use <code>AppEsp32Command("credits", ...)</code>
+  for the full <code>built_with</code>/<code>credits</code> text.</li>
 <li>Return values: typed helpers return <code>APP_ESP32_OK</code> (or a byte count) or a
   negative <code>APP_ESP32_ERR_*</code>: <code>DENIED</code>, <code>TIMEOUT</code>, <code>BUFFER</code> (response larger
   than the buffer), <code>TOOLONG</code>, <code>REMOTE</code> (firmware replied <code>ok:false</code>, see

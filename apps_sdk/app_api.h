@@ -249,6 +249,56 @@ int AppEsp32WifiConnect(const char* ssid, const char* pass,
 int AppEsp32WifiDisconnect(void);
 int AppEsp32WifiMode(const char* mode);
 
+// --- ESP32 mDNS responder and discovery (esp32-ctrl >= 1.1.0) -------------
+// The ESP32 must have a WiFi IP (STA connected or SoftAP up). Start the
+// responder before service/query commands. All return APP_ESP32_OK or
+// APP_ESP32_ERR_*; remote error text is in AppEsp32LastError().
+typedef struct {
+    int  running;
+    char hostname[64];
+    char host[72];       // <hostname>.local
+    char ip[16];
+    char instance[64];
+} AppEsp32MdnsStatus;
+
+typedef struct {
+    char hostname[64];
+    char instance[64];
+    char address[16];
+    int  port;
+} AppEsp32MdnsResult;
+
+// hostname may be NULL/empty to use the firmware default.
+int AppEsp32MdnsStart(const char* hostname);
+int AppEsp32MdnsStop(void);
+// Restart and clear all services/TXT/instance; hostname NULL keeps current.
+int AppEsp32MdnsReset(const char* hostname);
+int AppEsp32MdnsSetInstance(const char* name);
+int AppEsp32MdnsGetStatus(AppEsp32MdnsStatus* out);
+// Leading underscores are optional (e.g. "http" / "tcp").
+int AppEsp32MdnsServiceAdd(const char* service, const char* proto, int port);
+int AppEsp32MdnsServiceTxt(const char* service, const char* proto,
+                           const char* key, const char* value);
+// Blocking query; fills up to max results and returns the count (>=0).
+int AppEsp32MdnsQuery(const char* service, const char* proto,
+                      AppEsp32MdnsResult* out, int max);
+// Resolve a .local host. timeout_ms == 0 uses firmware default (2000 ms).
+// Writes the dotted IP to ip and returns APP_ESP32_OK on success.
+int AppEsp32MdnsResolve(const char* hostname, uint32_t timeout_ms,
+                        char* ip, int ip_max);
+
+// --- ESP32 credits (esp32-ctrl >= 1.1.0) ----------------------------------
+typedef struct {
+    char name[24];
+    char version[16];
+    char author[32];
+    char repo[64];
+} AppEsp32Credits;
+
+// Fetch name/version/author/repo; use AppEsp32Command("credits", ...) for
+// the longer built_with and credits fields.
+int AppEsp32CreditsGet(AppEsp32Credits* out);
+
 // --- hotspot (module >= 1.4.0) --------------------------------------------
 // Starts the module's SoftAP. The hotspot is AP-only: the station link is
 // dropped until AppHotspotStop() is called. Requires APP_PERM_NETWORK.

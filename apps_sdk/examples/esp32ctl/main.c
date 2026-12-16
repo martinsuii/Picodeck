@@ -57,7 +57,15 @@ static void DoInfo(void)
         DecNum(num, (u32)free_heap, 0);
         strcat(heap, num);
     }
-    DrawHome("Ping OK", model);
+    AppEsp32Credits cr;
+    if (AppEsp32CreditsGet(&cr) == APP_ESP32_OK && cr.version[0])
+    {
+        char ver[24];
+        strcpy(ver, "esp32-ctrl ");
+        strncat(ver, cr.version, sizeof(ver) - StrLen(ver) - 1);
+        DrawHome("Ping OK", ver);
+    }
+    else DrawHome("Ping OK", model);
     DrawText(heap, 12, 124, COL_GREEN);
     DispUpdate();
 }
