@@ -63,7 +63,14 @@ static void RunLauncher(void)
     u32 sp    = vt[0];
     u32 entry = vt[1];
 
-    ClearBootFlags();
+    // Preserve WATCHDOG_SCRATCH[0]: the launcher uses it to auto-relaunch the
+    // flashed game after a watchdog reset from a running game (e.g. a MakeCode
+    // Arcade game restarting on game over). Only app/recovery handoff flags
+    // are cleared here; normal power-on/RESET clears the watchdog block anyway.
+    WATCHDOG_SCRATCH[APP_SCRATCH_EXIT] = 0;
+    WATCHDOG_SCRATCH[APP_SCRATCH_RECOVERY] = 0;
+    WATCHDOG_SCRATCH[APP_SCRATCH_SNAPSHOT] = 0;
+    WATCHDOG_SCRATCH[APP_SCRATCH_RESUME] = 0;
     RuntimeTerm();
 
     __asm volatile ("cpsid i" ::: "memory");
@@ -363,6 +370,11 @@ int main()
 
     if (!combo && !app_recovery && launcher_ok)
         RunLauncher();
+
+    // Entering the recovery menu is an explicit boot-to-menu path: clear all
+    // boot flags (including the game auto-launch magic) so choosing "Boot
+    // launcher" shows the menu instead of relaunching a game.
+    ClearBootFlags();
 
     g_launcher_ok = launcher_ok;
     RecoveryMenu(combo ? "buttons held" : app_recovery ? "app request" : "invalid launcher");

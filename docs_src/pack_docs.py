@@ -19,7 +19,7 @@ WRAP = 50
 DEVELOPER_CODES = [
     "Developer codes",
     "",
-    "Enter these codes in Calculator:",
+    "Enter in Calculator (with brackets):",
     "(35)789789  Credential manager toggle",
     "(35)471471  Hotspot settings",
     "(35)108108  Log mode",

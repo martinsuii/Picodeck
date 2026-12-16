@@ -24,27 +24,11 @@ static u16  g_line_off[600];
 static int  g_line_count;
 static char g_tmp[96];
 
-static const char* const g_builtin[] = {
-    "Developer codes",
-    "",
-    "Enter these codes in Calculator:",
-    "(35)789789  Credential manager toggle",
-    "(35)471471  Hotspot settings",
-    "(35)108108  Log mode",
-    "(35)888222  Settings editor",
-    "(35)888999  Companion console",
-};
-
 static void DataPath(char* out, const char* name)
 {
     strcpy(out, g_dir);
     strcat(out, "/");
     strcat(out, name);
-}
-
-static Bool TitleEq(const char* a, const char* b)
-{
-    return StrComp(a, b) == 0;
 }
 
 static void AddPage(const char* title, const char* file)
@@ -89,38 +73,19 @@ static void LoadIndex(void)
             AddPage(line, bar);
         }
     }
-    Bool have_codes = False;
-    for (int i = 0; i < g_count; i++)
-        if (TitleEq(g_pages[i].title, "Developer codes")) have_codes = True;
-    if (!have_codes) AddPage("Developer codes", "");
 }
 
 static Bool LoadPage(const DocPage* pg)
 {
-    if (!pg->file[0])
-    {
-        int n = 0;
-        for (int i = 0; i < (int)(sizeof(g_builtin) / sizeof(g_builtin[0])); i++)
-        {
-            int l = (int)StrLen(g_builtin[i]);
-            if (n + l + 1 > PAGE_BUF_SIZE) break;
-            memcpy(g_page_buf + n, g_builtin[i], l);
-            n += l;
-            g_page_buf[n++] = '\n';
-        }
-        g_page_buf[n] = 0;
-    }
-    else
-    {
-        char path[96];
-        DataPath(path, pg->file);
-        sFile f;
-        FileInit(&f);
-        if (!FileOpen(&f, path)) return False;
-        u32 n = FileRead(&f, g_page_buf, PAGE_BUF_SIZE);
-        FileClose(&f);
-        g_page_buf[n] = 0;
-    }
+    if (!pg->file[0]) return False;
+    char path[96];
+    DataPath(path, pg->file);
+    sFile f;
+    FileInit(&f);
+    if (!FileOpen(&f, path)) return False;
+    u32 rd = FileRead(&f, g_page_buf, PAGE_BUF_SIZE);
+    FileClose(&f);
+    g_page_buf[rd] = 0;
 
     g_line_count = 0;
     int n = (int)StrLen(g_page_buf);
@@ -412,20 +377,23 @@ void AppMain(void)
         u8 k = KeyGet();
         if (k == NOKEY) { WaitMs(20); continue; }
         note[0] = 0;
-        if (k == KEY_UP) { sel = (sel + g_count - 1) % g_count; redraw = True; }
-        else if (k == KEY_DOWN) { sel = (sel + 1) % g_count; redraw = True; }
+        if (k == KEY_UP) { if (g_count > 0) { sel = (sel + g_count - 1) % g_count; redraw = True; } }
+        else if (k == KEY_DOWN) { if (g_count > 0) { sel = (sel + 1) % g_count; redraw = True; } }
         else if (k == KEY_A)
         {
-            int page_sel = sel;
-            ViewPage(&g_pages[sel], &page_sel);
-            if (page_sel == -1)
+            if (g_count > 0)
             {
-                char base[80];
-                StoreBase(base, sizeof(base));
-                if (DownloadDocs(base)) LoadIndex();
-                redraw = True;
+                int page_sel = sel;
+                ViewPage(&g_pages[sel], &page_sel);
+                if (page_sel == -1)
+                {
+                    char base[80];
+                    StoreBase(base, sizeof(base));
+                    if (DownloadDocs(base)) LoadIndex();
+                    redraw = True;
+                }
+                else redraw = True;
             }
-            else redraw = True;
         }
         else if (k == KEY_Y)
         {

@@ -189,9 +189,10 @@ launcher, tool box and small app computer.
   default; allow access with the `/Conf` flag in the hidden settings editor.
 - Log mode keeps events in a RAM ring and appends them to `/log.log` whenever
   the SD card is mounted.
-- The **Docs** app (`apps_sdk/examples/docs`) is a pager with bundled
-  **Developer codes** page and a self-extracting docs pack downloader from
-  `<storefront>/assets/docs/`. Build the pack with
+- The **Docs** app (`apps_sdk/examples/docs`) is a pager that starts empty and
+  downloads a self-extracting docs pack from `<storefront>/assets/docs/`; the
+  **Developer codes** page is included in the downloaded pack (not bundled
+  offline). Build the pack with
   `python3 docs_src/pack_docs.py --out <assets/docs>` and publish that folder
   with the storefront assets.
 
@@ -287,7 +288,7 @@ at `0x101DF000` / `0x101FB000` / `0x101FB100`, recovery at `0x101FC000`).
 
 ## Hidden calculator codes
 
-Enter these codes in **FUN → Calculator**:
+Enter these codes in **FUN → Calculator**, including the brackets:
 
 | Code | Action |
 | --- | --- |

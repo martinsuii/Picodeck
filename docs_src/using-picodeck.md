@@ -298,7 +298,7 @@ a device.
 ### Enable Credential manager
 
 1. Open **FUN → Calculator** and type the credential manager code from the
-   README's **Hidden calculator codes** section.
+   README's **Hidden calculator codes** section, including the brackets.
 2. The code toggles `/Conf/credman.txt` directly and shows a short ON/OFF
    message.
 3. While `credman.txt` exists, **SETTINGS** shows an extra entry:
@@ -347,9 +347,11 @@ replace it.
 - Log mode writes a RAM log and appends pending lines to `/log.log` whenever
   the SD card is mounted. If the card is removed, logging continues in RAM.
 - The **Docs** app (`APPS → App Store → From internet` or the `.pap` built
-  from `apps_sdk/examples/docs`) is a pager for PicoDeck tutorials. It
-  downloads a self-extracting docs pack from `<storefront>/assets/docs/` into
-  its `pubdata` folder and keeps a **Developer codes** page at the bottom.
+  from `apps_sdk/examples/docs`) is a pager for PicoDeck tutorials. It starts
+  empty and downloads a self-extracting docs pack from
+  `<storefront>/assets/docs/` into its `pubdata` folder. The downloaded pack
+  includes a **Developer codes** page at the bottom; nothing is bundled
+  offline.
 
 ## Companion app
 

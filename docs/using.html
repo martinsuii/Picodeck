@@ -323,7 +323,7 @@ a device.</p>
 <h3 id="enable-credential-manager">Enable Credential manager<a class="headerlink" href="#enable-credential-manager" title="Permanent link"></a></h3>
 <ol>
 <li>Open <strong>FUN → Calculator</strong> and type the credential manager code from the
-   README's <strong>Hidden calculator codes</strong> section.</li>
+   README's <strong>Hidden calculator codes</strong> section, including the brackets.</li>
 <li>The code toggles <code>/Conf/credman.txt</code> directly and shows a short ON/OFF
    message.</li>
 <li>While <code>credman.txt</code> exists, <strong>SETTINGS</strong> shows an extra entry:
@@ -372,9 +372,11 @@ before it is published.</p>
 <li>Log mode writes a RAM log and appends pending lines to <code>/log.log</code> whenever
   the SD card is mounted. If the card is removed, logging continues in RAM.</li>
 <li>The <strong>Docs</strong> app (<code>APPS → App Store → From internet</code> or the <code>.pap</code> built
-  from <code>apps_sdk/examples/docs</code>) is a pager for PicoDeck tutorials. It
-  downloads a self-extracting docs pack from <code>&lt;storefront&gt;/assets/docs/</code> into
-  its <code>pubdata</code> folder and keeps a <strong>Developer codes</strong> page at the bottom.</li>
+  from <code>apps_sdk/examples/docs</code>) is a pager for PicoDeck tutorials. It starts
+  empty and downloads a self-extracting docs pack from
+  <code>&lt;storefront&gt;/assets/docs/</code> into its <code>pubdata</code> folder. The downloaded pack
+  includes a <strong>Developer codes</strong> page at the bottom; nothing is bundled
+  offline.</li>
 </ul>
 <h2 id="companion-app">Companion app<a class="headerlink" href="#companion-app" title="Permanent link"></a></h2>
 <p>The desktop and Android companion can:</p>
