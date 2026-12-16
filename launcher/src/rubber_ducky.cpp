@@ -83,7 +83,7 @@ static const char* DuckyDescStr[] = {
     "Raspberry Pi",      // 1
     "PicoPad",           // 2
     "00000000",          // 3
-    "USB Keyboard",  // 4
+    "USB HID Keyboard",  // 4
     "USB HID Mouse",     // 5
 };
 
@@ -447,7 +447,7 @@ static void DuckyDescribe(const char* line)
     }
     else if (CmdIs(s, "JIGGLE"))
     {
-        strcat(g_status, "Jiggling mouse..");
+        strcat(g_status, "Jiggling mouse...");
     }
     else if (CmdIs(s, "DELAY"))
     {
@@ -616,7 +616,7 @@ static void DuckyMessage(const char* title, const char* l1, const char* l2)
               COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("X:back", 20, 210, COL_GRAY);
+    DrawText("Press X to return", 20, 210, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -626,15 +626,15 @@ void RubberDuckyRun(void)
     // 1) Locate /payloads and pick a .txt payload.
     if (!DiskAutoMount())
     {
-        DuckyMessage("Rubber Ducky", "SD not found",
-                     "Insert SD, retry");
+        DuckyMessage("Rubber Ducky", "SD card not found",
+                     "Insert SD card and try again");
         return;
     }
 
     if (!DuckyFolderExists("/payloads"))
     {
-        DuckyMessage("Rubber Ducky", "No /payloads",
-                     "Add .txt files");
+        DuckyMessage("Rubber Ducky", "No /payloads folder on SD card",
+                     "Create it and add .txt payloads");
         return;
     }
 
@@ -646,8 +646,8 @@ void RubberDuckyRun(void)
     u32 len = DuckyLoadFile(path);
     if (len == 0)
     {
-        DuckyMessage("Rubber Ducky", "Read fail",
-                     "File empty/bad");
+        DuckyMessage("Rubber Ducky", "Could not read payload",
+                     "File is empty or unreadable");
         return;
     }
 
@@ -666,8 +666,8 @@ void RubberDuckyRun(void)
     const char* fname = path;
     for (const char* q = path; *q; q++) if (*q == '/') fname = q + 1;
     DrawText(fname, 20, 96, COL_WHITE);
-    DrawText("Connect to PC", 20, 130, COL_LTGRAY);
-    DrawText("X:cancel", 20, 210, COL_GRAY);
+    DrawText("Connect PicoPad to target PC.", 20, 130, COL_LTGRAY);
+    DrawText("Press X to cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     {
@@ -676,14 +676,14 @@ void RubberDuckyRun(void)
         {
             if (KeyGet() == KEY_X) goto exit_ducky;
             WaitMs(100);
-            DrawTextBg((++blink & 1) ? "Waiting host.." : "                  ",
+            DrawTextBg((++blink & 1) ? "Waiting for host..." : "                  ",
                        20, 155, COL_WHITE, COL_BLACK);
             DispUpdate();
         }
     }
 
     // Let the host finish binding the HID driver before typing.
-    DrawTextBg("Sending...     ", 20, 155,
+    DrawTextBg("Connected! Sending payload...     ", 20, 155,
                COL_GREEN, COL_BLACK);
     DispUpdate();
     WaitMs(800);
@@ -694,15 +694,15 @@ void RubberDuckyRun(void)
     DuckyProgress();
 
     if (!ok)
-        DuckyMessage("Rubber Ducky", "Aborted",
-                     "Host lost/send");
+        DuckyMessage("Rubber Ducky", "Payload aborted",
+                     "Host disconnected or send failed");
     else
         DuckyMessage("Rubber Ducky", "Payload sent!", "Done.");
 
 exit_ducky:
     // Watchdog reset for clean USB state (same as MSC / debug shell).
     DrawClear();
-    DrawText2("Restart...", 80, 100, COL_LTGRAY);
+    DrawText2("Restarting...", 80, 100, COL_LTGRAY);
     DispUpdate();
     WaitMs(300);
     RuntimeTerm();

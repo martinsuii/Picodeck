@@ -21,10 +21,10 @@ export EXTRA_CFLAGS="${EXTRA_CFLAGS:-} -flto"
 
 if [[ "${EXTRA_CFLAGS}" == *-DLAUNCHER_2MB=1* || "${EXTRA_CFLAGS}" == *-DRECOVERY_2MB=1* ]]; then
     export EXTRA_CFLAGS="${EXTRA_CFLAGS} -DRECOVERY_2MB=1"
-    RECOVERY_BASE_ADDR="0x101FB000"
+    RECOVERY_BASE_ADDR="0x101FC000"
     LAYOUT_LABEL="2 MB"
 else
-    RECOVERY_BASE_ADDR="0x100FB000"
+    RECOVERY_BASE_ADDR="0x100FC000"
     LAYOUT_LABEL="1 MB"
 fi
 echo "Layout: $LAYOUT_LABEL — recovery at $RECOVERY_BASE_ADDR"
@@ -46,7 +46,7 @@ fi
 # Pack the recovery-only bin into a UF2 with absolute target addresses.
 "$PYTHON" ../bin_to_uf2.py RECOVERY.bin RECOVERY.uf2 --base "$RECOVERY_BASE_ADDR"
 
-# Flash budget guard (12 KB partition).
+# Flash budget guard (8 KB partition).
 "$here/../../scripts/check_flash_budget.sh" recovery RECOVERY.siz
 
 echo

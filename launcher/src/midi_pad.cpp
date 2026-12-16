@@ -106,8 +106,8 @@ void MidiPadRun(void)
 
     DrawClear();
     DrawText2("MIDI Pad", (WIDTH - 8 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect to PC..", 20, 110, COL_LTGRAY);
-    DrawText("X:cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
+    DrawText("Press X to cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     while (!UsbIsMounted())
@@ -122,10 +122,10 @@ void MidiPadRun(void)
 
     DrawClear();
     DrawText2("MIDI Pad", (WIDTH - 8 * FONTW * 2) / 2, 30, COL_YELLOW);
-    DrawText("C major keys", 20, 90, COL_LTGRAY);
-    DrawText("A B X Y U D L R", 20, 120, COL_WHITE);
-    DrawText("Hold X+Y 1s exit", 20, 160, COL_LTGRAY);
-    DrawText("(or RESET)", 20, 176, COL_LTGRAY);
+    DrawText("Buttons play a C-major scale.", 20, 90, COL_LTGRAY);
+    DrawText("A B X Y  Up Dn Lt Rt", 20, 120, COL_WHITE);
+    DrawText("Hold X+Y for 1s to exit", 20, 160, COL_LTGRAY);
+    DrawText("(hardware RESET also works)", 20, 176, COL_LTGRAY);
     DispUpdate();
     WaitMs(300);
 
@@ -159,7 +159,7 @@ void MidiPadRun(void)
 
 exit_pad:
     DrawClear();
-    DrawText2("Restart...", 80, 100, COL_LTGRAY);
+    DrawText2("Restarting...", 80, 100, COL_LTGRAY);
     DispUpdate();
     WaitMs(200);
     RuntimeTerm();

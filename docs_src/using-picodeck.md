@@ -122,10 +122,10 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 
 ### Connect
 
-- **SETTINGS → WIFI → Scan** lists nearby SSIDs (duplicate SSIDs are merged to
+- **SETTINGS → WIFI → Scan networks** lists nearby SSIDs (duplicate SSIDs are merged to
   the strongest RSSI).
-- **Connect** cycles through `/wifi_networks.cnf`.
-- **Saved** lists the saved networks (`*` marks the active one):
+- **Connect saved** cycles through `/wifi_networks.cnf`.
+- **Saved networks** lists the saved networks (`*` marks the active one):
   **A** connect, **Y** forget, **LEFT/RIGHT** move the network up/down, **X**
   back. Forgetting the active network clears the link and tries the next saved
   network.
@@ -134,7 +134,7 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 - **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
   address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.
-- **Hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
+- **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
   `192.168.4.1`. It stays on in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
   `/ws` provides a WebSocket status feed.
@@ -169,8 +169,8 @@ network provides HTTPS for the launcher stores and custom apps.
    `/T/<token>/ping`, asks to install, writes `/Conf/PROXY.CFG`, verifies it,
    and deletes the root `PROXY.PXY`. In HTTPS setup: **A** install, **Y**
    runs the HTTP/HTTPS connection test, **LEFT** removes an installed proxy,
-   **X** back. The main WIFI menu also has **Test** (asks `pico.msuii.dev`
-   over HTTP and HTTPS and shows both results) and **Status** (connected
+   **X** back. The main WIFI menu also has **Connection test** (asks `pico.msuii.dev`
+   over HTTP and HTTPS and shows both results) and **WiFi status** (connected
    network, IP, subnet mask, and proxy state: **CONNECTED** when the installed
    proxy answers, **CONFIGURED** when installed but unreachable, **OFF** when
    no proxy is configured).
@@ -189,7 +189,7 @@ reachable from the PicoPad.
 - **PLAY is disabled** while the module is installed.
 - No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.
-- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage
+- If WiFi fails, use **SETTINGS → WIFI → WiFi status** and the WiFi BSOD stage
   to diagnose. A missing or half-flashed module is the usual cause.
 
 ## Apps
@@ -360,9 +360,16 @@ background. You do **not** need to open the Companion Link screen.
 ## Recovery
 
 - Hold **UP + X** at power-on / RESET to open the recovery menu.
-- Recovery lives in its own flash partition and is started by boot2 before the
-  launcher. A broken launcher cannot take it down.
-- Recovery menu: **Boot launcher**, **Boot to BOOTSEL**, **Restart**.
+- Recovery lives in its own 8 KB flash partition and is started by boot2
+  before the launcher. A broken launcher cannot take it down.
+- Recovery is a plain black console with small monochrome text: **Boot launcher**,
+  **Reboot to bootloader**, **Reset settings**, **Wipe boot flags**,
+  **Recovery info**, **Restart**. Reset settings and Wipe boot flags ask for
+  confirmation; Recovery info shows the recovery reason, launcher status,
+  layout and boot flags.
+- Launcher updates write the recovery image first, then the launcher. Older
+  boot2 images still reach the new recovery through a tiny stub at the old
+  recovery address, so updates stay safe during migration.
 - If recovery itself is broken, use **BOOTSEL** and flash the install image.
 
 ## Crash QR reports
@@ -383,7 +390,7 @@ returns it as `text/plain`; `/crash?text=hello` echoes any plain query text.
 | --- | --- |
 | "No SD card" on boot | reinsert the card; run `fsck.vfat -a /dev/sdX` on a PC if it was removed while writing |
 | app install fails / SD write error | card is read-only/full or the FAT is damaged; backup, `fsck`, retry |
-| WiFi scan times out | check **SETTINGS → WIFI → Status**, reinstall the module, check the BSOD |
+| WiFi scan times out | check **SETTINGS → WIFI → WiFi status**, reinstall the module, check the BSOD |
 | WiFi says wrong password / no network | verify `/wifi.cnf`, 2.4 GHz network, WPA2 |
 | app crashes | press **Y** and scan the crash QR code |
 | device won't boot | **UP + X** for recovery, or **BOOTSEL** + install UF2 |

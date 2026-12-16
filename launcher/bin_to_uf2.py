@@ -5,7 +5,7 @@ For M1 launcher layout, the bin file spans 0x10000000..launcher_end, with a
 large gap (0x10000100..0x100DF000) filled with 0xFF. This tool produces a UF2
 that only includes pages with actual data, drastically reducing UF2 size from
 ~1 MB to ~200 KB. The install image additionally carries the recovery image
-at 0x100FB000 (1 MB layout) or 0x101FB000 (2 MB layout).
+at 0x100FC000 (1 MB layout) or 0x101FC000 (2 MB layout).
 
 Usage:
   python bin_to_uf2.py <input.bin> <output.uf2> [--base 0x10000000] [--family 0xE48BFF56]

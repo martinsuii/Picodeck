@@ -52,7 +52,7 @@ static void DevDisable(void)
 static void DevRender(Bool enabled, const char* note)
 {
     DrawClearCol(g_theme.menu_bg);
-    DrawText2("DEV MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
+    DrawText2("DEVELOPER MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
               g_theme.menu_title);
     DrawRect(10, 40, WIDTH - 20, 1, g_theme.menu_dim);
 
@@ -63,13 +63,13 @@ static void DevRender(Bool enabled, const char* note)
     DrawText("Marker:", 16, 80, g_theme.menu_dim);
     DrawText("/Conf/dev.txt", 90, 80, g_theme.menu_text);
 
-    DrawText("On: SETTINGS", 16, 112, g_theme.menu_text);
-    DrawText("shows Creds", 16, 126, g_theme.menu_text);
-    DrawText("Off hides it", 16, 140, g_theme.menu_text);
+    DrawText("While this is on, SETTINGS", 16, 112, g_theme.menu_text);
+    DrawText("shows the Credential manager.", 16, 126, g_theme.menu_text);
+    DrawText("Turn it off again to hide it.", 16, 140, g_theme.menu_text);
 
     if (note) DrawText(note, 16, 168, g_theme.menu_dim);
 
-    DrawText("A:go X:back", 10, 224, g_theme.menu_dim);
+    DrawText("A: toggle   X: back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -78,11 +78,11 @@ void DevMenuRun(void)
     if (!DiskAutoMount())
     {
         DrawClearCol(g_theme.menu_bg);
-        DrawText2("DEV MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
+        DrawText2("DEVELOPER MODE", (WIDTH - 14 * FONTW * 2) / 2, 12,
                   g_theme.menu_title);
-        DrawText("SD not found", 16, 100, g_theme.menu_text);
-        DrawText("Insert SD, retry", 16, 120, g_theme.menu_dim);
-        DrawText("X:back", 10, 224, g_theme.menu_dim);
+        DrawText("SD card not found.", 16, 100, g_theme.menu_text);
+        DrawText("Insert a card and try again.", 16, 120, g_theme.menu_dim);
+        DrawText("X: back", 10, 224, g_theme.menu_dim);
         DispUpdate();
         while (KeyGet() != KEY_X) WaitMs(40);
         return;
@@ -106,16 +106,16 @@ void DevMenuRun(void)
             {
                 DevDisable();
                 enabled = False;
-                note = "Dev mode off";
+                note = "Developer mode disabled.";
             }
             else if (DevEnable())
             {
                 enabled = True;
-                note = "Dev mode on";
+                note = "Developer mode enabled.";
             }
             else
             {
-                note = "Write fail";
+                note = "Could not write /Conf/dev.txt.";
             }
         }
     }

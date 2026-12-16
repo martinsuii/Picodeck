@@ -107,20 +107,29 @@ dependency is not bundled there.
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
 0x100A0000  custom app slot              248 KB
 0x100DE000  app install record           4 KB
-0x100DF000  launcher                     112 KB
-0x100FB000  recovery                     12 KB
+0x100DF000  launcher main                112 KB
+0x100FB000  old-recovery stub            256 B
+0x100FB100  launcher late code           3.75 KB
+0x100FC000  recovery                     8 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 ```
 
-The 2 MB layout (`-DLAUNCHER_2MB=1`) moves the launcher to `0x101DF000`; the
+The 2 MB layout (`-DLAUNCHER_2MB=1`) moves the launcher main/stub/late to
+`0x101DF000` / `0x101FB000` / `0x101FB100` and recovery to `0x101FC000`; the
 app SDK currently targets the 1 MB layout.
+
+The stub at `0x100FB000` exists for compatibility with older boot2 images and
+older WiFi-module UF2s that still jump to the old recovery address. It forwards
+to the new recovery reset handler at `0x100FC000` (or `0x101FC000` on 2 MB).
 
 ### Invariants — do not break these
 
 - **boot2 is the only path to recovery.** Never erase sector 0 in the trasher.
 - **Game flashing writes boot2 first, verifies it, then writes the game.**
-- **Launcher updates write recovery first, then the launcher.**
+- **Launcher updates write recovery first, then the launcher.** The update
+  image carries the stub and late code too, so both old and new boot2 chains
+  keep working.
 - **App installs only touch the app slot and record.** Never boot2, recovery,
   launcher, module or CF2.
 - **Games/modules must not erase above `GAME_ERASE_HI` (the app slot).**
@@ -157,10 +166,12 @@ app SDK currently targets the 1 MB layout.
   module is being replaced).
 - Never call `RuntimeInit`/`DeviceInit`/`BatInit`/`DispInit` from an app.
 - Keep new launcher code within the flash budget. The release image currently
-  uses about 111,456 B of the 114,688 B (112 KB) launcher region — roughly
-  3.2 KB free. Every build runs `scripts/check_flash_budget.sh`, which fails if
-  the launcher, recovery, app slot or WiFi area overflows. Run it directly
-  after a manual build:
+  uses about 116.5 KB of the 118,784 B (116 KB) launcher budget, with separate
+  linker limits of 112 KB for main and 3.75 KB for late code. Local GCC builds
+  leave about 2.2 KB total headroom; CI GCC 13 builds roughly 1 KB larger, so
+  keep at least ~1 KB of local headroom. Every build runs
+  `scripts/check_flash_budget.sh`, which fails if the launcher, recovery, app
+  slot or WiFi area overflows. Run it directly after a manual build:
 
   ```bash
   scripts/check_flash_budget.sh launcher launcher/PICODECK.siz

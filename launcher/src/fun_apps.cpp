@@ -29,7 +29,7 @@ static Bool FunWaitMount(void)
 static void FunReset(void)
 {
     DrawClear();
-    DrawText2("Restart...", 80, 100, COL_LTGRAY);
+    DrawText2("Restarting...", 80, 100, COL_LTGRAY);
     DispUpdate();
     WaitMs(200);
     RuntimeTerm();
@@ -79,7 +79,7 @@ static const sUsbDescDev MrDescDev = {
     0x2E8A, MR_PID, 0x0100, 1, 2, 3, 1,
 };
 static const char* MrDescStr[] = { "Raspberry Pi", "PicoPad", "00000000",
-                                   "Media Remote" };
+                                   "USB Media Remote" };
 static const sUsbDevSetupDesc MrSetupDesc = {
     .desc_dev = &MrDescDev, .desc_cfg_list = MrCfgList, .desc_cfg_num = 1,
     .desc_bos = NULL, .desc_list = (const void**)MrRepList,
@@ -101,16 +101,16 @@ void MouseJigglerRun(void)
 
     DrawClear();
     DrawText2("Mouse Jiggler", (WIDTH - 13 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect PC..", 20, 110, COL_LTGRAY);
-    DrawText("X:cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
+    DrawText("Press X to cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
 
     DrawClear();
     DrawText2("Mouse Jiggler", (WIDTH - 13 * FONTW * 2) / 2, 30, COL_YELLOW);
-    DrawText("A:Jiggle", 20, 150, COL_WHITE);
-    DrawText("X:Exit", 20, 170, COL_WHITE);
+    DrawText("A: Toggle jiggling", 20, 150, COL_WHITE);
+    DrawText("X: Exit", 20, 170, COL_WHITE);
 
     while (1)
     {
@@ -180,8 +180,8 @@ void MediaRemoteRun(void)
 
     DrawClear();
     DrawText2("Media Remote", (WIDTH - 12 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect PC..", 20, 110, COL_LTGRAY);
-    DrawText("X:cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
+    DrawText("Press X to cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
@@ -211,7 +211,7 @@ void MediaRemoteRun(void)
                              sel ? COL_YELLOW : COL_WHITE);
                 }
 
-                DrawText("A:Send X:Back", 10, 226, COL_LTGRAY);
+                DrawText("A: Send   X: Back", 10, 226, COL_LTGRAY);
                 DispUpdate();
                 need_redraw = False;
             }
@@ -257,7 +257,7 @@ static void PrankNotepad(void)
     RubberDuckySendKey(HID_KEY_ENTER, 0);
     WaitMs(900);
     for (int i = 0; i < 3; i++)
-        RubberDuckySendText("Quacked! ");
+        RubberDuckySendText("You have been quacked! ");
 }
 
 static void PrankCapslock(void)
@@ -273,7 +273,7 @@ static void PrankRickroll(void)
 {
     RubberDuckySendKey(HID_KEY_R, USB_KEY_MODI_LWIN);
     WaitMs(700);
-    RubberDuckySendText("https://youtu.be/dQw4w9WgXcQ");
+    RubberDuckySendText("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     WaitMs(200);
     RubberDuckySendKey(HID_KEY_ENTER, 0);
 }
@@ -307,9 +307,9 @@ void KeyboardPranksRun(void)
     RubberDuckyUsbInit();
 
     DrawClear();
-    DrawText2("Key Pranks", (WIDTH - 15 * FONTW * 2) / 2, 40, COL_YELLOW);
-    DrawText("Connect PC..", 20, 110, COL_LTGRAY);
-    DrawText("X:cancel", 20, 210, COL_GRAY);
+    DrawText2("Keyboard Pranks", (WIDTH - 15 * FONTW * 2) / 2, 40, COL_YELLOW);
+    DrawText("Connect to a PC...", 20, 110, COL_LTGRAY);
+    DrawText("Press X to cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     if (!FunWaitMount()) goto done;
@@ -323,7 +323,7 @@ void KeyboardPranksRun(void)
             if (need_redraw)
             {
                 DrawClear();
-                DrawText2("Key Pranks", (WIDTH - 15 * FONTW * 2) / 2, 20,
+                DrawText2("Keyboard Pranks", (WIDTH - 15 * FONTW * 2) / 2, 20,
                           COL_YELLOW);
                 DrawRect(10, 50, WIDTH - 20, 1, COL_GRAY);
 
@@ -339,7 +339,7 @@ void KeyboardPranksRun(void)
                              sel ? COL_YELLOW : COL_WHITE);
                 }
 
-                DrawText("A:Fire  X:Back", 10, 226, COL_LTGRAY);
+                DrawText("A: Fire   X: Back", 10, 226, COL_LTGRAY);
                 DispUpdate();
                 need_redraw = False;
             }

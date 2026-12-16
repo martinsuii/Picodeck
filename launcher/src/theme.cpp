@@ -409,7 +409,7 @@ static void ThemeDefaults(void)
     AddElem(g_theme.saver, &g_theme.saver_n, TE_WEATHER, 20, 198, 0, 0,
             "", COL_LTGRAY, 1);
     AddElem(g_theme.saver, &g_theme.saver_n, TE_TEXT, -1, 224, 0, 0,
-            "Any key", COL_GRAY, 1);
+            "Press any button", COL_GRAY, 1);
 
     CopyStr(g_theme.home_title1, THEME_TITLE_LEN, "PicoDeck");
     CopyStr(g_theme.home_title2, THEME_TITLE_LEN, "Launcher");
@@ -445,7 +445,7 @@ static void ThemeDefaults(void)
     g_theme.menu_sel_style   = 0;
     g_theme.menu_show_footer = True;
     g_theme.menu_show_status = True;
-    CopyStr(g_theme.menu_help, THEME_TEXT_LEN, "A:Open  X:Back");
+    CopyStr(g_theme.menu_help, THEME_TEXT_LEN, "A: Open   X: Back");
 
     // Timing.
     g_theme.boot_ms           = 2000;

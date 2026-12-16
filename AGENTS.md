@@ -115,11 +115,16 @@ format parsers/validators and host-side logic when changing them.
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
 0x100A0000  custom app slot              248 KB
 0x100DE000  app install record           4 KB
-0x100DF000  launcher                     112 KB
-0x100FB000  recovery                     12 KB
+0x100DF000  launcher main                112 KB
+0x100FB000  old-recovery stub            256 B
+0x100FB100  launcher late code           3.75 KB
+0x100FC000  recovery                     8 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 ```
+
+Files older than the 8 KB recovery layout jump to `0x100FB000`; the 24-byte
+stub there forwards to `__recovery_base + 4` (`0x100FC000` on 1 MB).
 
 Never break these:
 
@@ -142,7 +147,7 @@ Never break these:
 
 ### Flash/RAM budget
 
-The launcher has a hard 112 KB region and tight RAM.
+The launcher has a hard 116 KB region (112 KB main + 256 B stub + 3.75 KB late code) and tight RAM.
 
 - **CI uses GCC 13.2.1; local GCC 16 produces roughly 1 KB smaller code.** Do
   not rely on local headroom alone. Keep at least ~1 KB of local launcher
@@ -151,7 +156,8 @@ The launcher has a hard 112 KB region and tight RAM.
   manual builds if needed.
 - Avoid `printf`/`malloc` in the launcher where static buffers work. Check
   `arm-none-eabi-size` and BSS as well as flash.
-- Do not add large UI text or duplicate helpers if avoidable.
+- Do not add large UI text or duplicate helpers if avoidable. Main-region
+  headroom is tight under CI GCC 13; late code lives in `LAUNCHER_HI`.
 
 ## App API compatibility
 

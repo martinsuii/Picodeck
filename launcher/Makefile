@@ -19,6 +19,7 @@ CSRC +=
 # _sdk/usb_src/TODO/sdk_usb_dev_msc.c with adjusted include paths). The
 # source itself is guarded by LAUNCHER_HAS_USB_MSC / USE_USB_DEV_MSC.
 CSRC += src/sdk_usb_dev_msc.c
+ASRC += src/recovery_stub.S
 
 # C++ source files
 SRC += src/main.cpp

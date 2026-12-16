@@ -56,15 +56,24 @@ class FlashLayoutTest(unittest.TestCase):
 
     def test_launcher_and_recovery_regions_match(self):
         launcher_base, launcher_len = memory_region(self.launcher_ld, "LAUNCHER")
+        stub_base, stub_len = memory_region(self.launcher_ld, "STUB")
+        late_base, late_len = memory_region(self.launcher_ld, "LAUNCHER_HI")
         recovery_base, recovery_len = memory_region(self.recovery_ld, "RECOVERY")
 
         self.assertEqual(launcher_base, self.config["LAUNCHER_FLASH_BASE"])
+        self.assertEqual(stub_base, self.config["LAUNCHER_STUB_BASE"])
+        self.assertEqual(late_base, self.config["LAUNCHER_LATE_BASE"])
         self.assertEqual(recovery_base, self.config["LAUNCHER_RECOVERY_BASE"])
         self.assertEqual(launcher_len, 0x1C000)  # 112 KB
-        self.assertEqual(recovery_len, 0x3000)   # 12 KB
+        self.assertEqual(stub_len, 0x100)        # old-recovery trampoline
+        self.assertEqual(late_len, 0xF00)        # launcher late code
+        self.assertEqual(recovery_len, 0x2000)   # 8 KB
 
-        # The 1 MB layout is contiguous: launcher -> recovery -> state -> CF2.
-        self.assertEqual(launcher_base + launcher_len, recovery_base)
+        # The 1 MB layout is contiguous:
+        # launcher main -> stub -> late -> recovery -> state -> CF2.
+        self.assertEqual(launcher_base + launcher_len, stub_base)
+        self.assertEqual(stub_base + stub_len, late_base)
+        self.assertEqual(late_base + late_len, recovery_base)
         self.assertEqual(recovery_base + recovery_len, self.config["LAUNCHER_STATE_ADDR"])
         self.assertEqual(
             self.config["LAUNCHER_STATE_ADDR"] + 0x1000,
@@ -75,11 +84,24 @@ class FlashLayoutTest(unittest.TestCase):
             self.config["LAUNCHER_FLASH_END"],
         )
 
+    def test_2mb_launcher_regions_match(self):
+        ld = read("launcher/launcher_m1_2mb.ld")
+        rld = read("launcher/recovery/recovery_m1_2mb.ld")
+        self.assertEqual(memory_region(ld, "LAUNCHER")[0], 0x101DF000)
+        self.assertEqual(memory_region(ld, "LAUNCHER")[1], 0x1C000)
+        self.assertEqual(memory_region(ld, "STUB")[0], 0x101FB000)
+        self.assertEqual(memory_region(ld, "LAUNCHER_HI")[0], 0x101FB100)
+        self.assertEqual(memory_region(ld, "LAUNCHER_HI")[1], 0xF00)
+        self.assertEqual(memory_region(rld, "RECOVERY")[0], 0x101FC000)
+        self.assertEqual(memory_region(rld, "RECOVERY")[1], 0x2000)
+
     def test_no_flash_region_overlap(self):
         regions = [
             ("app slot", self.shared["APP_SLOT_BASE"], self.shared["APP_SLOT_SIZE"]),
             ("app record", self.shared["APP_RECORD_ADDR"], 0x1000),
             ("launcher", *memory_region(self.launcher_ld, "LAUNCHER")),
+            ("recovery stub", *memory_region(self.launcher_ld, "STUB")),
+            ("launcher late", *memory_region(self.launcher_ld, "LAUNCHER_HI")),
             ("recovery", *memory_region(self.recovery_ld, "RECOVERY")),
             ("settings", self.config["LAUNCHER_STATE_ADDR"], 0x1000),
             ("CF2", self.config["LAUNCHER_CF2_ADDR"], 0x1000),

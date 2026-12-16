@@ -6,14 +6,16 @@
  *
  *   0x10000000  boot2 (256 B)        — jumps to RECOVERY base
  *   0x10000100..0x100DFFFF  Game     — unchanged
- *   0x100DF000..0x100FAFFF  Launcher — 112 KB
- *   0x100FB000..0x100FDFFF  Recovery — this image (12 KB)
+ *   0x100DF000..0x100FAFFF  Launcher main — 112 KB
+ *   0x100FB000..0x100FB0FF  Old-recovery stub (in launcher image)
+ *   0x100FB100..0x100FBFFF  Launcher late code (in launcher image)
+ *   0x100FC000..0x100FDFFF  Recovery — this image (8 KB)
  *   0x100FE000..0x100FEFFF  Settings
  *   0x100FF000..0x100FFFFF  CF2
  */
 MEMORY
 {
-    RECOVERY(rx)      : ORIGIN = 0x100FB000, LENGTH = 0x3000
+    RECOVERY(rx)      : ORIGIN = 0x100FC000, LENGTH = 0x2000
     RAM(rwx)          : ORIGIN = 0x20000000, LENGTH = 256K
     SCRATCH_X(rwx)    : ORIGIN = 0x20040000, LENGTH = 4K
     BOOTLOADERRAM(rw) : ORIGIN = 0x20041000, LENGTH = 32

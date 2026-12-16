@@ -117,7 +117,7 @@ static void CalcRender(int row, int col)
         }
     }
 
-    DrawText("UD:Move A: X:Exit", 10, 226, COL_LTGRAY);
+    DrawText("D-pad: Move   A: Press   X: Exit", 10, 226, COL_LTGRAY);
     DispUpdate();
 }
 

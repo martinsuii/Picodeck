@@ -97,12 +97,14 @@
 #endif
 
 // Flash layout: 1 MB (default) or 2 MB.
-//   1 MB: launcher at 0x100DF000, recovery at 0x100FB000, settings at
-//         0x100FE000, CF2 at 0x100FF000, game ~960 KB.
+//   1 MB: launcher 0x100DF000 (112 KB) + late code 0x100FB100 (3.75 KB),
+//         old-recovery trampoline 0x100FB000 (256 B), recovery 0x100FC000
+//         (8 KB), settings 0x100FE000, CF2 0x100FF000, game ~960 KB.
 //         Second 1 MB of the 2 MB flash chip is left untouched so a
 //         CircuitPython CIRCUITPY filesystem (0x10100000+) survives.
-//   2 MB: launcher at 0x101DF000, recovery at 0x101FB000, settings at
-//         0x101FE000, CF2 at 0x101FF000, game ~1.95 MB.
+//   2 MB: launcher 0x101DF000 + late 0x101FB100, trampoline 0x101FB000,
+//         recovery 0x101FC000 (8 KB), settings 0x101FE000, CF2
+//         0x101FF000, game ~1.95 MB.
 //         Wipes CIRCUITPY data — only use when you don't need it.
 // Enable with -DLAUNCHER_2MB=1 on the build line.
 #ifndef LAUNCHER_2MB
@@ -115,7 +117,9 @@
   #define LAUNCHER_GAME_HI      0x101DF000u
   #define LAUNCHER_LUT_ADDR     0x101D0000u
   #define LAUNCHER_CF2_ADDR     0x101FF000u
-  #define LAUNCHER_RECOVERY_BASE 0x101FB000u
+  #define LAUNCHER_STUB_BASE    0x101FB000u
+  #define LAUNCHER_LATE_BASE    0x101FB100u
+  #define LAUNCHER_RECOVERY_BASE 0x101FC000u
   #define LAUNCHER_STATE_ADDR   0x101FE000u
 #else
   #define LAUNCHER_FLASH_BASE   0x100DF000u
@@ -123,7 +127,9 @@
   #define LAUNCHER_GAME_HI      0x100DF000u
   #define LAUNCHER_LUT_ADDR     0x10080000u
   #define LAUNCHER_CF2_ADDR     0x100FF000u
-  #define LAUNCHER_RECOVERY_BASE 0x100FB000u
+  #define LAUNCHER_STUB_BASE    0x100FB000u
+  #define LAUNCHER_LATE_BASE    0x100FB100u
+  #define LAUNCHER_RECOVERY_BASE 0x100FC000u
   #define LAUNCHER_STATE_ADDR   0x100FE000u
 #endif
 

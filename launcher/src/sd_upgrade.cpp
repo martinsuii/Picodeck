@@ -288,7 +288,7 @@ static void UpdFrame(const char* title, const char* footer)
 
 static void Msg(const char* l1, const char* l2)
 {
-    UpdFrame("update sd", "X:Back");
+    UpdFrame("update from sd", "X: Back");
     if (l1) UpdCenteredText(l1, 100, g_theme.menu_text);
     if (l2) UpdCenteredText(l2, 120, g_theme.menu_dim);
     DispUpdate();
@@ -357,10 +357,10 @@ static void ApplyUpdate(const char* path)
     // MUST happen after drawing: it overwrites FrameBuf, and SdApplyAndReset
     // programs FrameBuf — if we drew after staging, we'd flash the screen
     // pixels instead of the update.
-    UpdFrame("update sd", "Reset to boot");
-    DrawText("update..", 60, 90, g_theme.menu_text);
-    DrawText("keep power on", 60, 110, g_theme.menu_text);
-    DrawText("verify flash", 60, 132, g_theme.menu_dim);
+    UpdFrame("update from sd", "Power off/on to reboot");
+    DrawText("updating launcher...", 60, 90, g_theme.menu_text);
+    DrawText("do not power off!", 60, 110, g_theme.menu_text);
+    DrawText("verifying after flash", 60, 132, g_theme.menu_dim);
     DrawText("usb led:", 60, 152, g_theme.menu_dim);
     DrawText("  on    = verify ok", 60, 170, g_theme.menu_text);
     DrawText("  blink = verify failed", 60, 188, g_theme.menu_text);
@@ -370,7 +370,7 @@ static void ApplyUpdate(const char* path)
     u32 used;
     if (!StageUf2(path, &used))
     {
-        Msg("Bad update file", path);
+        Msg("Failed to read update.", path);
         UpdLedOff();
         return;
     }
@@ -395,14 +395,14 @@ void SdUpgradeRun(void)
 
     if (!DiskAutoMount())
     {
-        Msg("SD not found", NULL);
+        Msg("SD card not found.", NULL);
         return;
     }
 
     ScanUpdates();
     if (g_upd_count == 0)
     {
-        Msg("No update", "Copy UF2");
+        Msg("No update found.", "Copy an update .uf2 to the SD root.");
         return;
     }
 
@@ -421,7 +421,7 @@ void SdUpgradeRun(void)
             if (top < 0) top = 0;
             if (need_redraw)
             {
-                UpdFrame("update sd", "A:Pick X:Back");
+                UpdFrame("update from sd", "A: Select  X: Back");
                 for (int i = 0; i < 6; i++)
                 {
                     int idx = top + i;
@@ -460,19 +460,19 @@ void SdUpgradeRun(void)
         char cur[40];
         strcpy(cur, "current: v"); strcat(cur, LAUNCHER_VERSION_STR);
         char upd[40];
-        strcpy(upd, "update: v"); strcat(upd, g_upd_vers[sel]);
+        strcpy(upd, "update:  v"); strcat(upd, g_upd_vers[sel]);
 
-        UpdFrame("update sd", "A:Update X:Back");
+        UpdFrame("update from sd", "A: Update  X: Cancel");
         DrawText(cur, 60, 90, g_theme.menu_text);
         DrawText(upd, 60, 110, g_theme.menu_text);
         if (!parsed)
-            DrawText("! bad version", 60, 138, g_theme.menu_dim);
+            DrawText("! cannot read update version", 60, 138, g_theme.menu_dim);
         else if (cmp <= 0)
-            DrawText("! old (A:force)", 60, 138, g_theme.menu_dim);
+            DrawText("! version is not newer (A: force)", 60, 138, g_theme.menu_dim);
         else
             DrawText("newer version", 60, 138, g_theme.menu_sel);
-        DrawText("reflash?", 60, 160, g_theme.menu_text);
-        DrawText("Keep power on", 60, 180, g_theme.menu_dim);
+        DrawText("reflash the launcher?", 60, 160, g_theme.menu_text);
+        DrawText("do NOT power off during update", 60, 180, g_theme.menu_dim);
         DispUpdate();
 
         while (1)

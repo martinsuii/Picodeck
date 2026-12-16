@@ -103,14 +103,14 @@ static void RenderAll(u8 pressed_mask, u8 seen_mask, const char* last_label)
 {
     DrawClearCol(g_theme.menu_bg);
 
-    DrawText2("Buttons", (WIDTH - 11 * FONTW * 2) / 2, BT_TITLE_Y,
+    DrawText2("Button Test", (WIDTH - 11 * FONTW * 2) / 2, BT_TITLE_Y,
               g_theme.menu_title);
     DrawRect(20, BT_DIV_Y, WIDTH - 40, 1, g_theme.menu_dim);
 
     // Status line: tested count + last press, or the all-good message.
     if (seen_mask == 0xFF)
     {
-        DrawCentered("All 8 OK!", BT_STATUS_Y, g_theme.ok_color);
+        DrawCentered("All 8 buttons OK!", BT_STATUS_Y, g_theme.ok_color);
     }
     else
     {
@@ -136,7 +136,7 @@ static void RenderAll(u8 pressed_mask, u8 seen_mask, const char* last_label)
                     (seen_mask & (1u << i)) != 0);
 
     DrawRect(20, BT_FOOT_DIV_Y, WIDTH - 40, 1, g_theme.menu_dim);
-    DrawCentered("LEFT+A: exit", BT_HINT_Y, g_theme.menu_dim);
+    DrawCentered("Hold LEFT + A to exit", BT_HINT_Y, g_theme.menu_dim);
     DrawExitBar();
 
     DispUpdate();

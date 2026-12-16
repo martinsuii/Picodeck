@@ -262,10 +262,10 @@ void RunGame(void)
     if (NativeWifiPresent())
     {
         DrawClearCol(g_theme.menu_bg);
-        DrawCenteredText2("WiFi mod", 60, g_theme.menu_title);
-        DrawCenteredText("No game", 100, g_theme.menu_text);
-        DrawCenteredText("Load game", 120, g_theme.menu_dim);
-        DrawCenteredText("X:back", 200, g_theme.menu_dim);
+        DrawCenteredText2("WiFi module", 60, g_theme.menu_title);
+        DrawCenteredText("No game flashed.", 100, g_theme.menu_text);
+        DrawCenteredText("Load a game to replace it.", 120, g_theme.menu_dim);
+        DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
         DispUpdate();
         KeyWaitNoPressed();
         while (KeyGet() != KEY_X) WaitMs(50);
@@ -331,10 +331,10 @@ static void ShowStub(const char* title, const char* milestone)
 {
     DrawClearCol(g_theme.menu_bg);
     DrawCenteredText2(title, 30, g_theme.menu_title);
-    DrawCenteredText("Not implemented", 80, g_theme.menu_text);
-    DrawCenteredText("Coming later:", 100, g_theme.menu_dim);
+    DrawCenteredText("Not implemented yet", 80, g_theme.menu_text);
+    DrawCenteredText("Coming in milestone:", 100, g_theme.menu_dim);
     DrawCenteredText(milestone, 120, g_theme.menu_text);
-    DrawCenteredText("X:back", 200, g_theme.menu_dim);
+    DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
     DispUpdate();
 
     // Wait for KEY_X
@@ -526,7 +526,7 @@ static void RenderMenu(int selected, Bool game_valid)
         DrawRect(20, fy - 8, WIDTH - 40, 1, g_theme.menu_dim);
 
         if (NativeWifiPresent()) {
-            DrawText("WiFi mod OK", 20, fy, g_theme.accent_color);
+            DrawText("WiFi module installed", 20, fy, g_theme.accent_color);
         } else if (game_valid) {
             // PPAD magic at vector_table+0xC0 marks PicoLibSDK loader (= boot
             // variant at 0x10000100) and apps (= default variant at 0x10008000).
@@ -536,7 +536,7 @@ static void RenderMenu(int selected, Bool game_valid)
             if (has_loader && has_app) {
                 DrawText("App: PicoLibSDK", 20, fy, g_theme.ok_color);
             } else if (has_loader) {
-                DrawText("PicoLibSDK", 20, fy, g_theme.accent_color);
+                DrawText("Loader: PicoLibSDK (no app)", 20, fy, g_theme.accent_color);
             } else {
                 char name[32];
                 if (PicoDeckReadName(name, sizeof(name))) {
@@ -545,11 +545,11 @@ static void RenderMenu(int selected, Bool game_valid)
                     strcat(buf, name);
                     DrawText(buf, 20, fy, g_theme.ok_color);
                 } else {
-                    DrawText("Game OK", 20, fy, g_theme.ok_color);
+                    DrawText("Game OK (unknown name)", 20, fy, g_theme.ok_color);
                 }
             }
         } else {
-            DrawText("No game", 20, fy, g_theme.menu_dim);
+            DrawText("No game flashed", 20, fy, g_theme.menu_dim);
         }
     }
 
@@ -575,11 +575,11 @@ static void FlashSettingsMenuRun(void);   // nested SETTINGS submenu
 static const char* const ToolLabels[] = {
     "GPIO Control",
     "Rubber Ducky",
-    "Files",
-    "Images",
+    "SD File Manager",
+    "Image Viewer",
     "WiFi",
-    "Buttons",
-    "UF2 Info",
+    "Button Test",
+    "UF2 Inspector",
 #if LAUNCHER_HAS_USB_MSC
     "Mount SD",
 #endif
@@ -610,7 +610,7 @@ static const char* const FunLabels[] = {
     "USB Gamepad",
     "Mouse Jiggler",
     "Media Remote",
-    "Key Pranks",
+    "Keyboard Pranks",
     "Paint",
     "Calculator",
     "Stopwatch",
@@ -642,13 +642,13 @@ typedef struct {
 
 static const CompanionApp CompanionApps[] = {
     { "GPIO Control",    GpioAppRun },
-    { "Files", FileManagerRun },
-    { "Images",    ImageViewerRun },
-    { "Buttons",     ButtonTestRun },
-    { "UF2 Info",   Uf2InspectRun },
+    { "SD File Manager", FileManagerRun },
+    { "Image Viewer",    ImageViewerRun },
+    { "Button Test",     ButtonTestRun },
+    { "UF2 Inspector",   Uf2InspectRun },
     { "Themes",          ThemesRun },
-    { "System",     SysInfoRun },
-    { "Light",       BacklightRun },
+    { "System Info",     SysInfoRun },
+    { "Backlight",       BacklightRun },
     { "Snake",           SnakeRun },
     { "Paint",           PaintAppRun },
     { "Calculator",      CalculatorRun },
@@ -677,13 +677,13 @@ Bool CompanionAppLaunch(int index)
 // --- SETTINGS -------------------------------------------------------------
 // The visible list is built at runtime: developer mode adds one entry.
 static const char* const SettingBaseLabels[] = {
-    "System",
-    "Light",
+    "System Info",
+    "Backlight",
     "Themes",
     "WIFI",
-    "Flash cfg",
-    "SD update",
-    "To BOOTSEL",
+    "Flash settings",
+    "Update from SD",
+    "Reboot to BOOTSEL",
 };
 static ToolFunc const SettingBaseFuncs[] = {
     SysInfoRun,
@@ -699,8 +699,8 @@ static ToolFunc const SettingBaseFuncs[] = {
 
 // --- SETTINGS > FLASH SETTINGS -------------------------------------------
 static const char* const FlashSettingLabels[] = {
-    "Flasher",
-    "Backup",
+    "Flasher trasher",
+    "Flash backup",
 };
 static ToolFunc const FlashSettingFuncs[] = {
     FlasherTrashGame,
@@ -882,7 +882,7 @@ static void FunMenuRun(void)
 
 static void FlashSettingsMenuRun(void)
 {
-    SubMenuRun("FLASH CFG", FlashSettingLabels, FlashSettingFuncs,
+    SubMenuRun("FLASH SETTINGS", FlashSettingLabels, FlashSettingFuncs,
                FLASH_SETTING_COUNT);
 }
 
@@ -903,7 +903,7 @@ static void SettingsMenuRun(void)
     // time SETTINGS opens. No reboot needed.
     if (DevModeEnabled())
     {
-        labels[n] = "Credentials";
+        labels[n] = "Credential manager";
         funcs[n]  = CredentialRun;
         n++;
     }
@@ -947,9 +947,9 @@ static void MenuCheckLowBattery(void)
     DrawText(buf, (WIDTH - (int)StrLen(buf) * FONTW) / 2, 110,
              g_theme.menu_text);
 
-    DrawText("charge Pad",
+    DrawText("Please charge the PicoPad.",
              (WIDTH - 26 * FONTW) / 2, 145, g_theme.menu_text);
-    DrawText("Any key", (WIDTH - 16 * FONTW) / 2, 205,
+    DrawText("Press any button", (WIDTH - 16 * FONTW) / 2, 205,
              g_theme.menu_dim);
     DispUpdate();
 
@@ -1018,20 +1018,20 @@ static Bool FreshMarkerExists(void)
 static void TutorialPage(int page)
 {
     static const char* const titles[] = {
-        "PicoDeck",
+        "Welcome to PicoDeck",
         "Apps",
         "Arcade",
         "Themes",
-        "Backups/Conf",
-        "All set!",
+        "Backups and Conf",
+        "You're all set",
     };
     static const char* const lines[][3] = {
-        { "SD ready", "Quick tour shows what", "each folder" },
-        { "Apps live in /Apps", "Install in APPS >", "Store > SD" },
-        { "Arcade games go in", "LOAD SD to", "flash one, PLAY" },
-        { "Themes = .thm files", "Pick one in", "SETTINGS>Themes." },
-        { "Backups = game saves", "Conf holds updates", "config files" },
-        { "Del FRESH.TXT to skip", "tour next time", "Have fun!" },
+        { "Your SD card is set up.", "This quick tour shows what", "each folder is for." },
+        { "Custom apps live in Apps.", "Install them in APPS >", "App Store > From SD card." },
+        { "MakeCode Arcade games go in", "Arcade. Use LOAD from SD to", "flash one, then PLAY." },
+        { "Themes are .thm files.", "Choose one in", "SETTINGS > Themes." },
+        { "Backups holds game backups.", "Conf holds updates and", "configuration files." },
+        { "Delete FRESH.TXT to skip", "this tour next time.", "Have fun!" },
     };
     int n = (int)(sizeof(titles) / sizeof(titles[0]));
 
@@ -1050,7 +1050,7 @@ static void TutorialPage(int page)
     DecNum(pbuf + StrLen(pbuf), (u32)n, 0);
     DrawText(pbuf, 24, 196, g_theme.menu_dim);
 
-    DrawText("A:next X:skip", 24, 220, g_theme.menu_dim);
+    DrawText("A: next    X: skip", 24, 220, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -1118,14 +1118,14 @@ void MenuRun(void)
     if (!DiskValid())
     {
         DrawClearCol(g_theme.menu_bg);
-        DrawCenteredText2("No SD", 44, g_theme.warn_color);
+        DrawCenteredText2("No SD card", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
-        DrawCenteredText("or continue", 100, g_theme.menu_text);
-        DrawCenteredText("Insert SD/reset", 122, g_theme.menu_dim);
-        DrawCenteredText("without it", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi/tools OK", 168, g_theme.menu_text);
-        DrawCenteredText("Any key", 210, g_theme.menu_dim);
+        DrawCenteredText("Games, themes and apps need one.", 100, g_theme.menu_text);
+        DrawCenteredText("Insert a card and restart, or carry on", 122, g_theme.menu_dim);
+        DrawCenteredText("without it.", 138, g_theme.menu_dim);
+        DrawCenteredText("WiFi and built-in tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("Press any button", 210, g_theme.menu_dim);
         DispUpdate();
 
         u32 start = Millis();
@@ -1137,7 +1137,7 @@ void MenuRun(void)
         while (KeyGet() != NOKEY) WaitMs(20);
     }
 
-    // First-boot tutorial is disabled to keep the release inside the 112 KB
+    // First-boot tutorial is disabled to keep the release inside the 116 KB
     // launcher region. The SD layout is documented in the companion/docs.
     // ShowFirstBootTutorial();
 
@@ -1287,8 +1287,8 @@ void MenuRun(void)
                     {
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Invalid UF2", 60, 30, g_theme.err_color);
-                        DrawText("Bad UF2", 10, 90, g_theme.menu_text);
-                        DrawText("X:back", 10, 200, g_theme.menu_dim);
+                        DrawText("File is not a valid UF2 image", 10, 90, g_theme.menu_text);
+                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                         need_redraw = True;
@@ -1320,18 +1320,18 @@ void MenuRun(void)
                         // If we get here, flash failed — show error
                         const char* err;
                         switch (fr) {
-                        case FLASH_ERR_OPEN:        err = "Can't open UF2"; break;
-                        case FLASH_ERR_INVALID:     err = "Bad UF2 data"; break;
+                        case FLASH_ERR_OPEN:        err = "Cannot open UF2"; break;
+                        case FLASH_ERR_INVALID:     err = "Invalid UF2 data"; break;
                         case FLASH_ERR_TOO_BIG:     err = "Image too big"; break;
-                        case FLASH_ERR_PROTECTED:   err = "Overlap blocked"; break;
-                        case FLASH_ERR_WRITE:       err = "Flash fail"; break;
-                        case FLASH_ERR_INTERRUPTED: err = "Cancelled"; break;
-                        default:                    err = "Unknown err"; break;
+                        case FLASH_ERR_PROTECTED:   err = "Overlaps protected region"; break;
+                        case FLASH_ERR_WRITE:       err = "Flash write failed"; break;
+                        case FLASH_ERR_INTERRUPTED: err = "Cancelled by user"; break;
+                        default:                    err = "Unknown error"; break;
                         }
                         DrawClearCol(g_theme.menu_bg);
-                        DrawText2("Err", 110, 30, g_theme.err_color);
+                        DrawText2("Error", 110, 30, g_theme.err_color);
                         DrawText(err, 10, 90, g_theme.menu_text);
-                        DrawText("X:back", 10, 200, g_theme.menu_dim);
+                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                     }

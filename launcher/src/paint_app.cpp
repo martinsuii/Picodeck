@@ -57,7 +57,7 @@ static void PaintChrome(void)
 
     // Bottom hint
     DrawRect(0, PAINT_BOTTOM, WIDTH, HEIGHT - PAINT_BOTTOM, COL_BLACK);
-    DrawText("A:Draw UD:Brush Y:Col X:OK",
+    DrawText("A:Paint A+UD:Brush Y:Colour X:Save",
              4, PAINT_BOTTOM + 1, COL_LTGRAY);
 }
 
@@ -215,7 +215,7 @@ void PaintAppRun(void)
 
         case KEY_X:
         {
-            DrawTextBg("BMP? A:Y X:N",
+            DrawTextBg("Save /paint.bmp? A:Yes X:No",
                        4, PAINT_BOTTOM + 1, COL_YELLOW, COL_BLACK);
             DispUpdate();
             while (1)

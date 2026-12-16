@@ -33,7 +33,7 @@ static Bool g_put_uart = False;
 // -1 = USB CDC, 0/1 = native WiFi TCP connection index.
 static int g_reply_conn = -1;
 
-static void DispatchLine(const char* line, int conn);
+static void DispatchLine(const char* line, int conn) __attribute__((noinline, section(".late")));
 
 // ---------------------------------------------------------------------------
 // Output
@@ -666,7 +666,7 @@ void CompanionUsbInit(void)
     UsbDevInit(&UsbDevCdcSetupDesc);
 }
 
-static void DispatchLine(const char* line, int conn)
+static void __attribute__((noinline, section(".late"))) DispatchLine(const char* line, int conn)
 {
     int old = g_reply_conn;
     g_reply_conn = conn;

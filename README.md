@@ -55,10 +55,13 @@ launcher, tool box and small app computer.
 
 ### Recovery and safety
 
-- `boot2` jumps to a separate **12 KB recovery image**, which then chain-loads
+- `boot2` jumps to a separate **8 KB recovery image**, which then chain-loads
   the launcher. A bad launcher never takes recovery down with it.
-- Hold **UP + X** at power-on/RESET for the recovery menu:
-  *Boot launcher / Boot to BOOTSEL / Restart*.
+- Hold **UP + X** at power-on/RESET for the recovery menu. It is a plain black
+  console with small monochrome text: *Boot launcher / Reboot to bootloader /
+  Reset settings / Wipe boot flags / Recovery info / Restart*. Destructive
+  actions ask for confirmation, and Recovery info shows why recovery opened,
+  launcher validation, layout and boot flags.
 - Launcher updates write the **recovery image first**, then the launcher. A
   power loss leaves recovery intact.
 - Game flashes write **boot2 first**, verify it, then write the game.
@@ -72,7 +75,7 @@ launcher, tool box and small app computer.
 
 - The Pico W radio runs on **core 1** from a separate module image
   (`wifi_module`, currently 1.6.0). The launcher stays on core 0.
-- WiFi menu: Scan, Connect, **Saved** (list, connect, forget, reorder), Status, HTTPS, Test, Hotspot, Disconnect.
+- WiFi menu: Scan networks, Connect saved, **Saved networks** (list, connect, forget, reorder), WiFi status, HTTPS setup, Connection test, Companion hotspot, Disconnect.
 - **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
 - **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
 - **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
@@ -180,7 +183,7 @@ launcher, tool box and small app computer.
   ```
 
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
-  omitted from the release build to stay inside the 112 KB launcher region.
+  omitted from the release build to stay inside the 116 KB launcher region.
 
 ### Themes and tools
 
@@ -253,14 +256,21 @@ boot2 preserves the recovery chain.
 0x10050000  launcher RAM snapshot      0x37800, used only while an app runs
 0x100A0000  custom app slot             248 KB
 0x100DE000  app install record          4 KB
-0x100DF000  launcher                    112 KB
-0x100FB000  recovery                    12 KB
+0x100DF000  launcher main               112 KB
+0x100FB000  old-recovery stub           256 B
+0x100FB100  launcher late code          3.75 KB
+0x100FC000  recovery                    8 KB
 0x100FE000  settings                    4 KB
 0x100FF000  CF2 config                  4 KB
 ```
 
+The launcher image also carries a 24-byte trampoline at the old recovery
+address `0x100FB000`; older boot2 images and WiFi-module UF2s still reach the
+new recovery at `0x100FC000`.
+
 The second 1 MB of flash is left untouched (CIRCUITPY-safe) in the default
-layout. A 2 MB layout is available with `-DLAUNCHER_2MB=1`.
+layout. A 2 MB layout is available with `-DLAUNCHER_2MB=1` (launcher/stub/late
+at `0x101DF000` / `0x101FB000` / `0x101FB100`, recovery at `0x101FC000`).
 
 ## Build
 
