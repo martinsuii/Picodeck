@@ -104,7 +104,7 @@ static void GpioAppRender(int selected)
     DrawText2(title, (WIDTH - (int)StrLen(title) * FONTW * 2) / 2, GA_TITLE_Y,
               COL_YELLOW);
 
-    const char* sub = "External connector";
+    const char* sub = "Ext connector";
     DrawText(sub, (WIDTH - (int)StrLen(sub) * FONTW) / 2, GA_SUB_Y, COL_LTGRAY);
 
     DrawRect(24, GA_DIV_Y, WIDTH - 48, 1, COL_GRAY);

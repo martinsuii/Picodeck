@@ -225,13 +225,13 @@ void PaintAppRun(void)
                 if (s == KEY_A)
                 {
                     if (!DiskAutoMount())
-                        DrawTextBg("No SD card - not saved   ",
+                        DrawTextBg("No SD - not saved",
                                    4, PAINT_BOTTOM + 1, COL_RED, COL_BLACK);
                     else if (PaintSave("/paint.bmp"))
-                        DrawTextBg("Saved to /paint.bmp      ",
+                        DrawTextBg("Saved /paint.bmp",
                                    4, PAINT_BOTTOM + 1, COL_GREEN, COL_BLACK);
                     else
-                        DrawTextBg("Save failed              ",
+                        DrawTextBg("Save failed",
                                    4, PAINT_BOTTOM + 1, COL_RED, COL_BLACK);
                     DispUpdate();
                     WaitMs(1200);

@@ -68,7 +68,7 @@ static void ThProgress(u32 done, u32 total)
 {
     DrawClearCol(g_theme.menu_bg);
     DrawText2("Themes", (WIDTH - 6 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Downloading theme...", 20, 74, g_theme.menu_text);
+    DrawText("Downloading...", 20, 74, g_theme.menu_text);
 
     int bx = 20, by = 110, bw = WIDTH - 40, bh = 16;
     DrawRect(bx, by, bw, bh, g_theme.menu_dim);
@@ -127,8 +127,8 @@ static void ThOnlineRun(char* installed)
 
     if (!NativeWifiLinkUp())
     {
-        ThMessage("WiFi not connected.",
-                  "Connect in SETTINGS > WIFI.");
+        ThMessage("WiFi offline.",
+                  "Use SETTINGS > WIFI.");
         return;
     }
 
@@ -143,7 +143,7 @@ static void ThOnlineRun(char* installed)
     int count = StoreFetchIndex(idx, items, STORE_MAX_ITEMS);
     if (count <= 0)
     {
-        ThMessage("Theme store offline.", "Check WiFi.");
+        ThMessage("Store offline.", "Check WiFi.");
         return;
     }
 
@@ -192,7 +192,7 @@ static void ThOnlineRun(char* installed)
                                          : (sel ? g_theme.menu_sel : g_theme.menu_text);
                 DrawText(labels[idx], 28, y, col);
             }
-            DrawText("A: install   X: back", 10, 224, g_theme.menu_dim);
+            DrawText("A:install X:back", 10, 224, g_theme.menu_dim);
             DispUpdate();
             redraw = False;
         }
@@ -220,7 +220,7 @@ static void ThOnlineRun(char* installed)
 
             if (it->size == 0 || it->size > TH_MAX_BYTES)
             {
-                ThMessage("Theme too large.", "64 KB max.");
+                ThMessage("Theme too large", "64 KB max.");
                 redraw = True;
                 continue;
             }
@@ -245,11 +245,11 @@ static void ThOnlineRun(char* installed)
             {
                 ThemeSetActive(name);
                 strcpy(installed, name);
-                ThMessageEx("THEME STORE", "Installed and selected.", name);
+                ThMessageEx("THEME STORE", "Installed & set.", name);
                 return;
             }
 
-            ThMessage("Download failed.", "Check WiFi.");
+            ThMessage("Download failed", "Check WiFi.");
             redraw = True;
         }
     }
@@ -259,7 +259,7 @@ void ThemesRun(void)
 {
     if (!DiskAutoMount())
     {
-        ThMessage("SD card not found.", "Insert card, retry.");
+        ThMessage("SD not found.", "Insert card, retry");
         return;
     }
 
@@ -269,7 +269,7 @@ void ThemesRun(void)
     int n = ThemeList(names, THEME_MAX_FILES);
 
     // Row 0 is the store entry, 1 is Default, 2.. are files.
-    labels[0] = "+ Install from internet";
+    labels[0] = "+ Internet install";
     labels[1] = "Default";
     for (int i = 0; i < n; i++) labels[i + 2] = names[i];
     int count = n + 2;

@@ -312,7 +312,7 @@ static void cmd_crc(char* args)
     char* path = skip_ws(args);
     sFile file;
     FileInit(&file);
-    if (!FileOpen(&file, path)) { p_str("Cannot open "); p_str(path); p_eol(); return; }
+    if (!FileOpen(&file, path)) { p_str("Can't open "); p_str(path); p_eol(); return; }
 
     u32 size = FileSize(&file);
     u32 crc = 0xFFFFFFFFu;
@@ -368,7 +368,7 @@ static void cmd_cat(char* args)
     char* path = skip_ws(args);
     sFile file;
     FileInit(&file);
-    if (!FileOpen(&file, path)) { p_str("Cannot open "); p_str(path); p_eol(); return; }
+    if (!FileOpen(&file, path)) { p_str("Can't open "); p_str(path); p_eol(); return; }
 
     u8 buf[128];
     u32 n;
@@ -495,7 +495,7 @@ static void cmd_readuf2(char* args)
     sFile file;
     FileInit(&file);
     if (!FileOpen(&file, path)) {
-        p_str("Cannot open ");
+        p_str("Can't open ");
         p_str(path); p_eol();
         return;
     }
@@ -542,7 +542,7 @@ static void cmd_readraw(char* args)
     sFile file;
     FileInit(&file);
     if (!FileOpen(&file, path)) {
-        p_str("Cannot open ");
+        p_str("Can't open ");
         p_str(path); p_eol();
         return;
     }
@@ -565,7 +565,7 @@ static void cmd_filesize(char* args)
     sFile file;
     FileInit(&file);
     if (!FileOpen(&file, path)) {
-        p_str("Cannot open ");
+        p_str("Can't open ");
         p_str(path); p_eol();
         return;
     }
@@ -586,7 +586,7 @@ static void cmd_ls(char* args)
     sFileInfo info;
     FileInit(&find);
     if (!FindOpen(&find, path)) {
-        p_str("Cannot open ");
+        p_str("Can't open ");
         p_str(path); p_eol();
         return;
     }
@@ -619,7 +619,7 @@ static void cmd_verify(char* args)
     sFile file;
     FileInit(&file);
     if (!FileOpen(&file, path)) {
-        p_str("Cannot open ");
+        p_str("Can't open ");
         p_str(path); p_eol();
         return;
     }

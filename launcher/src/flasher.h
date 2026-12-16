@@ -47,7 +47,7 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
 // (= our boot2, launcher, state, CF2).
 Bool FlasherIsProtected(u32 addr, u32 size);
 
-// "Flasher trasher": after a confirmation prompt, erase the flashed game
+// "Flasher": after a confirmation prompt, erase the flashed game
 // region (0x10000000..LAUNCHER_GAME_HI), restoring boot2 and keeping the
 // launcher intact. Returns without erasing if the user cancels; otherwise
 // performs a watchdog reset (= never returns).

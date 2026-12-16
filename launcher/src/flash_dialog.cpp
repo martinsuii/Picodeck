@@ -93,7 +93,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
     if (info->kind == UF2_TARGET_RAM)
         strcpy(title, "Run from RAM");
     else
-        strcpy(title, "Flash to memory");
+        strcpy(title, "Flash to RAM");
     int title_x = (WIDTH - (int)StrLen(title) * FONTW * 2) / 2;
     DrawText2(title, title_x, DLG_TITLE_Y, COL_YELLOW);
 
@@ -127,7 +127,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
         DrawText("Options:", 20, DLG_OPTS_Y - 6, COL_LTGRAY);
 
         struct { const char* label; Bool flag; } items[] = {
-            {"Preserve launcher",          opts->preserve_launcher},
+            {"Keep launcher",          opts->preserve_launcher},
             {"Patch ST7789 init",          opts->apply_st7789_init},
             {"Patch palette LUT",          opts->apply_palette_lut},
             {"Write CF2 config",           opts->apply_cf2},
@@ -178,7 +178,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
         DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_LTGRAY);
     } else {
-        const char* hint = "Unknown target - X:Cancel";
+        const char* hint = "Unknown target X:Cancel";
         DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_RED);
     }

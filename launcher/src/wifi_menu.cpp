@@ -47,7 +47,7 @@ static void WifiMessage(const char* l1, const char* l2)
     while (KeyGet() != KEY_X) WaitMs(50);
 }
 
-static char g_last_wifi_reason[48] = "Connection failed.";
+static char g_last_wifi_reason[48] = "Connect failed.";
 
 static void WifiStateCopy(char* out, int max)
 {
@@ -76,9 +76,9 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
     NativeWifiSend(line);
 
     WifiFrame("WIFI", "X: cancel");
-    DrawText("Connecting to:", 20, 70, g_theme.menu_dim);
+    DrawText("Connecting:", 20, 70, g_theme.menu_dim);
     DrawText(ssid, 20, 88, g_theme.menu_text);
-    DrawText("Waiting for radio...", 20, 130, g_theme.menu_dim);
+    DrawText("Waiting radio...", 20, 130, g_theme.menu_dim);
     DispUpdate();
 
     char last[24] = "";
@@ -86,7 +86,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
     {
         if (NativeWifiLinkUp())
         {
-            strcpy(g_last_wifi_reason, "Connected.");
+            strcpy(g_last_wifi_reason, "Connected");
             LogEvent("WIFI", ssid);
             // Remember every successful network, newest first.
             (void)WifiRememberNetwork(ssid, pass);
@@ -94,7 +94,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         }
         if (KeyGet() == KEY_X)
         {
-            strcpy(g_last_wifi_reason, "Cancelled.");
+            strcpy(g_last_wifi_reason, "Cancelled");
             return False;
         }
 
@@ -121,7 +121,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         WaitMs(50);
     }
 
-    strcpy(g_last_wifi_reason, "Timeout: check signal/password.");
+    strcpy(g_last_wifi_reason, "Timeout: signal/pass?");
     return NativeWifiLinkUp();
 }
 
@@ -137,16 +137,16 @@ void WifiBsodShow(void)
     u32 stage = NativeWifiFailStage();
     DrawClearCol(RGBTO16(0, 16, 110));
     DrawRect(0, 0, WIDTH, 26, RGBTO16(0, 8, 64));
-    DrawText("PICOPAD WIFI", 10, 8, COL_WHITE);
+    DrawText("PICO WIFI", 10, 8, COL_WHITE);
     DrawText2(":(", 18, 40, COL_WHITE);
-    DrawText("Radio module stopped.", 18, 88, COL_WHITE);
-    DrawText("Launcher OK; WiFi off.", 18, 106, RGBTO16(180, 205, 255));
+    DrawText("Radio stopped.", 18, 88, COL_WHITE);
+    DrawText("Launcher OK, WiFi off", 18, 106, RGBTO16(180, 205, 255));
 
     char buf[64];
     strcpy(buf, "STAGE: 0x");
     DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
     DrawText(buf, 18, 140, COL_WHITE);
-    DrawText("Reinstall in SETTINGS>WIFI,", 18, 170, RGBTO16(180, 205, 255));
+    DrawText("Reinstall in SETTINGS,", 18, 170, RGBTO16(180, 205, 255));
     DrawText("or LOAD from SD.", 18, 186, RGBTO16(180, 205, 255));
     DrawText("X: continue", 18, 216, COL_WHITE);
     DispUpdate();
@@ -172,14 +172,14 @@ static void WifiInstallModule(Bool ask)
 {
     if (!DiskValid() && !DiskAutoMount())
     {
-        WifiMessage("No SD card.", "Copy module UF2 to SD.");
+        WifiMessage("No SD card.", "Copy module to SD.");
         return;
     }
 
     const char* path = FindModuleUf2();
     if (!path)
     {
-        WifiMessage("No wifi_module.uf2", "Put it in / or /apps.");
+        WifiMessage("No module UF2", "Put in / or /apps.");
         return;
     }
 
@@ -187,16 +187,16 @@ static void WifiInstallModule(Bool ask)
     if (!Uf2ReadInfo(path, &info) || info.kind != UF2_TARGET_FLASH ||
         (info.family_id != 0 && info.family_id != FAMILY_RP2040))
     {
-        WifiMessage("Invalid module image.", path);
+        WifiMessage("Invalid module.", path);
         return;
     }
 
     if (ask)
     {
-        WifiFrame("WIFI INSTALL", "A: install   X: cancel");
-        DrawText("Install WiFi module?", 20, 78, g_theme.menu_text);
+        WifiFrame("WIFI INSTALL", "A:install X:cancel");
+        DrawText("Install WiFi?", 20, 78, g_theme.menu_text);
         DrawText("Replaces game.", 20, 100, g_theme.warn_color);
-        DrawText("Launcher/apps/SD kept.", 20, 120, g_theme.menu_dim);
+        DrawText("Keeps launcher/SD", 20, 120, g_theme.menu_dim);
         DrawText(path, 20, 150, g_theme.menu_text);
         DispUpdate();
 
@@ -220,11 +220,11 @@ static void WifiInstallModule(Bool ask)
     const char* err = "Flash failed.";
     switch (r)
     {
-    case FLASH_ERR_OPEN:      err = "Can't open module."; break;
-    case FLASH_ERR_INVALID:   err = "Invalid UF2 image."; break;
-    case FLASH_ERR_TOO_BIG:   err = "Module is too big."; break;
-    case FLASH_ERR_WRITE:     err = "Flash write error."; break;
-    case FLASH_ERR_INTERRUPTED: err = "Cancelled."; break;
+    case FLASH_ERR_OPEN:      err = "Can't open module"; break;
+    case FLASH_ERR_INVALID:   err = "Bad UF2 image."; break;
+    case FLASH_ERR_TOO_BIG:   err = "Module too big."; break;
+    case FLASH_ERR_WRITE:     err = "Flash write error"; break;
+    case FLASH_ERR_INTERRUPTED: err = "Cancelled"; break;
     default: break;
     }
     WifiMessage(err, path);
@@ -240,7 +240,7 @@ static int WifiPickNetwork(NativeWifiNet* nets, int count)
     {
         if (redraw)
         {
-            WifiFrame("SELECT NETWORK", "A: connect   X: back");
+            WifiFrame("SELECT NETWORK", "A:connect X:back");
             int page = sel / 7;
             int first = page * 7;
             for (int i = 0; i < 7; i++)
@@ -293,7 +293,7 @@ static void WifiScanMenu(void)
     }
     if (n < 0)
     {
-        WifiMessage("Module is not ready.", "Check WIFI status.");
+        WifiMessage("Module not ready.", "Check WiFi status.");
         return;
     }
     if (n == 0)
@@ -310,9 +310,9 @@ static void WifiScanMenu(void)
     if (!KeyboardInput("Password", pass, sizeof(pass))) return;
 
     if (WifiConnectAndWait(nets[sel].ssid, pass))
-        WifiMessage("Connected.", NativeWifiIp());
+        WifiMessage("Connected", NativeWifiIp());
     else
-        WifiMessage("Connection failed.", g_last_wifi_reason);
+        WifiMessage("Connect failed.", g_last_wifi_reason);
 }
 
 static void WifiHotspotToggle(void)
@@ -321,7 +321,7 @@ static void WifiHotspotToggle(void)
     {
         NativeWifiHotspotStop();
         NativeWifiAutoConnectRestart();
-        WifiMessage("Hotspot stopped.", NULL);
+        WifiMessage("Hotspot stopped", NULL);
         return;
     }
     if (!NativeWifiPresent())
@@ -334,7 +334,7 @@ static void WifiHotspotToggle(void)
     HotspotCfgLoad(&cfg);
     if (!NativeWifiHotspotStart(cfg.ssid, cfg.pass, cfg.channel))
     {
-        WifiMessage("Bad hotspot config.", NULL);
+        WifiMessage("Bad hotspot cfg.", NULL);
         return;
     }
     for (int i = 0; i < 60 && !NativeWifiHotspotUp(); i++) WaitMs(50);
@@ -365,10 +365,10 @@ static void WifiSavedNetworksMenu(void)
         {
             count = WifiGetNetworks(&nets);
             if (sel >= count) sel = count > 0 ? count - 1 : 0;
-            WifiFrame("SAVED NETWORKS", "A:conn Y:forget LR:move X:back");
+            WifiFrame("SAVED NETWORKS", "A:conn Y:forget LR X:back");
             if (count == 0)
             {
-                DrawText("No saved nets.", 20, 100, g_theme.menu_dim);
+                DrawText("No saved nets", 20, 100, g_theme.menu_dim);
             }
             int top = sel - 6;
             if (top < 0) top = 0;
@@ -410,7 +410,7 @@ static void WifiSavedNetworksMenu(void)
                         NativeWifiSend("WIFI CLEAR");
                         NativeWifiAutoConnectRestart();
                     }
-                    WifiMessage("Network forgotten.", active ? "Trying next saved..." : NULL);
+                    WifiMessage("Forgotten.", active ? "Trying next..." : NULL);
                 }
                 else WifiMessage("Can't forget.", NULL);
             }
@@ -422,9 +422,9 @@ static void WifiSavedNetworksMenu(void)
                 if (WifiConnectAndWait(nets[sel].ssid, nets[sel].pass))
                 {
                     sel = 0;
-                    WifiMessage("Connected.", NativeWifiIp());
+                    WifiMessage("Connected", NativeWifiIp());
                 }
-                else WifiMessage("Connection failed.", g_last_wifi_reason);
+                else WifiMessage("Connect failed.", g_last_wifi_reason);
             }
         }
         else if (k == KEY_X) return;
@@ -519,7 +519,7 @@ static __attribute__((noinline)) void WifiHttpsSetupMenu(void)
 {
     for (;;)
     {
-        WifiFrame("HTTPS PROXY", "A:install Y:test L:del X:back");
+        WifiFrame("HTTPS PROXY", "A:inst Y:test L:del X:back");
         Bool has = ProxyRootPresent();
         if (ProxyActive())
         {
@@ -539,7 +539,7 @@ static __attribute__((noinline)) void WifiHttpsSetupMenu(void)
             else
             {
                 const char* e = ProxyInstallFromRoot();
-                if (e) WifiMessage("Install failed.", e);
+                if (e) WifiMessage("Install failed", e);
                 else WifiMessage("Installed.", ProxyHost());
             }
         }
@@ -556,11 +556,11 @@ void WifiMenuRun(void)
 {
     if (!NativeWifiPresent())
     {
-        WifiFrame("WIFI", "A: install   X: back");
-        DrawText("No WiFi module.", 20, 80, g_theme.warn_color);
-        DrawText("Install Pico W module?", 20, 104, g_theme.menu_text);
-        DrawText("It replaces any flashed game.", 20, 124, g_theme.menu_dim);
-        DrawText("Launcher/SD kept.", 20, 142, g_theme.menu_dim);
+        WifiFrame("WIFI", "A:install X:back");
+        DrawText("No WiFi module", 20, 80, g_theme.warn_color);
+        DrawText("Install WiFi?", 20, 104, g_theme.menu_text);
+        DrawText("Replaces flashed game.", 20, 124, g_theme.menu_dim);
+        DrawText("Launcher/SD kept", 20, 142, g_theme.menu_dim);
         DispUpdate();
 
         while (1)
@@ -579,7 +579,7 @@ void WifiMenuRun(void)
     static const char* const labels[] = {
         "Scan networks",
         "Connect saved",
-        "Saved networks",
+        "Saved nets",
         "WiFi status",
         "HTTPS setup",
         "Connection test",
@@ -597,7 +597,7 @@ void WifiMenuRun(void)
 #endif
         if (need_redraw)
         {
-            WifiFrame("WIFI", "A: run   X: back");
+            WifiFrame("WIFI", "A:run X:back");
             DrawText(NativeWifiHotspotUp() ? "Hotspot" :
                      (NativeWifiLinkUp() ? "Connected" : "Disconnected"),
                      20, 52, NativeWifiLinkUp() ? g_theme.ok_color : g_theme.warn_color);
@@ -642,7 +642,7 @@ void WifiMenuRun(void)
                 {
                     NativeWifiHotspotStop();
                     NativeWifiAutoConnectRestart();
-                    WifiMessage("Hotspot stopped.", NULL);
+                    WifiMessage("Hotspot stopped", NULL);
                 }
                 else
                 {

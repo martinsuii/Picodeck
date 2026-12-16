@@ -41,7 +41,7 @@ static void DevAlert(const char* title, const char* msg)
 
 static Bool DevConfirm(const char* title, const char* msg)
 {
-    DevHeader(title, "A: yes   X: no");
+    DevHeader(title, "A:yes X:no");
     DrawText(msg, 14, 110, g_theme.menu_text);
     DispUpdate();
     while (1)
@@ -95,7 +95,7 @@ static void DevField(int y, const char* label, const char* val, Bool sel)
 
 static void HotspotMenuRun(void)
 {
-    if (!DiskAutoMount()) { DevAlert("HOTSPOT SETTINGS", "SD card not found."); return; }
+    if (!DiskAutoMount()) { DevAlert("HOTSPOT SETTINGS", "SD not found."); return; }
 
     HotspotCfg cfg;
     HotspotCfgLoad(&cfg);
@@ -107,7 +107,7 @@ static void HotspotMenuRun(void)
     {
         if (redraw)
         {
-            DevHeader("HOTSPOT SETTINGS", "UD:sel A:edit LR:ch Y:save X:back");
+            DevHeader("HOTSPOT SETTINGS", "UD:LR A:edit Y:save X:back");
             char v[40];
             DevField(48, "SSID", cfg.ssid, sel == 0);
             DevField(90, "Password", cfg.pass[0] ? "********" : "(open)", sel == 1);
@@ -143,7 +143,7 @@ static void HotspotMenuRun(void)
                 if (sel == 0) strcpy(cand.ssid, tmp);
                 else strcpy(cand.pass, tmp);
                 if (HotspotCfgValid(&cand)) { cfg = cand; note = NULL; }
-                else note = sel == 0 ? "Invalid SSID." : "Password 8-63 chars.";
+                else note = sel == 0 ? "Invalid SSID." : "Password 8-63.";
             }
             redraw = True;
         }
@@ -185,12 +185,12 @@ static void SettingsEditorRun(void)
     {
         if (redraw)
         {
-            DevHeader("SETTINGS EDITOR", "UD:sel LR:adj A:edit Y:save X:back");
+            DevHeader("SETTINGS", "UD:LR A:edit Y:save X:back");
             char v[40];
             DecNum(v, bl, 0); strcat(v, " / 255");
             DevField(48, "Backlight", v, sel == 0);
             DevField(78, "Log mode", log_on ? "ON" : "OFF", sel == 1);
-            DevField(108, "Allow /Conf access", conf ? "ON" : "OFF", sel == 2);
+            DevField(108, "Allow /Conf", conf ? "ON" : "OFF", sel == 2);
             DevField(138, "Storefront URL", store, sel == 3);
             DevField(172, "Reset defaults", NULL, sel == 4);
             if (note) DrawText(note, 14, 206, g_theme.menu_text);
@@ -234,14 +234,14 @@ static void SettingsEditorRun(void)
                 redraw = True;
             }
             else if (sel == 4 &&
-                     DevConfirm("SETTINGS EDITOR", "Reset all settings?"))
+                     DevConfirm("SETTINGS", "Reset settings?"))
             {
                 SettingsResetDefaults();
                 bl = SettingsBacklight();
                 log_on = SettingsLogEnabled();
                 conf = SettingsAllowConfAccess();
                 strcpy(store, SettingsStoreBase());
-                note = "Defaults restored.";
+                note = "Defaults loaded.";
                 redraw = True;
             }
         }
@@ -343,8 +343,8 @@ Bool DevCodeRun(const char* code)
     if (StrComp(code, "35789789") == 0)
     {
         Bool on = False;
-        if (CredModeToggle(&on)) DevToast(on ? "Credential manager ON" : "Credential manager OFF");
-        else DevAlert("CREDENTIAL MANAGER", "SD card not found.");
+        if (CredModeToggle(&on)) DevToast(on ? "Credential mgr ON" : "Credential mgr OFF");
+        else DevAlert("CREDENTIAL MANAGER", "SD not found.");
         return True;
     }
     if (StrComp(code, "35471471") == 0) { HotspotMenuRun(); return True; }

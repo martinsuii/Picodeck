@@ -117,18 +117,18 @@ const char* ProxyInstallFromRoot(void)
     if (!NativeWifiLinkUp())
         return "No WiFi link";
     if (!PingProxy(host, port, token))
-        return "Proxy unreachable";
+        return "Proxy offline";
 
     DirCreate("/Conf");
     u32 flen = (u32)StrLen(g_buf);
     sFile f;
     FileInit(&f);
     FileDelete("/Conf/PROXY.CFG");
-    if (!FileCreate(&f, "/Conf/PROXY.CFG")) return "SD write failed.";
+    if (!FileCreate(&f, "/Conf/PROXY.CFG")) return "SD write failed";
     Bool ok = (FileWrite(&f, g_buf, flen) == flen);
     FileClose(&f);
     DiskFlush();
-    if (!ok || !ProxyLoad()) return "Verify failed.";
+    if (!ok || !ProxyLoad()) return "Verify failed";
 
     u8 a = GetFileAttr("/Conf/PROXY.CFG");
     SetFileAttr("/Conf/PROXY.CFG", (u8)(a | ATTR_HID));

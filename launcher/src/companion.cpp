@@ -195,7 +195,7 @@ static void CmdLaunch(const char* args)
     const char* label = CompanionAppLabel(id);
     if (!label) { Reply("ERR app id"); return; }
 
-    Reply("OK launching");
+    Reply("Launching");
     WaitMs(30);
     CompanionAppLaunch(id);
 }

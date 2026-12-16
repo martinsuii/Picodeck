@@ -52,7 +52,7 @@ void StopwatchRun(void)
         BigTime(t, running ? COL_GREEN : COL_WHITE);
         DrawText(running ? "Running" : "Stopped", 20, 150,
                  running ? COL_GREEN : COL_GRAY);
-        DrawText("A:Run/Stop Y:Rst X:Exit", 10, 220, COL_LTGRAY);
+        DrawText("A:Run Y:Rst X:Exit", 10, 220, COL_LTGRAY);
         DispUpdate();
 
         u8 k = KeyGet();

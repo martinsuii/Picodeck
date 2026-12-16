@@ -447,7 +447,7 @@ static void DuckyDescribe(const char* line)
     }
     else if (CmdIs(s, "JIGGLE"))
     {
-        strcat(g_status, "Jiggling mouse...");
+        strcat(g_status, "Jiggling mouse");
     }
     else if (CmdIs(s, "DELAY"))
     {
@@ -471,7 +471,7 @@ static void DuckyDescribe(const char* line)
         {
             char b[16];
             DecNum(b, ms, 0);
-            strcat(g_status, "Default delay ");
+            strcat(g_status, "Delay ");
             strcat(g_status, b);
             strcat(g_status, "ms");
         }
@@ -626,14 +626,14 @@ void RubberDuckyRun(void)
     // 1) Locate /payloads and pick a .txt payload.
     if (!DiskAutoMount())
     {
-        DuckyMessage("Rubber Ducky", "SD card not found",
-                     "Insert SD card, retry");
+        DuckyMessage("Rubber Ducky", "SD not found",
+                     "Insert SD, retry");
         return;
     }
 
     if (!DuckyFolderExists("/payloads"))
     {
-        DuckyMessage("Rubber Ducky", "No /payloads on SD",
+        DuckyMessage("Rubber Ducky", "No /payloads",
                      "Add .txt payloads");
         return;
     }
@@ -646,8 +646,8 @@ void RubberDuckyRun(void)
     u32 len = DuckyLoadFile(path);
     if (len == 0)
     {
-        DuckyMessage("Rubber Ducky", "Could not read payload",
-                     "Empty/bad file");
+        DuckyMessage("Rubber Ducky", "Can't read payload",
+                     "Bad file");
         return;
     }
 
@@ -666,7 +666,7 @@ void RubberDuckyRun(void)
     const char* fname = path;
     for (const char* q = path; *q; q++) if (*q == '/') fname = q + 1;
     DrawText(fname, 20, 96, COL_WHITE);
-    DrawText("Connect to target PC.", 20, 130, COL_LTGRAY);
+    DrawText("Connect target PC.", 20, 130, COL_LTGRAY);
     DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
@@ -676,14 +676,14 @@ void RubberDuckyRun(void)
         {
             if (KeyGet() == KEY_X) goto exit_ducky;
             WaitMs(100);
-            DrawTextBg((++blink & 1) ? "Waiting for host..." : "                  ",
+            DrawTextBg((++blink & 1) ? "Waiting host..." : "                  ",
                        20, 155, COL_WHITE, COL_BLACK);
             DispUpdate();
         }
     }
 
     // Let the host finish binding the HID driver before typing.
-    DrawTextBg("Sending...     ", 20, 155,
+    DrawTextBg("Sending...", 20, 155,
                COL_GREEN, COL_BLACK);
     DispUpdate();
     WaitMs(800);
@@ -695,7 +695,7 @@ void RubberDuckyRun(void)
 
     if (!ok)
         DuckyMessage("Rubber Ducky", "Payload aborted",
-                     "Host lost or send failed");
+                     "Host lost/send fail");
     else
         DuckyMessage("Rubber Ducky", "Payload sent!", "Done.");
 

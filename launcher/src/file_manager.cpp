@@ -232,7 +232,7 @@ static Bool FmConfirmDelete(const char* name)
     DrawText2("Delete", (WIDTH - 6 * FONTW * 2) / 2, 40, COL_RED);
     DrawText("Delete entry?", 20, 100, COL_WHITE);
     DrawText(name, 20, 120, COL_YELLOW);
-    DrawText("A:Delete X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
+    DrawText("A:Del X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 
     while (1)
@@ -361,7 +361,7 @@ void FileManagerRun(void)
 {
     if (!DiskAutoMount())
     {
-        FmShowMessage("SD card not found", "Insert card and retry");
+        FmShowMessage("SD not found", "Insert card, retry");
         return;
     }
 
@@ -420,7 +420,7 @@ void FileManagerRun(void)
             {
                 char full[FM_PATH_LEN];
                 FmFullPath(full, sizeof(full), g_fm_path, name);
-                if (FmConfBlocked(full)) FmShowMessage("Folder is protected", NULL);
+                if (FmConfBlocked(full)) FmShowMessage("Folder protected", NULL);
                 else if (!DirCreate(full)) FmShowMessage("Create failed", full);
                 need_reload = True;
             }
@@ -443,7 +443,7 @@ void FileManagerRun(void)
                 FmFullPath(oldp, sizeof(oldp), g_fm_path, g_fm[selected].name);
                 FmFullPath(newp, sizeof(newp), g_fm_path, name);
                 if (FmConfBlocked(oldp) || FmConfBlocked(newp))
-                    FmShowMessage("Folder is protected", NULL);
+                    FmShowMessage("Folder protected", NULL);
                 else if (!FileMove(oldp, newp)) FmShowMessage("Rename failed", newp);
                 need_reload = True;
             }
@@ -486,7 +486,7 @@ void FileManagerRun(void)
                 if (FmConfirmDelete(g_fm[selected].name))
                 {
                     if (FmConfBlocked(full))
-                        FmShowMessage("Folder is protected", NULL);
+                        FmShowMessage("Folder protected", NULL);
                     else if (!FileDelete(full))
                         FmShowMessage("Delete failed", full);
                     need_reload = True;

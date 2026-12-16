@@ -318,7 +318,7 @@ static void RenderList(int selected, int scroll_top)
         strcat(footer, numbuf);
     }
     DrawText(footer, 10, PICKER_FOOTER_Y, COL_LTGRAY);
-    DrawText("A=Open  X=Up/Cancel",
+    DrawText("A=Open X=Up/Back",
              WIDTH - 19*FONTW, PICKER_FOOTER_Y, COL_LTGRAY);
 
     DispUpdate();
@@ -353,7 +353,7 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
     {
         ShowMessage("LOAD from SD",
                     "SD not found",
-                    "Insert card and retry");
+                    "Insert card, retry");
         return PICKER_RESULT_CANCEL;
     }
 
@@ -374,7 +374,7 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
             if (n < 0)
             {
                 char msg[80];
-                strcpy(msg, "Cannot open ");
+                strcpy(msg, "Can't open ");
                 strcat(msg, g_current_path);
                 ShowMessage("LOAD from SD", msg,
                             "Back to root");

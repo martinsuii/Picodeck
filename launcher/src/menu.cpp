@@ -264,8 +264,8 @@ void RunGame(void)
     {
         DrawClearCol(g_theme.menu_bg);
         DrawCenteredText2("WiFi module", 60, g_theme.menu_title);
-        DrawCenteredText("No game flashed.", 100, g_theme.menu_text);
-        DrawCenteredText("Load a game to replace.", 120, g_theme.menu_dim);
+        DrawCenteredText("No game flashed", 100, g_theme.menu_text);
+        DrawCenteredText("Load a game instead.", 120, g_theme.menu_dim);
         DrawCenteredText("X: back", 200, g_theme.menu_dim);
         DispUpdate();
         KeyWaitNoPressed();
@@ -536,7 +536,7 @@ static void RenderMenu(int selected, Bool game_valid)
         DrawRect(20, fy - 8, WIDTH - 40, 1, g_theme.menu_dim);
 
         if (NativeWifiPresent()) {
-            DrawText("WiFi module installed", 20, fy, g_theme.accent_color);
+            DrawText("WiFi module OK", 20, fy, g_theme.accent_color);
         } else if (game_valid) {
             // PPAD magic at vector_table+0xC0 marks PicoLibSDK loader (= boot
             // variant at 0x10000100) and apps (= default variant at 0x10008000).
@@ -555,7 +555,7 @@ static void RenderMenu(int selected, Bool game_valid)
                     strcat(buf, name);
                     DrawText(buf, 20, fy, g_theme.ok_color);
                 } else {
-                    DrawText("Game OK (no name)", 20, fy, g_theme.ok_color);
+                    DrawText("Game OK (unnamed)", 20, fy, g_theme.ok_color);
                 }
             }
         } else {
@@ -693,7 +693,7 @@ static const char* const SettingBaseLabels[] = {
     "WIFI",
     "Flash settings",
     "Update from SD",
-    "Reboot to BOOTSEL",
+    "Boot to BOOTSEL",
 };
 static ToolFunc const SettingBaseFuncs[] = {
     SysInfoRun,
@@ -709,7 +709,7 @@ static ToolFunc const SettingBaseFuncs[] = {
 
 // --- SETTINGS > FLASH SETTINGS -------------------------------------------
 static const char* const FlashSettingLabels[] = {
-    "Flasher trasher",
+    "Flasher",
     "Flash backup",
 };
 static ToolFunc const FlashSettingFuncs[] = {
@@ -957,7 +957,7 @@ static void MenuCheckLowBattery(void)
     DrawText(buf, (WIDTH - (int)StrLen(buf) * FONTW) / 2, 110,
              g_theme.menu_text);
 
-    DrawText("Charge PicoPad now.",
+    DrawText("Charge PicoPad",
              (WIDTH - 26 * FONTW) / 2, 145, g_theme.menu_text);
     DrawText("Press any button", (WIDTH - 16 * FONTW) / 2, 205,
              g_theme.menu_dim);
@@ -1131,10 +1131,10 @@ void MenuRun(void)
         DrawCenteredText2("No SD card", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
-        DrawCenteredText("Games/apps need SD card.", 100, g_theme.menu_text);
-        DrawCenteredText("Insert card and restart, or", 122, g_theme.menu_dim);
+        DrawCenteredText("Games/apps need SD.", 100, g_theme.menu_text);
+        DrawCenteredText("Insert card, restart or", 122, g_theme.menu_dim);
         DrawCenteredText("without it.", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi/tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("WiFi/tools work.", 168, g_theme.menu_text);
         DrawCenteredText("Press any button", 210, g_theme.menu_dim);
         DispUpdate();
 
@@ -1298,7 +1298,7 @@ void MenuRun(void)
                     {
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Invalid UF2", 60, 30, g_theme.err_color);
-                        DrawText("Invalid UF2 image", 10, 90, g_theme.menu_text);
+                        DrawText("Invalid UF2", 10, 90, g_theme.menu_text);
                         DrawText("X: back", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
@@ -1331,10 +1331,10 @@ void MenuRun(void)
                         // If we get here, flash failed — show error
                         const char* err;
                         switch (fr) {
-                        case FLASH_ERR_OPEN:        err = "Cannot open UF2"; break;
-                        case FLASH_ERR_INVALID:     err = "Invalid UF2 data"; break;
+                        case FLASH_ERR_OPEN:        err = "Can't open UF2"; break;
+                        case FLASH_ERR_INVALID:     err = "Bad UF2 data"; break;
                         case FLASH_ERR_TOO_BIG:     err = "Image too big"; break;
-                        case FLASH_ERR_PROTECTED:   err = "Overlaps protected"; break;
+                        case FLASH_ERR_PROTECTED:   err = "Overlaps locked"; break;
                         case FLASH_ERR_WRITE:       err = "Flash failed"; break;
                         case FLASH_ERR_INTERRUPTED: err = "Cancelled"; break;
                         default:                    err = "Unknown error"; break;

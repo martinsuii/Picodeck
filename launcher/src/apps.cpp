@@ -713,7 +713,7 @@ static Bool AppInstallPapp(const char* pappName)
     }
     if (!DiskValid())
     {
-        AppMessage("SD card not mounted.", "Reinsert and retry.");
+        AppMessage("SD not mounted.", "Reinsert and retry");
         return False;
     }
 
@@ -727,7 +727,7 @@ static Bool AppInstallPapp(const char* pappName)
     FileInit(&f);
     if (!FileOpen(&f, path))
     {
-        AppMessage("Can't open package.", pappName);
+        AppMessage("Can't open package", pappName);
         return False;
     }
 
@@ -737,7 +737,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (!ok || memcmp(hdr, "PAPP", 4) != 0)
     {
         FileClose(&f);
-        AppMessage("Not PAPP package.", pappName);
+        AppMessage("Not PAPP.", pappName);
         return False;
     }
 
@@ -746,7 +746,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (ver != 1 || count < 2 || count > 32)
     {
         FileClose(&f);
-        AppMessage("Bad package.", "Bad header/count.");
+        AppMessage("Bad package.", "Bad header/count");
         return False;
     }
 
@@ -827,20 +827,20 @@ static Bool AppInstallPapp(const char* pappName)
 
     if (!ok)
     {
-        AppMessage("Extract failed (SD).", pappName);
+        AppMessage("Extract failed.", pappName);
         return False;
     }
 
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.ini");
     if (!FileExist(g_path))
     {
-        AppMessage("Missing app.ini.", id);
+        AppMessage("Missing app.ini", id);
         return False;
     }
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.bin");
     if (!FileExist(g_path))
     {
-        AppMessage("Missing app.bin.", id);
+        AppMessage("Missing app.bin", id);
         return False;
     }
 
@@ -849,7 +849,7 @@ static Bool AppInstallPapp(const char* pappName)
         DiskAutoMount();
         if (!AppsCfgAdd(id) || !AppCreateConfig(id))
         {
-            AppMessage("apps.cfg write failed.", id);
+            AppMessage("apps.cfg failed.", id);
             return False;
         }
     }
@@ -861,8 +861,8 @@ static void AppsFromSdRun(void)
     int count = AppsScanPackages();
     if (count == 0)
     {
-        AppMessage("No app packages found.",
-                   "Put app folder in /apps");
+        AppMessage("No app packages.",
+                   "App folder in /apps");
         return;
     }
 
@@ -875,7 +875,7 @@ static void AppsFromSdRun(void)
     }
 
     int selected = 0;
-    AppDrawList("FROM SD CARD", "A:install X:back",
+    AppDrawList("FROM SD", "A:install X:back",
                 labels, count, selected, installed);
 
     while (1)
@@ -885,7 +885,7 @@ static void AppsFromSdRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("FROM SD CARD", "A:install X:back",
+            AppDrawList("FROM SD", "A:install X:back",
                         labels, count, selected, installed);
             continue;
         }
@@ -895,7 +895,7 @@ static void AppsFromSdRun(void)
         {
             if (installed[selected])
             {
-                AppMessage("Already installed.", g_apps[selected].name);
+                AppMessage("Installed.", g_apps[selected].name);
             }
             else if (g_apps[selected].is_papp)
             {
@@ -906,7 +906,7 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "Package/SD error.");
+                    AppMessage("Install failed", "Package/SD error");
                 }
             }
             else
@@ -919,10 +919,10 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "SD write error?");
+                    AppMessage("Install failed", "SD write error?");
                 }
             }
-            AppDrawList("FROM SD CARD", "A:install X:back",
+            AppDrawList("FROM SD", "A:install X:back",
                         labels, count, selected, installed);
         }
     }
@@ -1208,8 +1208,8 @@ static void AppsOnlineRun(void)
 {
     if (!NativeWifiLinkUp())
     {
-        AppMessage("WiFi not connected.",
-                   "Connect in SETTINGS > WIFI.");
+        AppMessage("WiFi offline.",
+                   "Use SETTINGS > WIFI.");
         return;
     }
 
@@ -1219,7 +1219,7 @@ static void AppsOnlineRun(void)
 
     if (!StoreHttpFetchIndex())
     {
-        AppMessage("Store unavailable.", "Check WiFi/store URL.");
+        AppMessage("Store offline.", "Check WiFi/URL.");
         return;
     }
 
@@ -1267,7 +1267,7 @@ static void AppsOnlineRun(void)
             if (StoreHttpDownload(&g_store[selected]))
                 AppMessage("Installed.", g_store[selected].name);
             else
-                AppMessage("Download failed.", "Check WiFi, retry.");
+                AppMessage("Download failed", "Retry WiFi.");
 
             StoreRefreshLabels(labels);
             AppDrawList("STORE ONLINE", "A:install X:back",
@@ -1281,7 +1281,7 @@ static void AppsOnlineRun(void)
 static void AppsStoreRun(void)
 {
     static const char* labels[2] = {
-        "From SD card",
+        "From SD",
         "From internet",
     };
     Bool disabled[2] = { False, !LAUNCHER_HAS_COMPANION };
@@ -1400,7 +1400,7 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppReadManifest(e->id, name, bin, NULL, NULL,
                          sizeof(name), sizeof(bin), 0, 0))
     {
-        AppMessage("app.ini missing/bad.", e->id);
+        AppMessage("app.ini missing.", e->id);
         return False;
     }
 
@@ -1409,13 +1409,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     sFileInfo info;
     if (!FileInfo(g_path, &info) || (info.attr & ATTR_DIR))
     {
-        AppMessage("App binary missing.", g_path);
+        AppMessage("App binary missing", g_path);
         return False;
     }
 
     if (info.size < 8 || info.size > APP_SLOT_SIZE)
     {
-        AppMessage("App empty/too big.", "Max 248 KB.");
+        AppMessage("App too big/small.", "Max 248 KB.");
         return False;
     }
 
@@ -1423,16 +1423,16 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     {
         sFile f;
         FileInit(&f);
-        if (!FileOpen(&f, g_path)) { AppMessage("Can't open app.", NULL); return False; }
+        if (!FileOpen(&f, g_path)) { AppMessage("Can't open app", NULL); return False; }
         u32 vt[2];
         Bool ok = (FileRead(&f, vt, sizeof(vt)) == sizeof(vt));
         FileClose(&f);
-        if (!ok) { AppMessage("Can't read app.", NULL); return False; }
+        if (!ok) { AppMessage("Can't read app", NULL); return False; }
         if (vt[0] < 0x20000000u || vt[0] > 0x20042000u || (vt[0] & 3u) ||
             vt[1] < APP_SLOT_BASE || vt[1] >= APP_SLOT_END ||
             (vt[1] & 1u) == 0)
         {
-            AppMessage("Invalid PicoPad app.", "Rebuild apps_sdk.");
+            AppMessage("Invalid app.", "Rebuild SDK.");
             return False;
         }
     }
@@ -1448,13 +1448,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppProgramFromSd(g_path, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install failed.", "Flash write/verify error.");
+        AppMessage("Install failed", "Flash verify error.");
         return False;
     }
     if (!AppRecordWrite(&cur, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install record failed.", "App may still run.");
+        AppMessage("Record save failed.", "App may still run");
         return False;
     }
     NativeWifiResume();
@@ -1547,7 +1547,7 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
 
     LogEvent("APP", e->id);
     RunAppImage(APP_SLOT_BASE);
-    AppMessage("App did not start.", "Bad vector table?");
+    AppMessage("App didn't start.", "Bad vector?");
 }
 
 static void AppLaunch(const AppEntry* e)
@@ -1692,7 +1692,7 @@ static void AppConfigRun(const AppEntry* e)
         int total = g_cfg_items_count + 1;
         if (selected >= total) selected = total - 1;
 
-        AppDrawList("APP CONFIG", "A:edit Y:delete X:save",
+        AppDrawList("APP CONFIG", "A:edit Y:del X:save",
                     labels, total, selected, NULL);
 
         u8 k = KeyGet();
@@ -1919,7 +1919,7 @@ static void AppManagerRun(const AppEntry* e)
         "Reinstall",
         "Edit config",
         "Clear data",
-        "Remove from My Apps",
+        "Remove from my apps",
     };
     int selected = 0;
     const int total = 5;
@@ -1954,15 +1954,15 @@ static void AppManagerRun(const AppEntry* e)
         }
         else if (selected == 3)
         {
-            if (AppConfirm("Clear config and data?", e->name))
+            if (AppConfirm("Clear config/data?", e->name))
                 AppClearData(e);
         }
         else if (selected == 4)
         {
-            if (AppConfirm("Remove from My Apps?", e->name))
+            if (AppConfirm("Remove app?", e->name))
             {
                 AppsCfgRemove(e->id);
-                AppMessage("Removed.", "Files stay on SD.");
+                AppMessage("Removed.", "Files stay on SD");
                 return;
             }
         }
@@ -2064,7 +2064,7 @@ void AppsMenuRun(void)
 #else
     if (!DiskAutoMount())
     {
-        AppMessage("No SD card.", "Insert card, retry.");
+        AppMessage("No SD card.", "Insert card, retry");
         return;
     }
 
@@ -2075,7 +2075,7 @@ void AppsMenuRun(void)
     int total = count + 1;
     int selected = 0;   // App Store first
 
-    AppDrawList("APPS", "A:run Y:manage X:back",
+    AppDrawList("APPS", "A:run Y:edit X:back",
                 labels, total, selected, NULL);
 
     while (1)
@@ -2085,7 +2085,7 @@ void AppsMenuRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("APPS", "A:run Y:manage X:back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2097,7 +2097,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A:run Y:manage X:back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2116,7 +2116,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A:run Y:manage X:back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
         }
     }

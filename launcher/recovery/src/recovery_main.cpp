@@ -260,8 +260,13 @@ static void RecoveryMenu(const char* why)
     int selected = g_launcher_ok ? REC_BOOT : REC_BOOTSEL;
     Bool need_redraw = True;
 
+    // Wait until the raw buttons are released, let key scan settle, then
+    // flush repeat/release events queued while the buttons were held so the
+    // menu cannot replay them as an auto-move or auto-select.
+    while (GPIO_In(BTN_UP_PIN) == 0 || GPIO_In(BTN_X_PIN) == 0) WaitMs(20);
+    WaitMs(50);
+    KeyFlush();
     while (KeyGet() != NOKEY) {}
-    while (KeyPressed(KEY_UP) || KeyPressed(KEY_X)) WaitMs(20);
 
     for (;;)
     {

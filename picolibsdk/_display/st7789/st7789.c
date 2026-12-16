@@ -591,10 +591,6 @@ void DispTerm()
 	GPIO_Reset(DISP_CS_PIN);
 }
 
-#ifdef PICODECK_PACKED_FONT
-extern const u8 LauncherFontPacked[95 * 8];
-#endif
-
 // Direct draw text to display with current selected font
 //  text ... text to display (must not exceed display width)
 //  x ... start X position
@@ -636,9 +632,7 @@ void DispDrawText(const char* text, int x, int y, int w1, int w2, u16 col, u16 b
 	int line = 0;
 	int i, j;
 	u8 ch;
-#ifndef PICODECK_PACKED_FONT
 	const u8* fnt = pDrawFont;
-#endif
 	const char* t;
 	for (; h > 0; h--)
 	{
@@ -653,15 +647,7 @@ void DispDrawText(const char* text, int x, int y, int w1, int w2, u16 col, u16 b
 		{
 			// get font sample
 			ch = *t++;
-#ifdef PICODECK_PACKED_FONT
-			{
-				u8 c = ch;
-				if ((c < 32) || (c > 126)) c = '?';
-				ch = LauncherFontPacked[(u32)(c - 32) * 8 + (u32)line];
-			}
-#else
 			ch = fnt[ch];
-#endif
 
 			// loop through pixels of one character line
 			for (j = w0; j > 0; j--)
@@ -677,9 +663,7 @@ void DispDrawText(const char* text, int x, int y, int w1, int w2, u16 col, u16 b
 
 		// next line
 		line++;
-#ifndef PICODECK_PACKED_FONT
 		fnt += 256;
-#endif
 	}
 
 	// stop sending image data

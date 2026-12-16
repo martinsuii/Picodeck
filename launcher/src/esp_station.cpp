@@ -72,7 +72,7 @@ static Bool EstPickPayload(char* path, int pathlen)
 {
     if (!DiskAutoMount())
     {
-        EstMessage("SD card not found", "Insert SD card and try again");
+        EstMessage("SD not found", "Insert SD card and try again");
         return False;
     }
     if (!EstFolderExists("/payloads"))
@@ -92,7 +92,7 @@ static void EstSendDucky(const char* mac)
     u32 len = EstLoadFile(path);
     if (len == 0)
     {
-        EstMessage("Could not read payload", "File is empty or unreadable");
+        EstMessage("Can't read payload", "File is empty or unreadable");
         return;
     }
 
@@ -153,7 +153,7 @@ void EspStationRun(void)
         {
             if (redraw)
             {
-                EstFrame("ESP Station", "A: Open   X: Back");
+                EstFrame("ESP Station", "A:Open X:Back");
                 for (int i = 0; i < count; i++)
                 {
                     int y = 80 + i * 20;

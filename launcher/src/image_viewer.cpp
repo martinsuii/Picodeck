@@ -110,7 +110,7 @@ void ImageViewerRun(void)
 {
     if (!DiskAutoMount())
     {
-        IvMessage("SD not found", "Insert card and retry");
+        IvMessage("SD not found", "Insert card, retry");
         return;
     }
 
@@ -120,7 +120,7 @@ void ImageViewerRun(void)
 
     if (!IvShow(path))
     {
-        IvMessage("Can't display image",
-                  "BMP 24/32, max 1024px");
+        IvMessage("Can't show image",
+                  "BMP 24/32 max 1024");
     }
 }
