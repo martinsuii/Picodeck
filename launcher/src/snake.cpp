@@ -113,7 +113,7 @@ static void DrawField(void)
     DrawRect(0, FIELD_Y, WIDTH, FIELD_H, FIELD_BG);
     DrawRect(0, FIELD_Y + FIELD_H, WIDTH, 1, FIELD_EDGE);
 
-    const char* hint = "Arr:A:stop X:exit";
+    const char* hint = "Arr:A:pause X:exit";
     DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2,
              FIELD_Y + FIELD_H + 7, g_theme.menu_dim);
 }
@@ -351,7 +351,7 @@ void SnakeRun(void)
                  g_theme.menu_sel);
     }
 
-    const char* hint = "Arr:A:go X:exit";
+    const char* hint = "Arr:A:start X:exit";
     DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2, 190,
              g_theme.menu_dim);
     DispUpdate();

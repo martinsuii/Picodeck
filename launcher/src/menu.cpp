@@ -678,7 +678,6 @@ Bool CompanionAppLaunch(int index)
 // The visible list is built at runtime: developer mode adds one entry.
 static const char* const SettingBaseLabels[] = {
     "System",
-    "Storage",
     "Light",
     "Themes",
     "WIFI",
@@ -688,7 +687,6 @@ static const char* const SettingBaseLabels[] = {
 };
 static ToolFunc const SettingBaseFuncs[] = {
     SysInfoRun,
-    StorageRun,
     BacklightRun,
     ThemesRun,
     WifiMenuRun,

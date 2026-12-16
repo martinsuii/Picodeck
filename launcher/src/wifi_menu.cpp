@@ -117,7 +117,7 @@ static Bool WifiConnectAndWait(const char* ssid, const char* pass)
         WaitMs(50);
     }
 
-    strcpy(g_last_wifi_reason, "Timeout?");
+    strcpy(g_last_wifi_reason, "Timeout: signal?");
     return NativeWifiLinkUp();
 }
 
@@ -142,7 +142,7 @@ void WifiBsodShow(void)
     strcpy(buf, "STAGE: 0x");
     DecHexNum(buf + StrLen(buf), stage & 0xFFFFu, 2);
     DrawText(buf, 18, 140, COL_WHITE);
-    DrawText("Reinstall", 18, 170, RGBTO16(180, 205, 255));
+    DrawText("Reinstall WiFi", 18, 170, RGBTO16(180, 205, 255));
     DrawText("or LOAD SD", 18, 186, RGBTO16(180, 205, 255));
     DrawText("X:continue", 18, 216, COL_WHITE);
     DispUpdate();
@@ -168,7 +168,7 @@ static void WifiInstallModule(Bool ask)
 {
     if (!DiskValid() && !DiskAutoMount())
     {
-        WifiMessage("No SD", "Copy UF2");
+        WifiMessage("No SD", "Copy UF2 to SD");
         return;
     }
 
@@ -218,7 +218,7 @@ static void WifiInstallModule(Bool ask)
     {
     case FLASH_ERR_OPEN:      err = "Can't open mod"; break;
     case FLASH_ERR_INVALID:   err = "Bad UF2"; break;
-    case FLASH_ERR_TOO_BIG:   err = "Too big"; break;
+    case FLASH_ERR_TOO_BIG:   err = "Mod is too big"; break;
     case FLASH_ERR_WRITE:     err = "Flash err"; break;
     case FLASH_ERR_INTERRUPTED: err = "Cancelled."; break;
     default: break;
@@ -236,7 +236,7 @@ static int WifiPickNetwork(NativeWifiNet* nets, int count)
     {
         if (redraw)
         {
-            WifiFrame("NETWORKS", "A:conn X:back");
+            WifiFrame("SELECT NETWORK", "A:conn X:back");
             int page = sel / 7;
             int first = page * 7;
             for (int i = 0; i < 7; i++)
@@ -284,7 +284,7 @@ static void WifiScanMenu(void)
     int n = NativeWifiScan(nets, WIFI_NET_MAX, 20000);
     if (n == -2)
     {
-        WifiMessage("Scan timeout", NULL);
+        WifiMessage("Scan timed out", NULL);
         return;
     }
     if (n < 0)
@@ -361,7 +361,7 @@ static void WifiSavedNetworksMenu(void)
         {
             count = WifiGetNetworks(&nets);
             if (sel >= count) sel = count > 0 ? count - 1 : 0;
-            WifiFrame("SAVED", "A:conn Y:del LR:mv X:ok");
+            WifiFrame("SAVED NETWORKS", "A:conn Y:del L/R:mv X:ok");
             if (count == 0)
             {
                 DrawText("No saved nets", 20, 100, g_theme.menu_dim);
@@ -515,7 +515,7 @@ static __attribute__((noinline)) void WifiHttpsSetupMenu(void)
 {
     for (;;)
     {
-        WifiFrame("HTTPS PROXY", "A:get Y:tst L:del X:ok");
+        WifiFrame("HTTPS PROXY", "A:get Y:test L:del X:ok");
         Bool has = ProxyRootPresent();
         if (ProxyActive())
         {
@@ -523,7 +523,7 @@ static __attribute__((noinline)) void WifiHttpsSetupMenu(void)
             DrawText(ProxyHost(), 20, 96, g_theme.menu_text);
         }
         else DrawText("Proxy: off", 20, 80, g_theme.menu_dim);
-        DrawText(has ? "Proxy found" : "Put PROXY on SD",
+        DrawText(has ? "Proxy found" : "Put PROXY.PXY SD",
                  20, 120, has ? g_theme.ok_color : g_theme.menu_dim);
         DispUpdate();
         u8 k = KeyGet();
@@ -626,7 +626,7 @@ void WifiMenuRun(void)
             case 0: WifiScanMenu(); break;
             case 1:
                 NativeWifiAutoConnectRestart();
-                WifiMessage("Trying saved", NULL);
+                WifiMessage("Trying saved..", NULL);
                 break;
             case 2: WifiSavedNetworksMenu(); break;
             case 3: WifiStatusRun(); break;

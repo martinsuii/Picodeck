@@ -75,7 +75,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     Bool have_url = CrashQrLauncherUrl(f, url, sizeof(url));
 
     BsodHeader("CRASH");
-    BsodRow(24, "Crashed", COL_WHITE, BSOD_BG);
+    BsodRow(24, "Launcher crashed", COL_WHITE, BSOD_BG);
     BsodRow(40, "Cfg are safe", BSOD_DIM, BSOD_BG);
 
     char buf[48];
@@ -93,7 +93,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     DecHexNum(buf + 5, hfsr, 8);
     BsodRow(96, buf, BSOD_DIM, BSOD_BG);
 
-    BsodRow(128, "A/X: restart", COL_WHITE, BSOD_BG);
+    BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
     BsodRow(144, "UP+X:recovery", COL_WHITE, BSOD_BG);
     BsodRow(160, "Y:crash QR", COL_WHITE, BSOD_BG);
     BsodRow(208, "RESET if stuck", BSOD_DIM, BSOD_BG);
@@ -108,7 +108,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
             BsodHeader("CRASH QR");
             if (!CrashQrDraw(url))
                 BsodRow(100, "QR fail", COL_WHITE, BSOD_BG);
-            BsodRow(220, "Scan A/X:rst UP+X", COL_WHITE, BSOD_BG);
+            BsodRow(220, "Scan A/X:rst UP+X:R", COL_WHITE, BSOD_BG);
             while (BsodKey() == 4) WaitMs(20);
         }
         WaitMs(30);

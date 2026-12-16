@@ -71,7 +71,7 @@ void BacklightRun(void)
             DecNum(b, v, 0); strcat(b, " / 255");
             DrawText(b, 20, 122, COL_WHITE);
 
-            DrawText("UD:adj A:ok X:back", 8, HEIGHT - 14, COL_GRAY);
+            DrawText("UD:adj A:save X:back", 8, HEIGHT - 14, COL_GRAY);
             DispUpdate();
             need_redraw = False;
         }

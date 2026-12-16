@@ -136,8 +136,8 @@ SETTINGS
 <li><strong>LOAD from SD</strong> flashes a <code>.uf2</code> game (or the WiFi module).</li>
 <li><strong>TOOLS / FUN</strong> contain the built-in apps.</li>
 <li><strong>APPS</strong> is the custom app list and the App Store.</li>
-<li><strong>SETTINGS</strong> has WiFi, themes, backlight, system info, <strong>Storage</strong> (SD usage
-  analyzer sorted by size), flash tools and SD update.</li>
+<li><strong>SETTINGS</strong> has WiFi, themes, backlight, system info, flash tools and SD
+  update.</li>
 </ul>
 <h2 id="games">Games<a class="headerlink" href="#games" title="Permanent link"></a></h2>
 <p>PicoDeck patches MakeCode Arcade images for the PicoPad's ST7789 display and
@@ -290,11 +290,6 @@ hello|1.0|14014|hello.pap|Hello
 </code></pre>
 <p>If the index version is newer than the app's <code>app.ini</code> version, APPS shows
 <code>(update)</code>.</p>
-<h2 id="storage-analyzer">Storage analyzer<a class="headerlink" href="#storage-analyzer" title="Permanent link"></a></h2>
-<p><strong>SETTINGS → Storage</strong> scans the SD card and lists root entries sorted by total
-size, largest first. Folder sizes include their contents; <strong>A</strong> opens a folder
-and <strong>X</strong> goes back (or exits from the root). The header shows used / total card
-space. The analyzer is read-only (new folder, rename and delete are disabled).</p>
 <h2 id="themes">Themes<a class="headerlink" href="#themes" title="Permanent link"></a></h2>
 <p>A theme is a <code>.thm</code> text file in <code>/Themes</code>. It can restyle the boot screen,
 the screensaver and the menu colours and layout. See
@@ -489,7 +484,6 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 <li><a href="#update-index">Update index</a></li>
 </ul>
 </li>
-<li><a href="#storage-analyzer">Storage analyzer</a></li>
 <li><a href="#themes">Themes</a><ul>
 <li><a href="#pick-a-theme">Pick a theme</a></li>
 <li><a href="#install-from-the-internet_1">Install from the internet</a></li>

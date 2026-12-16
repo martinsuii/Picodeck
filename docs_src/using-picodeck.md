@@ -80,8 +80,8 @@ SETTINGS
 - **LOAD from SD** flashes a `.uf2` game (or the WiFi module).
 - **TOOLS / FUN** contain the built-in apps.
 - **APPS** is the custom app list and the App Store.
-- **SETTINGS** has WiFi, themes, backlight, system info, **Storage** (SD usage
-  analyzer sorted by size), flash tools and SD update.
+- **SETTINGS** has WiFi, themes, backlight, system info, flash tools and SD
+  update.
 
 ## Games
 
@@ -258,13 +258,6 @@ hello|1.0|14014|hello.pap|Hello
 
 If the index version is newer than the app's `app.ini` version, APPS shows
 `(update)`.
-
-## Storage analyzer
-
-**SETTINGS → Storage** scans the SD card and lists root entries sorted by total
-size, largest first. Folder sizes include their contents; **A** opens a folder
-and **X** goes back (or exits from the root). The header shows used / total card
-space. The analyzer is read-only (new folder, rename and delete are disabled).
 
 ## Themes
 
