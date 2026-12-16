@@ -136,7 +136,7 @@ static void SysInfoRender(void)
     strcpy(buf, "");
     AppendU32(buf, launcher_kb);
     strcat(buf, " KB");
-    DrawLine("Launcher flash", buf, y, COL_WHITE);
+    DrawLine("Launcher", buf, y, COL_WHITE);
     y += SI_LINE_H;
 
     // --- Game ---
@@ -148,7 +148,7 @@ static void SysInfoRender(void)
             strcpy(buf, name);
             DrawLine("Game", buf, y, COL_GREEN);
         }
-        else DrawLine("Game", "flashed (unknown)", y, COL_GREEN);
+        else DrawLine("Game", "flashed ?", y, COL_GREEN);
     }
     else DrawLine("Game", "none", y, COL_GRAY);
     y += SI_LINE_H;
@@ -175,7 +175,7 @@ static void SysInfoRender(void)
     y += SI_LINE_H;
 
     DrawRect(20, SI_FOOTER_Y - 8, WIDTH - 40, 1, COL_GRAY);
-    DrawText("Refresh 1s  X:Back", 20, SI_FOOTER_Y, COL_LTGRAY);
+    DrawText("Refresh 1s X:Ok", 20, SI_FOOTER_Y, COL_LTGRAY);
     DispUpdate();
 }
 

@@ -93,7 +93,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
     if (info->kind == UF2_TARGET_RAM)
         strcpy(title, "Run RAM");
     else
-        strcpy(title, "Flash to memory");
+        strcpy(title, "Flash memory");
     int title_x = (WIDTH - (int)strlen(title) * FONTW * 2) / 2;
     DrawText2(title, title_x, DLG_TITLE_Y, COL_YELLOW);
 
@@ -127,11 +127,11 @@ static void RenderDialog(const char* path, const Uf2Info* info,
         DrawText("Options:", 20, DLG_OPTS_Y - 6, COL_LTGRAY);
 
         struct { const char* label; Bool flag; } items[] = {
-            {"Preserve launcher",          opts->preserve_launcher},
-            {"Patch ST7789 init",          opts->apply_st7789_init},
-            {"Patch palette LUT",          opts->apply_palette_lut},
-            {"Write CF2 config",           opts->apply_cf2},
-            {"Swap Y/B buttons",           opts->swap_yb},
+            {"Keep launcher",          opts->preserve_launcher},
+            {"Patch ST7789",          opts->apply_st7789_init},
+            {"Patch palette",          opts->apply_palette_lut},
+            {"Write CF2",           opts->apply_cf2},
+            {"Swap Y/B",           opts->swap_yb},
         };
 
         for (int i = 0; i < FLASH_OPT_COUNT; i++)
@@ -170,7 +170,7 @@ static void RenderDialog(const char* path, const Uf2Info* info,
     // Footer
     DrawRect(20, DLG_FOOTER_Y - 4, WIDTH - 40, 1, COL_GRAY);
     if (info->kind == UF2_TARGET_FLASH) {
-        const char* hint = "A:OK Y:Raw X:Cancel";
+        const char* hint = "A:OK Y:Raw X:Esc";
         DrawText(hint, (WIDTH - (int)strlen(hint) * FONTW) / 2,
                  DLG_FOOTER_Y, COL_LTGRAY);
     } else if (info->kind == UF2_TARGET_RAM) {

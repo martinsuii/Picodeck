@@ -113,7 +113,7 @@ static void DrawField(void)
     DrawRect(0, FIELD_Y, WIDTH, FIELD_H, FIELD_BG);
     DrawRect(0, FIELD_Y + FIELD_H, WIDTH, 1, FIELD_EDGE);
 
-    const char* hint = "Arrows:A:pause X:exit";
+    const char* hint = "Arr:A:pause X:exit";
     DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2,
              FIELD_Y + FIELD_H + 7, g_theme.menu_dim);
 }
@@ -283,7 +283,7 @@ static int TickMs(void)
 // Pause until A (resume) or X (exit). Returns False when the user exits.
 static Bool SnakePause(void)
 {
-    DrawOverlay("PAUSED", "A:resume  X:exit", NULL, g_theme.menu_title);
+    DrawOverlay("PAUSED", "A:go X:exit", NULL, g_theme.menu_title);
     DispUpdate();
 
     // Drop the A that got us here so it doesn't resume immediately.
@@ -337,7 +337,7 @@ void SnakeRun(void)
     // Start screen
     DrawClearCol(g_theme.menu_bg);
     DrawText2("SNAKE", (WIDTH - 5 * FONTW * 2) / 2, 46, g_theme.menu_title);
-    DrawText("Eat apples, avoid walls", 20, 106, g_theme.menu_text);
+    DrawText("Eat apples", 20, 106, g_theme.menu_text);
     DrawText("and own tail", 20, 122, g_theme.menu_text);
 
     if (g_hi > 0)
@@ -351,7 +351,7 @@ void SnakeRun(void)
                  g_theme.menu_sel);
     }
 
-    const char* hint = "Arrows:A:start X:exit";
+    const char* hint = "Arr:A:start X:exit";
     DrawText(hint, (WIDTH - (int)StrLen(hint) * FONTW) / 2, 190,
              g_theme.menu_dim);
     DispUpdate();

@@ -83,7 +83,7 @@ static const char* DuckyDescStr[] = {
     "Raspberry Pi",      // 1
     "PicoPad",           // 2
     "00000000",          // 3
-    "USB HID Keyboard",  // 4
+    "USB Keyboard",  // 4
     "USB HID Mouse",     // 5
 };
 
@@ -627,14 +627,14 @@ void RubberDuckyRun(void)
     if (!DiskAutoMount())
     {
         DuckyMessage("Rubber Ducky", "SD not found",
-                     "Insert SD and retry");
+                     "Insert SD, retry");
         return;
     }
 
     if (!DuckyFolderExists("/payloads"))
     {
-        DuckyMessage("Rubber Ducky", "No /payloads on SD",
-                     "Add .txt payloads");
+        DuckyMessage("Rubber Ducky", "No /payloads",
+                     "Add .txt files");
         return;
     }
 
@@ -646,7 +646,7 @@ void RubberDuckyRun(void)
     u32 len = DuckyLoadFile(path);
     if (len == 0)
     {
-        DuckyMessage("Rubber Ducky", "Can't read payload",
+        DuckyMessage("Rubber Ducky", "Read fail",
                      "File empty/bad");
         return;
     }
@@ -694,8 +694,8 @@ void RubberDuckyRun(void)
     DuckyProgress();
 
     if (!ok)
-        DuckyMessage("Rubber Ducky", "Payload aborted",
-                     "Host lost/send fail");
+        DuckyMessage("Rubber Ducky", "Aborted",
+                     "Host lost/send");
     else
         DuckyMessage("Rubber Ducky", "Payload sent!", "Done.");
 

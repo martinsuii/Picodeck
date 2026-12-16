@@ -249,9 +249,16 @@ reachable from the PicoPad.</p>
 <li>Pick the app and press <strong>A</strong> to install.</li>
 <li><strong>X</strong> returns; the app appears in the APPS list.</li>
 </ol>
+<p>Already-installed apps are dimmed in the SD list. A <code>.pap</code> package is hidden
+when an app folder with the same id already exists, so the same app is not
+listed twice under different names.</p>
 <h3 id="install-from-the-internet">Install from the internet<a class="headerlink" href="#install-from-the-internet" title="Permanent link"></a></h3>
 <p><strong>APPS → App Store → From internet</strong> downloads from
-<code>http://pico.msuii.dev/assets/apps/</code> in 3 KB chunks. It needs WiFi connected.</p>
+<code>http://pico.msuii.dev/assets/apps/</code> in 3 KB chunks. It needs WiFi connected.
+The online list checks what is already installed: matching versions are marked
+<strong>installed</strong> (dimmed), newer store versions are marked <strong>update</strong> and can be
+installed with <strong>A</strong>. The temporary <code>.pap</code> download is removed after install,
+so it does not show up in <strong>From SD card</strong>.</p>
 <p>Every package in the store is reviewed before it is published. The desktop
 companion can proxy HTTPS if you run a different store.</p>
 <h3 id="run-and-manage">Run and manage<a class="headerlink" href="#run-and-manage" title="Permanent link"></a></h3>
@@ -300,7 +307,8 @@ the companion theme list and used by the theme store.</p>
 <ol>
 <li>Connect WiFi first (<strong>SETTINGS → WIFI</strong>).</li>
 <li><strong>SETTINGS → Themes → + Install from internet</strong>.</li>
-<li>Pick a theme and press <strong>A</strong>. It downloads in 3 KB chunks into <code>/Themes</code>
+<li>The list marks themes already on the card as <strong>installed</strong> (dimmed).
+   Pick a theme and press <strong>A</strong>. It downloads in 3 KB chunks into <code>/Themes</code>
    and becomes the active theme.</li>
 <li>Press <strong>X</strong> to go back; the new theme is already selected.</li>
 </ol>

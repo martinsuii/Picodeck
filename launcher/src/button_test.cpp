@@ -110,7 +110,7 @@ static void RenderAll(u8 pressed_mask, u8 seen_mask, const char* last_label)
     // Status line: tested count + last press, or the all-good message.
     if (seen_mask == 0xFF)
     {
-        DrawCentered("All 8 buttons OK!", BT_STATUS_Y, g_theme.ok_color);
+        DrawCentered("All 8 OK!", BT_STATUS_Y, g_theme.ok_color);
     }
     else
     {

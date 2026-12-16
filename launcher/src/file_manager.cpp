@@ -205,7 +205,7 @@ static Bool FmConfirmDelete(const char* name)
     DrawText2("Delete", (WIDTH - 6 * FONTW * 2) / 2, 40, COL_RED);
     DrawText("Delete entry?", 20, 100, COL_WHITE);
     DrawText(name, 20, 120, COL_YELLOW);
-    DrawText("A:Delete  X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
+    DrawText("A:Del X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 
     while (1)
@@ -283,7 +283,7 @@ static void FmTextViewer(const char* name, const char* path)
     int count = FmTvLoad(path);
     if (count == 0)
     {
-        FmShowMessage("Empty or unreadable", name);
+        FmShowMessage("Bad/empty file", name);
         return;
     }
 
@@ -334,7 +334,7 @@ void FileManagerRun(void)
 {
     if (!DiskAutoMount())
     {
-        FmShowMessage("SD not found", "Insert SD and retry");
+        FmShowMessage("SD not found", "Insert SD, retry");
         return;
     }
 
@@ -353,7 +353,7 @@ void FileManagerRun(void)
         {
             if (FmLoad(g_fm_path) < 0)
             {
-                FmShowMessage("Can't open folder", g_fm_path);
+                FmShowMessage("Open fail", g_fm_path);
                 FmPop(g_fm_path);
             }
             selected = 0;

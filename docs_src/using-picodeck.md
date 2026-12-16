@@ -204,10 +204,18 @@ Custom apps live on the SD card.
 3. Pick the app and press **A** to install.
 4. **X** returns; the app appears in the APPS list.
 
+Already-installed apps are dimmed in the SD list. A `.pap` package is hidden
+when an app folder with the same id already exists, so the same app is not
+listed twice under different names.
+
 ### Install from the internet
 
 **APPS → App Store → From internet** downloads from
 `http://pico.msuii.dev/assets/apps/` in 3 KB chunks. It needs WiFi connected.
+The online list checks what is already installed: matching versions are marked
+**installed** (dimmed), newer store versions are marked **update** and can be
+installed with **A**. The temporary `.pap` download is removed after install,
+so it does not show up in **From SD card**.
 
 Every package in the store is reviewed before it is published. The desktop
 companion can proxy HTTPS if you run a different store.
@@ -272,7 +280,8 @@ the companion theme list and used by the theme store.
 
 1. Connect WiFi first (**SETTINGS → WIFI**).
 2. **SETTINGS → Themes → + Install from internet**.
-3. Pick a theme and press **A**. It downloads in 3 KB chunks into `/Themes`
+3. The list marks themes already on the card as **installed** (dimmed).
+   Pick a theme and press **A**. It downloads in 3 KB chunks into `/Themes`
    and becomes the active theme.
 4. Press **X** to go back; the new theme is already selected.
 

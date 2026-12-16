@@ -219,7 +219,7 @@ static void DrawReport(const char* path, const Uf2Report* r)
     if (!r->valid)
     {
         DrawText("Not UF2 file", UI_X, 80, g_theme.err_color);
-        DrawText("A:another  X:back", UI_X, UI_FOOT_Y,
+        DrawText("A:more X:back", UI_X, UI_FOOT_Y,
                  g_theme.menu_dim);
         DispUpdate();
         return;
@@ -259,7 +259,7 @@ static void DrawReport(const char* path, const Uf2Report* r)
     DrawLine(y, "Status:", status_ok ? "OK" : "CHECK",
              status_ok ? g_theme.ok_color : g_theme.err_color);
 
-    DrawText("A:another  X:back", UI_X, UI_FOOT_Y,
+    DrawText("A:more X:back", UI_X, UI_FOOT_Y,
              g_theme.menu_dim);
     DispUpdate();
 }

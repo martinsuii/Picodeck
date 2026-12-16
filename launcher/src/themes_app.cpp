@@ -3,7 +3,7 @@
 //                  PicoDeck — Themes app
 //
 //   Lists "Default" plus every theme file in /themes and sets the active one.
-//   "Install internet" pulls a theme from
+//   "Internet" pulls a theme from
 //   http://pico.msuii.dev/assets/themes/ and sets it.
 //
 //   The launcher always uses the default unless a theme is picked here.
@@ -20,6 +20,34 @@
 #define TH_STORE_BASE "http://pico.msuii.dev/assets/themes/"
 #define TH_STORE_INDEX TH_STORE_BASE "index.txt"
 #define TH_MAX_BYTES (64u * 1024u)
+
+static void ThCopy(char* dst, int max, const char* src)
+{
+    int i = 0;
+    if (max <= 0) return;
+    if (src)
+        for (; src[i] && i < max - 1; i++) dst[i] = src[i];
+    dst[i] = 0;
+}
+
+static Bool ThStoreInstalled(const char* id)
+{
+    const char* dirs[2] = { "/themes/", "/Themes/" };
+    for (int d = 0; d < 2; d++)
+    {
+        char path[64];
+        strcpy(path, dirs[d]);
+        int n = (int)StrLen(path);
+        for (int i = 0; id[i] && i < 11; i++) path[n++] = id[i];
+        path[n++] = '.';
+        path[n++] = 'T';
+        path[n++] = 'H';
+        path[n++] = 'M';
+        path[n] = 0;
+        if (FileExist(path)) return True;
+    }
+    return False;
+}
 
 static void ThMessageEx(const char* title, const char* l1, const char* l2)
 {
@@ -90,7 +118,7 @@ static void ThRender(const char* const* labels, int count, int selected,
         if (is_active) DrawText("*", WIDTH - 20, y, g_theme.ok_color);
     }
 
-    DrawText("A:select X:back", 10, 224, g_theme.menu_dim);
+    DrawText("A:use X:back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
@@ -101,14 +129,13 @@ static void ThOnlineRun(char* installed)
 
     if (!NativeWifiLinkUp())
     {
-        ThMessage("No WiFi link",
-                  "Connect WiFi first");
+        ThMessage("No WiFi link", NULL);
         return;
     }
 
     DrawClearCol(g_theme.menu_bg);
     DrawText2("THEME STORE", (WIDTH - 11 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Fetching list..", 20, 100, g_theme.menu_text);
+    DrawText("Loading..", 20, 100, g_theme.menu_text);
     DispUpdate();
 
     static StoreItem items[STORE_MAX_ITEMS];
@@ -120,7 +147,21 @@ static void ThOnlineRun(char* installed)
     }
 
     static const char* labels[STORE_MAX_ITEMS];
-    for (int i = 0; i < count; i++) labels[i] = items[i].name;
+    static char disp[STORE_MAX_ITEMS][36];
+    static Bool th_installed[STORE_MAX_ITEMS];
+    for (int i = 0; i < count; i++)
+    {
+        th_installed[i] = ThStoreInstalled(items[i].id);
+        const char* suf = th_installed[i] ? " (installed)" : "";
+        int sl = (int)StrLen(suf);
+        ThCopy(disp[i], 36 - sl, items[i].name);
+        if (sl)
+        {
+            int l = (int)StrLen(disp[i]);
+            ThCopy(disp[i] + l, 36 - l, suf);
+        }
+        labels[i] = disp[i];
+    }
 
     int selected = 0, top = 0;
     Bool redraw = True;
@@ -146,10 +187,11 @@ static void ThOnlineRun(char* installed)
                     DrawRect(8, y - 2, WIDTH - 16, FONTH + 4, g_theme.menu_hl);
                 DrawText(sel ? ">" : " ", 12, y,
                          sel ? g_theme.menu_sel : g_theme.menu_text);
-                DrawText(labels[idx], 28, y,
-                         sel ? g_theme.menu_sel : g_theme.menu_text);
+                u16 col = th_installed[idx] ? g_theme.menu_dim
+                                         : (sel ? g_theme.menu_sel : g_theme.menu_text);
+                DrawText(labels[idx], 28, y, col);
             }
-            DrawText("A:install X:back", 10, 224, g_theme.menu_dim);
+            DrawText("A:go X:back", 10, 224, g_theme.menu_dim);
             DispUpdate();
             redraw = False;
         }
@@ -177,7 +219,7 @@ static void ThOnlineRun(char* installed)
 
             if (it->size == 0 || it->size > TH_MAX_BYTES)
             {
-                ThMessage("Theme too large", "64 KB max");
+                ThMessage("Too large", "64 KB max");
                 redraw = True;
                 continue;
             }
@@ -214,7 +256,7 @@ void ThemesRun(void)
 {
     if (!DiskAutoMount())
     {
-        ThMessage("SD not found", "Insert SD and retry");
+        ThMessage("SD not found", "Insert SD, retry");
         return;
     }
 
@@ -224,7 +266,7 @@ void ThemesRun(void)
     int n = ThemeList(names, THEME_MAX_FILES);
 
     // Row 0 is the store entry, 1 is Default, 2.. are files.
-    labels[0] = "+ Install internet";
+    labels[0] = "+ Internet";
     labels[1] = "Default";
     for (int i = 0; i < n; i++) labels[i + 2] = names[i];
     int count = n + 2;

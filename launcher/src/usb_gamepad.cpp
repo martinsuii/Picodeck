@@ -95,7 +95,7 @@ static void PadDrawWaiting(int blink)
     DrawClear();
     DrawText2("USB Gamepad", (WIDTH - 11 * FONTW * 2) / 2, 30, COL_YELLOW);
     DrawText("Connect to PC", 20, 90, COL_LTGRAY);
-    DrawText("Shows as gamepad", 20, 110, COL_LTGRAY);
+    DrawText("Gamepad mode", 20, 110, COL_LTGRAY);
     if (blink & 1) DrawText("Waiting host..", 20, 150, COL_WHITE);
     DrawText("X:cancel", 20, 220, COL_GRAY);
     DispUpdate();
@@ -106,9 +106,9 @@ static void PadDrawActive(void)
     DrawClear();
     DrawText2("USB Gamepad", (WIDTH - 11 * FONTW * 2) / 2, 30, COL_YELLOW);
     DrawText("Conn — forwarding input", 20, 90, COL_GREEN);
-    DrawText("D-pad -> hat switch", 20, 120, COL_LTGRAY);
+    DrawText("D-pad -> hat", 20, 120, COL_LTGRAY);
     DrawText("A/B/X/Y = 1-4", 20, 135, COL_LTGRAY);
-    DrawText("Hold X+Y 1s to exit", 20, 165, COL_WHITE);
+    DrawText("Hold X+Y 1s exit", 20, 165, COL_WHITE);
     DrawText("(or RESET)", 20, 180, COL_LTGRAY);
     DispUpdate();
 }

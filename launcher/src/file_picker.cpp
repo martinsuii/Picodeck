@@ -353,7 +353,7 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
     {
         ShowMessage("LOAD from SD",
                     "SD not found",
-                    "Insert SD and retry");
+                    "Insert SD, retry");
         return PICKER_RESULT_CANCEL;
     }
 
@@ -377,7 +377,7 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
                 strcpy(msg, "Cannot open ");
                 strcat(msg, g_current_path);
                 ShowMessage("LOAD from SD", msg,
-                            "Going back to root");
+                            "Back to root");
                 strcpy(g_current_path, "/");
                 continue;
             }

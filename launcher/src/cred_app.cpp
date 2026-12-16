@@ -276,9 +276,9 @@ static void CredTitle(const char* title)
 
 static void CredShowToken(const char* token)
 {
-    CredTitle("CREDENTIAL MANAGER");
+    CredTitle("CREDENTIALS");
 
-    DrawText("Register at pico.msuii.dev", 16, 38, g_theme.menu_text);
+    DrawText("Reg at pico.msuii.dev", 16, 38, g_theme.menu_text);
 
     char url[CRED_URL_LEN];
     int n = 0;
@@ -319,32 +319,32 @@ static void CredShowToken(const char* token)
     DrawText("PICO-DEV-", (WIDTH - 9 * FONTW) / 2, y0, g_theme.menu_dim);
     DrawText(body, (WIDTH - 16 * FONTW) / 2, y0 + 12, g_theme.ok_color);
     DrawText(body + 16, (WIDTH - 16 * FONTW) / 2, y0 + 24, g_theme.ok_color);
-    DrawText("Scan, or type token in", 16, y0 + 42, g_theme.menu_dim);
-    DrawText("A:new token  X:back", 10, 224, g_theme.menu_dim);
+    DrawText("Scan/type token", 16, y0 + 42, g_theme.menu_dim);
+    DrawText("A:new X:back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
 static void CredNoToken(const char* note)
 {
-    CredTitle("CREDENTIAL MANAGER");
+    CredTitle("CREDENTIALS");
     DrawText("No token yet", 16, 52, g_theme.menu_text);
-    DrawText("Token registers a", 16, 80, g_theme.menu_text);
-    DrawText("developer account at", 16, 94, g_theme.menu_text);
+    DrawText("Token makes a", 16, 80, g_theme.menu_text);
+    DrawText("dev account at", 16, 94, g_theme.menu_text);
     DrawText("pico.msuii.dev.", 16, 108, g_theme.menu_text);
-    DrawText("Token single-use", 16, 136, g_theme.menu_dim);
+    DrawText("Single-use", 16, 136, g_theme.menu_dim);
     if (note) DrawText(note, 16, 158, g_theme.err_color);
-    DrawText("A:generate  X:back", 10, 224, g_theme.menu_dim);
+    DrawText("A:gen X:back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
 
 static Bool CredConfirm(const char* token)
 {
-    CredTitle("CREDENTIAL MANAGER");
+    CredTitle("CREDENTIALS");
     DrawText("Replace token?", 16, 56, g_theme.menu_text);
     DrawText(token, 16, 76, g_theme.menu_dim);
-    DrawText("Token can't be", 16, 104, g_theme.menu_dim);
+    DrawText("Bad token", 16, 104, g_theme.menu_dim);
     DrawText("single use only", 16, 118, g_theme.menu_dim);
-    DrawText("A:replace  X:keep", 10, 224, g_theme.menu_dim);
+    DrawText("A:rep X:keep", 10, 224, g_theme.menu_dim);
     DispUpdate();
 
     while (1)
@@ -360,7 +360,7 @@ void CredentialRun(void)
 {
     if (!DiskAutoMount())
     {
-        CredTitle("CREDENTIAL MANAGER");
+        CredTitle("CREDENTIALS");
         DrawText("SD not found", 16, 80, g_theme.menu_text);
         DrawText("X:back", 10, 224, g_theme.menu_dim);
         DispUpdate();
@@ -399,7 +399,7 @@ void CredentialRun(void)
         }
         else
         {
-            note = "Cred write fail";
+            note = "Save fail";
         }
     }
 }

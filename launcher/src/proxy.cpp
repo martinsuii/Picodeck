@@ -117,7 +117,7 @@ const char* ProxyInstallFromRoot(void)
     if (!NativeWifiLinkUp())
         return "No WiFi link";
     if (!PingProxy(host, port, token))
-        return "Proxy unreachable";
+        return "No proxy reply";
 
     DirCreate("/Conf");
     u32 flen = (u32)StrLen(g_buf);

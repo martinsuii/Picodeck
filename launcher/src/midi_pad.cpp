@@ -122,9 +122,9 @@ void MidiPadRun(void)
 
     DrawClear();
     DrawText2("MIDI Pad", (WIDTH - 8 * FONTW * 2) / 2, 30, COL_YELLOW);
-    DrawText("C-major scale keys", 20, 90, COL_LTGRAY);
-    DrawText("A B X Y Up Dn Lt Rt", 20, 120, COL_WHITE);
-    DrawText("Hold X+Y 1s to exit", 20, 160, COL_LTGRAY);
+    DrawText("C major keys", 20, 90, COL_LTGRAY);
+    DrawText("A B X Y U D L R", 20, 120, COL_WHITE);
+    DrawText("Hold X+Y 1s exit", 20, 160, COL_LTGRAY);
     DrawText("(or RESET)", 20, 176, COL_LTGRAY);
     DispUpdate();
     WaitMs(300);
