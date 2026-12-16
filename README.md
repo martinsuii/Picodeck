@@ -78,19 +78,20 @@ launcher, tool box and small app computer.
 - WiFi menu: Scan networks, Connect saved, **Saved networks** (list, connect, forget, reorder), WiFi status, HTTPS setup, Connection test, Companion hotspot, Disconnect.
 - **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
 - **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
-- **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
-  `192.168.4.1`). It runs in the background after starting and exposes the
-  companion link on TCP 2323.
+- **Hotspot mode:** an AP-only SoftAP (defaults `PicoPad` / `picodeck`,
+  channel 3, configurable through the hidden hotspot settings screen and
+  stored in `/Conf/hotspot.cnf`), at `192.168.4.1`. It runs in the background
+  after starting and exposes the companion link on TCP 2323.
 - **Saved networks:** `/wifi_networks.cnf` holds up to 16 networks, newest
   first. Every successful connection is saved automatically; `/wifi.cnf`
   stays as the two-line mirror the ESP32 bridge understands.
 - **Auto-install:** open **SETTINGS → WIFI** with no module installed and it
   offers to flash `/wifi_module.uf2` (or `/apps/wifi_module.uf2`) for you. The
   WiFi BSOD also offers a reinstall.
-- **Hotspot:** `SETTINGS → WIFI → Companion hotspot`. The phone joins
-  `PicoPad` (password `picodeck`) and the companion connects to
-  `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi icon
-  while the companion host is running.
+- **Hotspot:** `SETTINGS → WIFI → Companion hotspot`. The phone joins the
+  configured SSID (default `PicoPad` / `picodeck`) and the companion connects
+  to `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi
+  icon while the companion host is running.
 - The module also serves a small HTTP page at `http://192.168.4.1/` and a
   WebSocket status feed at `/ws`; file uploads still use the companion link.
   Apps can switch the same native server to their own page and game WebSocket
@@ -184,6 +185,15 @@ launcher, tool box and small app computer.
 
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
   omitted from the release build to stay inside the 116 KB launcher region.
+- The built-in SD File Manager hides `/Conf` and blocks changes inside it by
+  default; allow access with the `/Conf` flag in the hidden settings editor.
+- Log mode keeps events in a RAM ring and appends them to `/log.log` whenever
+  the SD card is mounted.
+- The **Docs** app (`apps_sdk/examples/docs`) is a pager with bundled
+  **Developer codes** page and a self-extracting docs pack downloader from
+  `<storefront>/assets/docs/`. Build the pack with
+  `python3 docs_src/pack_docs.py --out <assets/docs>` and publish that folder
+  with the storefront assets.
 
 ### Themes and tools
 
@@ -200,14 +210,17 @@ launcher, tool box and small app computer.
 
 ### Store and developer accounts
 
-- **APPS → App Store → From internet** pulls apps from
-  `http://pico.msuii.dev/assets/apps/`; themes use the same chunked download.
+- **APPS → App Store → From internet** pulls apps from the configured
+  storefront (default `http://pico.msuii.dev`) `/assets/apps/`; themes and the
+  Docs app use the same chunked download. Self-hosters can change the
+  storefront URL in the settings editor (`/Conf/store.cnf` is mirrored for the
+  Docs app).
 - <https://pico.msuii.dev> is the catalogue: browse and download without an
   account, upload with one.
-- Registration needs a one-time token from a PicoPad. Enter `789789` in
-  **FUN → Calculator** to open the hidden developer menu, turn developer mode
-  on (writes `/Conf/dev.txt`), then **SETTINGS → Credential manager** to
-  generate a token.
+- Registration needs a one-time token from a PicoPad. Enter `[789789]` in
+  **FUN → Calculator** to toggle Credential manager visibility (writes
+  `/Conf/credman.txt`), then **SETTINGS → Credential manager** to generate a
+  token.
 - Uploads wait in a moderation queue. Approving publishes the chunks and
   `index.txt` that the device reads.
 - The site and moderation server source lives in `storefront/`; it is built
@@ -271,6 +284,18 @@ new recovery at `0x100FC000`.
 The second 1 MB of flash is left untouched (CIRCUITPY-safe) in the default
 layout. A 2 MB layout is available with `-DLAUNCHER_2MB=1` (launcher/stub/late
 at `0x101DF000` / `0x101FB000` / `0x101FB100`, recovery at `0x101FC000`).
+
+## Hidden calculator codes
+
+Enter these codes in **FUN → Calculator**:
+
+| Code | Action |
+| --- | --- |
+| `[789789]` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
+| `[471471]` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
+| `[108108]` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
+| `[888222]` | Open **settings editor** (backlight, log mode, `/Conf` access in File Manager, storefront URL, reset defaults). |
+| `[888999]` | Open **companion protocol console** (whitelisted query commands). |
 
 ## Build
 
@@ -401,8 +426,8 @@ PicoDeck would not exist without these projects:
 - **No TLS in the WiFi module.** The direct app store is plain HTTP; the
   desktop companion can fetch HTTPS and proxy packages.
 - **No companion authentication.** The hotspot uses WPA2, but anyone who joins
-  it can upload files. Change the fixed default password with an app or a
-  custom build if you use the hotspot in public.
+  it can upload files. Change the default password in the hidden hotspot
+  settings if you use the hotspot in public.
 - **App snapshot flash writes.** Returning from an app without a reboot saves
   ~227 KB to flash on launch, which costs a second or two and some flash wear.
 - **Windows companion** does not bundle the native `serialport` module in this

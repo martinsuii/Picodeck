@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>12 min read</span>
+        <span>13 min read</span>
       </div>
     </div>
     
@@ -110,8 +110,11 @@ and the built-in tools still work, but games, themes and apps need the card.</p>
 /Arcade/               MakeCode Arcade .uf2 games
 /Backups/              game/flash backups
 /Conf/                 updates and configuration
-/Conf/dev.txt          developer mode marker (empty, hidden)
+/Conf/credman.txt      credential manager visibility marker (hidden)
 /Conf/cred.txt         developer registration token (hidden)
+/Conf/hotspot.cnf      hotspot SSID, password and channel (optional)
+/Conf/store.cnf        storefront base URL for self-hosters (optional)
+/log.log               log mode output (appended when SD is mounted)
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
@@ -186,8 +189,9 @@ button returns to the launcher.</p>
 <li><strong>mDNS:</strong> when connected, <code>picopad.local</code> resolves to the PicoPad's current
   address (home network IP or <code>192.168.4.1</code> in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.</li>
-<li><strong>Companion hotspot</strong> starts an AP-only hotspot (<code>PicoPad</code> / <code>picodeck</code>) at
-  <code>192.168.4.1</code>. It stays on in the background after you leave the menu.</li>
+<li><strong>Companion hotspot</strong> starts an AP-only hotspot at <code>192.168.4.1</code> using
+  <code>/Conf/hotspot.cnf</code> (default <code>PicoPad</code> / <code>picodeck</code>, channel 3). It stays on
+  in the background after you leave the menu.</li>
 <li>While WiFi is running, <code>http://192.168.4.1/</code> serves a small status page and
   <code>/ws</code> provides a WebSocket status feed.</li>
 </ul>
@@ -316,15 +320,15 @@ the companion theme list and used by the theme store.</p>
 <p>The store at <a href="https://pico.msuii.dev">https://pico.msuii.dev</a> accepts uploads from registered
 developers. Registration needs a token from a PicoPad, so accounts are tied to
 a device.</p>
-<h3 id="enable-developer-mode">Enable developer mode<a class="headerlink" href="#enable-developer-mode" title="Permanent link"></a></h3>
+<h3 id="enable-credential-manager">Enable Credential manager<a class="headerlink" href="#enable-credential-manager" title="Permanent link"></a></h3>
 <ol>
-<li>Open <strong>FUN → Calculator</strong>.</li>
-<li>Type <code>789789</code> with the keypad.</li>
-<li>A hidden <strong>DEVELOPER MODE</strong> screen opens. Press <strong>A</strong> to turn it on.</li>
-<li>That writes an empty <code>/Conf/dev.txt</code> on the SD card. Press <strong>X</strong> to leave.</li>
+<li>Open <strong>FUN → Calculator</strong> and type the credential manager code from the
+   README's <strong>Hidden calculator codes</strong> section.</li>
+<li>The code toggles <code>/Conf/credman.txt</code> directly and shows a short ON/OFF
+   message.</li>
+<li>While <code>credman.txt</code> exists, <strong>SETTINGS</strong> shows an extra entry:
+   <strong>Credential manager</strong>.</li>
 </ol>
-<p>While <code>dev.txt</code> exists, <strong>SETTINGS</strong> shows an extra entry:
-<strong>Credential manager</strong>.</p>
 <h3 id="generate-a-token">Generate a token<a class="headerlink" href="#generate-a-token" title="Permanent link"></a></h3>
 <ol>
 <li><strong>SETTINGS → Credential manager</strong>.</li>
@@ -348,15 +352,30 @@ a device.</p>
    device's <strong>App Store → From internet</strong> and in
    <strong>Themes → Install from internet</strong>.</li>
 </ol>
-<p>To hide developer mode again, run the calculator code and press <strong>A</strong> to turn
-it off. The Credential manager disappears from SETTINGS; the token file stays
-on the card until you replace it.</p>
+<p>To hide it again, run the same calculator code; the Credential manager
+disappears from SETTINGS and the token file stays on the card until you
+replace it.</p>
 <blockquote>
-<p>Developer mode is a speed bump, not a security boundary. Anyone who can read
-the SD card can read the token, and the calculator code is in the source.
-The server enforces one account per token and reviews every package before
-it is published.</p>
+<p>The visibility toggle is a speed bump, not a security boundary. Anyone who
+can read the SD card can read the token, and the calculator code is in the
+source. The server enforces one account per token and reviews every package
+before it is published.</p>
 </blockquote>
+<h3 id="file-manager-settings-and-logs">File Manager, settings and logs<a class="headerlink" href="#file-manager-settings-and-logs" title="Permanent link"></a></h3>
+<ul>
+<li>The built-in SD File Manager hides <code>/Conf</code> and blocks changes inside it by
+  default. The settings editor can allow <code>/Conf</code> access again.</li>
+<li>The settings editor holds backlight, log mode, <code>/Conf</code> access and the
+  storefront URL (default <code>http://pico.msuii.dev</code>). The URL is mirrored to
+  <code>/Conf/store.cnf</code> for the Docs app; self-hosters can point it at their own
+  HTTP storefront.</li>
+<li>Log mode writes a RAM log and appends pending lines to <code>/log.log</code> whenever
+  the SD card is mounted. If the card is removed, logging continues in RAM.</li>
+<li>The <strong>Docs</strong> app (<code>APPS → App Store → From internet</code> or the <code>.pap</code> built
+  from <code>apps_sdk/examples/docs</code>) is a pager for PicoDeck tutorials. It
+  downloads a self-extracting docs pack from <code>&lt;storefront&gt;/assets/docs/</code> into
+  its <code>pubdata</code> folder and keeps a <strong>Developer codes</strong> page at the bottom.</li>
+</ul>
 <h2 id="companion-app">Companion app<a class="headerlink" href="#companion-app" title="Permanent link"></a></h2>
 <p>The desktop and Android companion can:</p>
 <ul>
@@ -497,9 +516,10 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 </ul>
 </li>
 <li><a href="#developer-accounts">Developer accounts</a><ul>
-<li><a href="#enable-developer-mode">Enable developer mode</a></li>
+<li><a href="#enable-credential-manager">Enable Credential manager</a></li>
 <li><a href="#generate-a-token">Generate a token</a></li>
 <li><a href="#register-and-upload">Register and upload</a></li>
+<li><a href="#file-manager-settings-and-logs">File Manager, settings and logs</a></li>
 </ul>
 </li>
 <li><a href="#companion-app">Companion app</a></li>

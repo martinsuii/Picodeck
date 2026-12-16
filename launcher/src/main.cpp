@@ -12,6 +12,7 @@
 #include "menu.h"
 #include "settings.h"
 #include "native_wifi.h"
+#include "log.h"
 
 // Version tag embedded in the image so "Update from SD" can read the version
 // from a staged update without relying on long filenames.
@@ -28,6 +29,7 @@ int main()
 
     // Apply the persisted backlight.
     SettingsLoad();
+    LogInit();
     DispBacklight(SettingsBacklight());
 
     MenuRun();

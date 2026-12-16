@@ -50,8 +50,11 @@ and the built-in tools still work, but games, themes and apps need the card.
 /Arcade/               MakeCode Arcade .uf2 games
 /Backups/              game/flash backups
 /Conf/                 updates and configuration
-/Conf/dev.txt          developer mode marker (empty, hidden)
+/Conf/credman.txt      credential manager visibility marker (hidden)
 /Conf/cred.txt         developer registration token (hidden)
+/Conf/hotspot.cnf      hotspot SSID, password and channel (optional)
+/Conf/store.cnf        storefront base URL for self-hosters (optional)
+/log.log               log mode output (appended when SD is mounted)
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
@@ -134,8 +137,9 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 - **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
   address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.
-- **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
-  `192.168.4.1`. It stays on in the background after you leave the menu.
+- **Companion hotspot** starts an AP-only hotspot at `192.168.4.1` using
+  `/Conf/hotspot.cnf` (default `PicoPad` / `picodeck`, channel 3). It stays on
+  in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
   `/ws` provides a WebSocket status feed.
 
@@ -291,15 +295,14 @@ The store at <https://pico.msuii.dev> accepts uploads from registered
 developers. Registration needs a token from a PicoPad, so accounts are tied to
 a device.
 
-### Enable developer mode
+### Enable Credential manager
 
-1. Open **FUN → Calculator**.
-2. Type `789789` with the keypad.
-3. A hidden **DEVELOPER MODE** screen opens. Press **A** to turn it on.
-4. That writes an empty `/Conf/dev.txt` on the SD card. Press **X** to leave.
-
-While `dev.txt` exists, **SETTINGS** shows an extra entry:
-**Credential manager**.
+1. Open **FUN → Calculator** and type the credential manager code from the
+   README's **Hidden calculator codes** section.
+2. The code toggles `/Conf/credman.txt` directly and shows a short ON/OFF
+   message.
+3. While `credman.txt` exists, **SETTINGS** shows an extra entry:
+   **Credential manager**.
 
 ### Generate a token
 
@@ -324,14 +327,29 @@ While `dev.txt` exists, **SETTINGS** shows an extra entry:
    device's **App Store → From internet** and in
    **Themes → Install from internet**.
 
-To hide developer mode again, run the calculator code and press **A** to turn
-it off. The Credential manager disappears from SETTINGS; the token file stays
-on the card until you replace it.
+To hide it again, run the same calculator code; the Credential manager
+disappears from SETTINGS and the token file stays on the card until you
+replace it.
 
-> Developer mode is a speed bump, not a security boundary. Anyone who can read
-> the SD card can read the token, and the calculator code is in the source.
-> The server enforces one account per token and reviews every package before
-> it is published.
+> The visibility toggle is a speed bump, not a security boundary. Anyone who
+> can read the SD card can read the token, and the calculator code is in the
+> source. The server enforces one account per token and reviews every package
+> before it is published.
+
+### File Manager, settings and logs
+
+- The built-in SD File Manager hides `/Conf` and blocks changes inside it by
+  default. The settings editor can allow `/Conf` access again.
+- The settings editor holds backlight, log mode, `/Conf` access and the
+  storefront URL (default `http://pico.msuii.dev`). The URL is mirrored to
+  `/Conf/store.cnf` for the Docs app; self-hosters can point it at their own
+  HTTP storefront.
+- Log mode writes a RAM log and appends pending lines to `/log.log` whenever
+  the SD card is mounted. If the card is removed, logging continues in RAM.
+- The **Docs** app (`APPS → App Store → From internet` or the `.pap` built
+  from `apps_sdk/examples/docs`) is a pager for PicoDeck tutorials. It
+  downloads a self-extracting docs pack from `<storefront>/assets/docs/` into
+  its `pubdata` folder and keeps a **Developer codes** page at the bottom.
 
 ## Companion app
 

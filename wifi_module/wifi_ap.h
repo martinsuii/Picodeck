@@ -11,7 +11,7 @@
 
 // Returns true when the AP came up. ssid is 1..32 chars, pass is empty or
 // 8..63 chars.
-bool wifi_ap_start(const char *ssid, const char *pass);
+bool wifi_ap_start(const char *ssid, const char *pass, uint8_t channel);
 void wifi_ap_stop(void);
 
 bool        wifi_ap_active(void);

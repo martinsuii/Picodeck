@@ -11,6 +11,7 @@
 
 #include "../include.h"
 #include "crashlog.h"
+#include "log.h"
 
 #define BSOD_BG   RGBTO16(96, 0, 0)
 #define BSOD_HDR  RGBTO16(48, 0, 0)
@@ -74,6 +75,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     char url[112];
     Bool have_url = CrashQrLauncherUrl(f, url, sizeof(url));
 
+    LogEvent("CRASH", "launcher");
     BsodHeader("LAUNCHER CRASH");
     BsodRow(24, "Launcher crashed.", COL_WHITE, BSOD_BG);
     BsodRow(40, "Settings are safe.", BSOD_DIM, BSOD_BG);

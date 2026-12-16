@@ -942,7 +942,7 @@ int wifi_web_host_start(const char *ssid, const char *pass)
     // launcher so stopping the game does not kill its link.
     bool started_ap = false;
     if (!wifi_ap_active()) {
-        if (!ssid || !ssid[0] || !wifi_ap_start(ssid, pass)) {
+        if (!ssid || !ssid[0] || !wifi_ap_start(ssid, pass, 0)) {
             sh->host_state = 3;
             __dmb();
             return -3;

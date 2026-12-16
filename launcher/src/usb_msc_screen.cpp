@@ -193,7 +193,7 @@ static void DrawWaiting(int blink)
 {
     DrawHeader();
     DrawText("Connect PicoPad to PC.",       20, 90,  COL_LTGRAY);
-    DrawText("SD card will appear as drive", 20, 110, COL_LTGRAY);
+    DrawText("SD is a drive", 20, 110, COL_LTGRAY);
     DrawText("'PicoPad SD'.",                20, 125, COL_LTGRAY);
 
     if (blink & 1) DrawText("Waiting for host...", 20, 170, COL_WHITE);
@@ -214,7 +214,7 @@ static void DrawActive(u32 sectors)
     strcat(buf, " MB");
     DrawText(buf, 20, 115, COL_LTGRAY);
     DrawText("Use PC to copy files.",      20, 145, COL_WHITE);
-    DrawText("Eject from PC before exit.", 20, 165, COL_LTGRAY);
+    DrawText("Eject PC before exit.", 20, 165, COL_LTGRAY);
     DrawText("Display may freeze during",  20, 185, COL_GRAY);
     DrawText("transfer — that's normal.",  20, 200, COL_GRAY);
     DrawText("X: exit (after eject)", 20, 220, COL_GRAY);
@@ -224,10 +224,10 @@ static void DrawActive(u32 sectors)
 void UsbMscScreenRun(void)
 {
     DrawHeader();
-    DrawText("Expose the SD card to a PC?", 20, 86, COL_WHITE);
+    DrawText("Expose SD card to PC?", 20, 86, COL_WHITE);
     DrawText("The PC will see a drive", 20, 108, COL_LTGRAY);
     DrawText("named 'PicoPad SD'.", 20, 124, COL_LTGRAY);
-    DrawText("Eject from the PC before exit.", 20, 150, COL_YELLOW);
+    DrawText("Eject PC before exit.", 20, 150, COL_YELLOW);
     DrawText("A: mount   X: cancel", 20, 220, COL_GRAY);
     DispUpdate();
     while (1) {
@@ -242,7 +242,7 @@ void UsbMscScreenRun(void)
     // has done a full SD enumeration including capacity. Then we unmount
     // (= MSC layer wants raw sector access, not FAT).
     DrawHeader();
-    DrawText("Initializing SD card...", 20, 90, COL_LTGRAY);
+    DrawText("Initializing SD...", 20, 90, COL_LTGRAY);
     DispUpdate();
 
     // Plausibility bounds for capacity (= sanity-check CSD parse).
@@ -273,8 +273,8 @@ void UsbMscScreenRun(void)
         if (!SdWriteTest()) {
             DrawClear();
             DrawText2("SD write failed", 50, 70, COL_RED);
-            DrawText("The card is full, write-protected,", 20, 120, COL_LTGRAY);
-            DrawText("or its filesystem is damaged.", 20, 140, COL_LTGRAY);
+            DrawText("Card full/write-protected,", 20, 120, COL_LTGRAY);
+            DrawText("or filesystem damaged.", 20, 140, COL_LTGRAY);
             char buf[48];
             strcpy(buf, "Free: ");
             char num[16];
@@ -282,9 +282,9 @@ void UsbMscScreenRun(void)
             strcat(buf, num);
             strcat(buf, " KB");
             DrawText(buf, 20, 170, COL_WHITE);
-            DrawText("Free space or prepare the card", 20, 190, COL_GRAY);
-            DrawText("from the companion, then retry.", 20, 205, COL_GRAY);
-            DrawText("Press X to return", 20, 225, COL_GRAY);
+            DrawText("Free space/prepare card", 20, 190, COL_GRAY);
+            DrawText("via companion, retry.", 20, 205, COL_GRAY);
+            DrawText("X: back", 20, 225, COL_GRAY);
             DispUpdate();
             while (KeyGet() != KEY_X) WaitMs(50);
             goto exit_msc;
@@ -297,14 +297,14 @@ void UsbMscScreenRun(void)
     if (SDType == SD_NONE || g_sd_block_count == 0) {
         DrawClear();
         DrawText2("SD card not ready", (WIDTH - 17*16)/2, 80, COL_RED);
-        DrawText("Insert card or check contacts.", 20, 130, COL_LTGRAY);
+        DrawText("Insert SD, check slot.", 20, 130, COL_LTGRAY);
         char buf[40];
         strcpy(buf, "SDType=");
         char num[8]; DecNum(num, SDType, 0); strcat(buf, num);
         strcat(buf, " size=");
         DecNum(num, g_sd_block_count, 0); strcat(buf, num);
         DrawText(buf, 20, 150, COL_GRAY);
-        DrawText("Press X to return", 20, 215, COL_GRAY);
+        DrawText("X: back", 20, 215, COL_GRAY);
         DispUpdate();
         while (KeyGet() != KEY_X) WaitMs(50);
         goto exit_msc;

@@ -8,7 +8,7 @@
 
 #include "../include.h"
 #include "calculator.h"
-#include "dev_menu.h"
+#include "devtools.h"
 
 #define CALC_COLS 4
 #define CALC_ROWS 5
@@ -117,7 +117,7 @@ static void CalcRender(int row, int col)
         }
     }
 
-    DrawText("D-pad: Move   A: Press   X: Exit", 10, 226, COL_LTGRAY);
+    DrawText("D-pad: Move  A: Press  X: Exit", 10, 226, COL_LTGRAY);
     DispUpdate();
 }
 
@@ -181,13 +181,12 @@ void CalculatorRun(void)
                     g_entry[n + 1] = 0;
                 }
 
-                // Hidden developer menu. Kept out of every list.
-                if (StrComp(g_entry, "789789") == 0)
+                // Hidden calculator codes. Kept out of every list.
+                if (DevCodeRun(g_entry))
                 {
                     g_entry[0] = 0;
                     g_entering = False;
                     CalcRender(row, col);
-                    DevMenuRun();
                 }
             }
             else if (ch == '.')

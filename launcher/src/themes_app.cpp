@@ -17,8 +17,6 @@
 #include "store_net.h"
 
 #define TH_VISIBLE  9
-#define TH_STORE_BASE "http://pico.msuii.dev/assets/themes/"
-#define TH_STORE_INDEX TH_STORE_BASE "index.txt"
 #define TH_MAX_BYTES (64u * 1024u)
 
 static void ThCopy(char* dst, int max, const char* src)
@@ -56,7 +54,7 @@ static void ThMessageEx(const char* title, const char* l1, const char* l2)
               g_theme.menu_title);
     if (l1) DrawText(l1, 20, 100, g_theme.menu_text);
     if (l2) DrawText(l2, 20, 120, g_theme.menu_dim);
-    DrawText("Press X to return", 20, 210, g_theme.menu_dim);
+    DrawText("X: back", 20, 210, g_theme.menu_dim);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -129,21 +127,23 @@ static void ThOnlineRun(char* installed)
 
     if (!NativeWifiLinkUp())
     {
-        ThMessage("WiFi is not connected.",
-                  "Use SETTINGS > WIFI to connect first.");
+        ThMessage("WiFi not connected.",
+                  "Connect in SETTINGS > WIFI.");
         return;
     }
 
     DrawClearCol(g_theme.menu_bg);
     DrawText2("THEME STORE", (WIDTH - 11 * FONTW * 2) / 2, 12, g_theme.menu_title);
-    DrawText("Fetching catalogue...", 20, 100, g_theme.menu_text);
+    DrawText("Fetching list...", 20, 100, g_theme.menu_text);
     DispUpdate();
 
     static StoreItem items[STORE_MAX_ITEMS];
-    int count = StoreFetchIndex(TH_STORE_INDEX, items, STORE_MAX_ITEMS);
+    char idx[128];
+    StoreBuildUrl(idx, sizeof(idx), "/assets/themes/index.txt");
+    int count = StoreFetchIndex(idx, items, STORE_MAX_ITEMS);
     if (count <= 0)
     {
-        ThMessage("Theme store unavailable.", "Check WiFi and try again.");
+        ThMessage("Theme store offline.", "Check WiFi.");
         return;
     }
 
@@ -220,7 +220,7 @@ static void ThOnlineRun(char* installed)
 
             if (it->size == 0 || it->size > TH_MAX_BYTES)
             {
-                ThMessage("That theme is too large.", "64 KB is the limit.");
+                ThMessage("Theme too large.", "64 KB max.");
                 redraw = True;
                 continue;
             }
@@ -239,7 +239,9 @@ static void ThOnlineRun(char* installed)
             strcpy(path, "/themes/");
             strcat(path, name);
 
-            if (StoreDownloadChunks(TH_STORE_BASE, it, path, ThProgress))
+            char base[128];
+            StoreBuildUrl(base, sizeof(base), "/assets/themes/");
+            if (StoreDownloadChunks(base, it, path, ThProgress))
             {
                 ThemeSetActive(name);
                 strcpy(installed, name);
@@ -247,7 +249,7 @@ static void ThOnlineRun(char* installed)
                 return;
             }
 
-            ThMessage("Download failed.", "Check WiFi and try again.");
+            ThMessage("Download failed.", "Check WiFi.");
             redraw = True;
         }
     }
@@ -257,7 +259,7 @@ void ThemesRun(void)
 {
     if (!DiskAutoMount())
     {
-        ThMessage("SD card not found.", "Insert a card and try again.");
+        ThMessage("SD card not found.", "Insert card, retry.");
         return;
     }
 

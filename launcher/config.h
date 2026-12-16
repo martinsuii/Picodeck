@@ -35,6 +35,9 @@
 // static init `const u8* pDrawFont = FONT`) and FONTH; this lets
 // --gc-sections strip the unused FontBold8x16 (= ~4 KB rodata).
 #define FONT                FontBold8x8
+// Launcher links a packed ASCII subset (font_packed.c) instead of the full
+// 2 KB 256-glyph font table.
+#define PICODECK_PACKED_FONT 1
 #define FONTH               8
 
 // Flash layout selector (addresses are defined further down). Needed here so

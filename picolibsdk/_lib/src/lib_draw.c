@@ -31,7 +31,23 @@
 #include "../../_sdk/inc/sdk_float.h"
 #include "../../_sdk/inc/sdk_divider.h"
 
+#ifdef PICODECK_PACKED_FONT
+extern const u8 LauncherFontPacked[95 * 8];
+const u8* pDrawFont = NULL;
+#define DRAW_FONT_STEP 8
+static inline const u8* DrawFontGlyph(u8 ch)
+{
+	if ((ch < 32) || (ch > 126)) ch = '?';
+	return &LauncherFontPacked[(u32)(ch - 32) * 8];
+}
+#else
 const u8* pDrawFont = FONT; // font 8x16
+#define DRAW_FONT_STEP 256
+static inline const u8* DrawFontGlyph(u8 ch)
+{
+	return &pDrawFont[ch];
+}
+#endif
 int DrawFontHeight = FONTH; // font height
 int DrawFontWidth = FONTW; // font width (5 to 8)
 u8 DrawPrintPosNum = TEXTWIDTH; // number of text positions per row (= WIDTH/DrawFontWidth)
@@ -52,7 +68,11 @@ void SelFontUpdate()
 // select font 8x8
 void SelFont8x8()
 {
+#ifdef PICODECK_PACKED_FONT
+	pDrawFont = NULL;
+#else
 	pDrawFont = FontBold8x8;
+#endif
 	DrawFontHeight = 8;
 	DrawFontWidth = 8;
 	SelFontUpdate(); // update size of text screen
@@ -1270,7 +1290,7 @@ void DrawChar(char ch, int x, int y, COLTYPE col)
 	int i, j;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1291,7 +1311,7 @@ void DrawChar(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1316,7 +1336,7 @@ void DrawChar(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1340,7 +1360,7 @@ void DrawCharH(char ch, int x, int y, COLTYPE col)
 	int w = WIDTH;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1361,7 +1381,7 @@ void DrawCharH(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1390,7 +1410,7 @@ void DrawCharH(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1417,7 +1437,7 @@ void DrawCharW(char ch, int x, int y, COLTYPE col)
 	int i, j;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1438,7 +1458,7 @@ void DrawCharW(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1467,7 +1487,7 @@ void DrawCharW(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1495,7 +1515,7 @@ void DrawChar2(char ch, int x, int y, COLTYPE col)
 	int w = WIDTH;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1516,7 +1536,7 @@ void DrawChar2(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1547,7 +1567,7 @@ void DrawChar2(char ch, int x, int y, COLTYPE col)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1577,7 +1597,7 @@ void DrawCharBg(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 	u16 c;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1598,7 +1618,7 @@ void DrawCharBg(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1622,7 +1642,7 @@ void DrawCharBg(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1650,7 +1670,7 @@ void DrawCharBgH(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 	int w = WIDTH;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1671,7 +1691,7 @@ void DrawCharBgH(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1701,7 +1721,7 @@ void DrawCharBgH(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1730,7 +1750,7 @@ void DrawCharBgW(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 	u16 c;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1751,7 +1771,7 @@ void DrawCharBgW(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1779,7 +1799,7 @@ void DrawCharBgW(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1809,7 +1829,7 @@ void DrawCharBg2(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 	int w = WIDTH;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1830,7 +1850,7 @@ void DrawCharBg2(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1862,7 +1882,7 @@ void DrawCharBg2(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;
@@ -1894,7 +1914,7 @@ void DrawCharBg4(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 	int w = WIDTH;
 
 	// prepare pointer to font sample
-	const u8* s = &pDrawFont[(u8)ch];
+	const u8* s = DrawFontGlyph((u8)ch);
 
 // fast mode not with 4-bits per pixel
 #if COLBITS != 4
@@ -1915,7 +1935,7 @@ void DrawCharBg4(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			for (j = DrawFontWidth; j > 0; j--)
@@ -1959,7 +1979,7 @@ void DrawCharBg4(char ch, int x, int y, COLTYPE col, COLTYPE bgcol)
 		{
 			// get one font sample
 			ch = *s;
-			s += 256;
+			s += DRAW_FONT_STEP;
 
 			// loop through pixels of one character line
 			x = x0;

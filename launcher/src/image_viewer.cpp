@@ -28,7 +28,7 @@ static void IvMessage(const char* l1, const char* l2)
     DrawText2("Image viewer", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("Press X to return", 20, 220, COL_GRAY);
+    DrawText("X: back", 20, 220, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -110,7 +110,7 @@ void ImageViewerRun(void)
 {
     if (!DiskAutoMount())
     {
-        IvMessage("SD card not found", "Insert a card and try again");
+        IvMessage("SD not found", "Insert card and retry");
         return;
     }
 
@@ -120,7 +120,7 @@ void ImageViewerRun(void)
 
     if (!IvShow(path))
     {
-        IvMessage("Cannot display image",
-                  "24/32-bit BMP, max 1024 px wide");
+        IvMessage("Can't display image",
+                  "BMP 24/32, max 1024px");
     }
 }

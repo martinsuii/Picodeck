@@ -1140,8 +1140,29 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         char ssid[33];
         memcpy(ssid, arg, sl);
         ssid[sl] = 0;
-        const char *pass = bar ? bar + 1 : "";
-        if (!wifi_ap_start(ssid, pass)) {
+        const char *pstr = bar ? bar + 1 : "";
+        const char *cbar = strchr(pstr, '|');
+        int channel = 0;
+        char pass[64];
+        size_t plen = cbar ? (size_t)(cbar - pstr) : strlen(pstr);
+        if (plen > sizeof(pass) - 1) {
+            reply(pcb, "ERR pass");
+            return;
+        }
+        if (cbar) {
+            const char *cp = cbar + 1;
+            if (!*cp) { reply(pcb, "ERR channel"); return; }
+            while (*cp) {
+                if (*cp < '0' || *cp > '9') { reply(pcb, "ERR channel"); return; }
+                channel = channel * 10 + (*cp - '0');
+                if (channel > 13) { reply(pcb, "ERR channel"); return; }
+                cp++;
+            }
+            if (channel < 1) { reply(pcb, "ERR channel"); return; }
+        }
+        memcpy(pass, pstr, plen);
+        pass[plen] = 0;
+        if (!wifi_ap_start(ssid, pass, (uint8_t)channel)) {
             reply(pcb, "ERR start");
             return;
         }
@@ -1813,6 +1834,7 @@ void wifi_module_start(void)
 
     sh->stage = 7;              // both done; about to report ready
     sh->net_features = WIFI_NET_FEATURE_SOCKETS;
+    sh->ap_features = WIFI_AP_FEATURE_CHANNEL;
     sh->ready = 1;
     __dmb();
     status_publish();

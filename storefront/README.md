@@ -173,3 +173,17 @@ live in SQLite, so restarting the service does not reset a lockout.
 - Passwords are scrypt with a per-user salt.
 - `PICO_TRUST_PROXY=1` makes the app read `X-Forwarded-For`; only enable it
   behind nginx.
+
+## Docs pack assets
+
+The PicoDeck **Docs** app downloads its self-extracting tutorial pack from
+`http://pico.msuii.dev/assets/docs/index.txt`. Generate that folder from the
+repository docs and copy it next to the app/theme assets:
+
+```bash
+python3 docs_src/pack_docs.py --out /srv/pico/assets/docs
+```
+
+The generated folder contains `index.txt`, `docs.pak` and the 3 KB
+`docs.pak.NNN` chunks the launcher/app fetches. The pack includes a
+**Developer codes** page as its last entry.

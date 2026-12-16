@@ -21,7 +21,6 @@
 
 static char g_ted[TED_MAX_LINES][TED_LINE_LEN];
 static int  g_ted_count;
-static char g_ted_raw[8192];
 
 static void TedLoad(const char* path)
 {
@@ -30,29 +29,42 @@ static void TedLoad(const char* path)
     sFile f;
     FileInit(&f);
     if (!FileOpen(&f, path)) return;
-    u32 n = FileRead(&f, g_ted_raw, sizeof(g_ted_raw) - 1);
+
+    int col = 0;
+    g_ted[0][0] = 0;
+    char buf[128];
+    for (;;)
+    {
+        u32 n = FileRead(&f, buf, sizeof(buf));
+        if (n == 0) break;
+        for (u32 i = 0; i < n; i++)
+        {
+            char ch = buf[i];
+            if (ch == '\r') continue;
+            if (ch == '\n')
+            {
+                if (g_ted_count < TED_MAX_LINES - 1)
+                {
+                    g_ted_count++;
+                    g_ted[g_ted_count][0] = 0;
+                    col = 0;
+                }
+                else
+                {
+                    col = 0;
+                }
+                continue;
+            }
+            if (col < TED_LINE_LEN - 1)
+            {
+                g_ted[g_ted_count][col++] = ch;
+                g_ted[g_ted_count][col] = 0;
+            }
+        }
+    }
     FileClose(&f);
-    g_ted_raw[n] = 0;
-
-    char* p = g_ted_raw;
-    while (g_ted_count < TED_MAX_LINES)
-    {
-        if (*p == 0) break;
-        char* line = p;
-        while (*p && *p != '\n') p++;
-        int len = (int)(p - line);
-        if (len > TED_LINE_LEN - 1) len = TED_LINE_LEN - 1;
-        memcpy(g_ted[g_ted_count], line, len);
-        g_ted[g_ted_count][len] = 0;
-        g_ted_count++;
-        if (*p == '\n') { p++; if (*p == 0) break; }
-    }
-
-    if (g_ted_count == 0)
-    {
-        g_ted[0][0] = 0;
-        g_ted_count = 1;
-    }
+    g_ted_count++;
+    if (g_ted_count > TED_MAX_LINES) g_ted_count = TED_MAX_LINES;
 }
 
 static Bool TedSave(const char* path)
@@ -92,7 +104,7 @@ static void TedRender(const char* name, int top, int sel)
     strcpy(b, ""); DecNum(num, sel + 1, 0); strcat(b, num);
     strcat(b, "/"); DecNum(num, g_ted_count, 0); strcat(b, num);
     DrawText(b, 6, 226, COL_LTGRAY);
-    DrawText("A:Edit Y:New  X:Save+Exit", WIDTH - 25 * FONTW - 6, 226,
+    DrawText("A:Edit Y:New X:Save+Exit", WIDTH - 25 * FONTW - 6, 226,
              COL_LTGRAY);
     DispUpdate();
 }
@@ -152,7 +164,7 @@ void TextEditorRun(const char* name, const char* path)
 
         case KEY_X:
         {
-            DrawTextBg("Save? A:Yes  X:No", 6, 226, COL_YELLOW, COL_BLACK);
+            DrawTextBg("Save? A:Yes X:No", 6, 226, COL_YELLOW, COL_BLACK);
             DispUpdate();
             while (1)
             {

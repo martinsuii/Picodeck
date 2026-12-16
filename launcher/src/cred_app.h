@@ -3,7 +3,7 @@
 //                  PicoDeck — credential manager
 //
 //   Generates the one-time token used to register a developer account at
-//   pico.msuii.dev. Only reachable while /Conf/dev.txt exists.
+//   pico.msuii.dev. Only reachable while /Conf/credman.txt exists .
 //
 //   The token is 32 hex digits (an 8-byte random nonce plus a keyed
 //   HMAC-SHA256 tag), shown in four groups and as a QR that opens the
@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-// Settings > Credential manager (only listed when developer mode is on).
+// Settings > Credential manager (shown while /Conf/credman.txt exists).
 void CredentialRun(void);
 
 #ifdef __cplusplus

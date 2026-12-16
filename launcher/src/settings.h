@@ -19,11 +19,20 @@ extern "C" {
 #define SETTINGS_FLASH_ADDR   LAUNCHER_STATE_ADDR
 #define SETTINGS_SECTOR_SIZE  4096u
 #define SETTINGS_MAGIC        0x53455431u   // "SET1"
+#define SETTINGS_VERSION      2u
+
+#define SETTINGS_FLAG_LOG        0x01u
+#define SETTINGS_FLAG_ALLOW_CONF 0x02u
+
+#define STORE_BASE_MAX     64
+#define STORE_BASE_DEFAULT "http://pico.msuii.dev"
 
 typedef struct {
     u32 magic;
-    u8  backlight;   // 0..255
-    u8  _pad[3];
+    u8  backlight;              // 0..255
+    u8  version;                // SETTINGS_VERSION; 0 = legacy
+    u8  flags;                  // SETTINGS_FLAG_*
+    u8  _pad;
 } Settings;
 
 // Load settings from flash (or defaults), apply nothing by itself.
@@ -31,10 +40,24 @@ void SettingsLoad(void);
 // Save settings to flash.
 void SettingsSave(void);
 
-u8  SettingsBacklight(void);
+u8   SettingsBacklight(void);
 void SettingsSetBacklight(u8 v);
 
-// Settings → Backlight screen (up/down adjust, A save, X back).
+Bool SettingsLogEnabled(void);
+void SettingsSetLogEnabled(Bool on);
+
+Bool SettingsAllowConfAccess(void);
+void SettingsSetAllowConfAccess(Bool on);
+
+const char* SettingsStoreBase(void);
+Bool SettingsStoreBaseValid(const char* s);
+Bool SettingsSetStoreBase(const char* s);
+
+// Update internal settings fields and save once.
+void SettingsSaveAll(u8 backlight, Bool log_on, Bool allow_conf);
+void SettingsResetDefaults(void);
+
+// Settings → Backlight screen.
 void BacklightRun(void);
 
 #ifdef __cplusplus

@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [hello, nettest, wifiscan, esp32ctl]
+        app: [hello, nettest, wifiscan, esp32ctl, docs]
     steps:
       - uses: actions/checkout@v4
 

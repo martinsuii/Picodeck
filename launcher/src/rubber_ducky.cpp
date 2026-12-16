@@ -616,7 +616,7 @@ static void DuckyMessage(const char* title, const char* l1, const char* l2)
               COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("Press X to return", 20, 210, COL_GRAY);
+    DrawText("X: back", 20, 210, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -627,14 +627,14 @@ void RubberDuckyRun(void)
     if (!DiskAutoMount())
     {
         DuckyMessage("Rubber Ducky", "SD card not found",
-                     "Insert SD card and try again");
+                     "Insert SD card, retry");
         return;
     }
 
     if (!DuckyFolderExists("/payloads"))
     {
-        DuckyMessage("Rubber Ducky", "No /payloads folder on SD card",
-                     "Create it and add .txt payloads");
+        DuckyMessage("Rubber Ducky", "No /payloads on SD",
+                     "Add .txt payloads");
         return;
     }
 
@@ -647,7 +647,7 @@ void RubberDuckyRun(void)
     if (len == 0)
     {
         DuckyMessage("Rubber Ducky", "Could not read payload",
-                     "File is empty or unreadable");
+                     "Empty/bad file");
         return;
     }
 
@@ -666,8 +666,8 @@ void RubberDuckyRun(void)
     const char* fname = path;
     for (const char* q = path; *q; q++) if (*q == '/') fname = q + 1;
     DrawText(fname, 20, 96, COL_WHITE);
-    DrawText("Connect PicoPad to target PC.", 20, 130, COL_LTGRAY);
-    DrawText("Press X to cancel", 20, 210, COL_GRAY);
+    DrawText("Connect to target PC.", 20, 130, COL_LTGRAY);
+    DrawText("X:cancel", 20, 210, COL_GRAY);
     DispUpdate();
 
     {
@@ -683,7 +683,7 @@ void RubberDuckyRun(void)
     }
 
     // Let the host finish binding the HID driver before typing.
-    DrawTextBg("Connected! Sending payload...     ", 20, 155,
+    DrawTextBg("Sending...     ", 20, 155,
                COL_GREEN, COL_BLACK);
     DispUpdate();
     WaitMs(800);
@@ -695,7 +695,7 @@ void RubberDuckyRun(void)
 
     if (!ok)
         DuckyMessage("Rubber Ducky", "Payload aborted",
-                     "Host disconnected or send failed");
+                     "Host lost or send failed");
     else
         DuckyMessage("Rubber Ducky", "Payload sent!", "Done.");
 

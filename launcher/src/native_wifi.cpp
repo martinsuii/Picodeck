@@ -13,6 +13,7 @@
 
 #include "../include.h"
 #include "native_wifi.h"
+#include "hotspot_cfg.h"
 #include "../../wifi_module/wifi_shared.h"
 
 static const wifi_hdr_t* g_hdr = NULL;
@@ -113,6 +114,7 @@ Bool NativeWifiStart(void)
     g_sh->ap_clients = 0;
     g_sh->ap_ip[0] = 0;
     g_sh->ap_ssid[0] = 0;
+    g_sh->ap_features = 0;
     g_sh->cred_seq = 0;
     g_sh->cred_ack = 0;
     g_sh->cred_ssid[0] = 0;
@@ -234,19 +236,32 @@ const char* NativeWifiHotspotIp(void)
     return ip;
 }
 
-Bool NativeWifiHotspotStart(const char* ssid, const char* pass)
+Bool NativeWifiHotspotChannelSupported(void)
+{
+    return NativeWifiReady() && g_sh && (g_sh->ap_features & WIFI_AP_FEATURE_CHANNEL);
+}
+
+Bool NativeWifiHotspotStart(const char* ssid, const char* pass, u8 channel)
 {
     if (!NativeWifiReady() || !ssid || !ssid[0]) return False;
     if (StrLen(ssid) > 32) return False;
     if (pass && pass[0] && (StrLen(pass) < 8 || StrLen(pass) > 63)) return False;
+    if (channel < 1 || channel > 13) channel = HOTSPOT_DEFAULT_CHANNEL;
 
     char line[WIFI_LINE_MAX];
     strcpy(line, "HOTSPOT START ");
     int at = (int)StrLen(line);
-    for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 2; i++) line[at++] = ssid[i];
+    for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 8; i++) line[at++] = ssid[i];
     line[at++] = '|';
     if (pass)
-        for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = pass[i];
+        for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 8; i++) line[at++] = pass[i];
+    if (g_sh->ap_features & WIFI_AP_FEATURE_CHANNEL)
+    {
+        char num[4];
+        DecNum(num, channel, 0);
+        line[at++] = '|';
+        for (int i = 0; num[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = num[i];
+    }
     line[at] = 0;
     NativeWifiSend(line);
     return True;
@@ -504,20 +519,20 @@ static int WifiParseStore(const char* buf, WifiSavedNet* out, int max)
 
         if (line[0] && line[0] != '#' && line[0] != ';')
         {
-            if (strncmp(line, "ssid=", 5) == 0)
+            if (StrNComp(line, "ssid=", 5) == 0)
             {
-                strncpy(ssid, line + 5, sizeof(ssid) - 1);
+                StrCopyN(ssid, line + 5, sizeof(ssid) - 1);
                 ssid[sizeof(ssid) - 1] = 0;
                 pass[0] = 0;
                 have_ssid = True;
             }
-            else if (strncmp(line, "pass=", 5) == 0 && have_ssid)
+            else if (StrNComp(line, "pass=", 5) == 0 && have_ssid)
             {
-                strncpy(pass, line + 5, sizeof(pass) - 1);
+                StrCopyN(pass, line + 5, sizeof(pass) - 1);
                 pass[sizeof(pass) - 1] = 0;
-                strncpy(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
+                StrCopyN(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
                 out[count].ssid[sizeof(out[count].ssid) - 1] = 0;
-                strncpy(out[count].pass, pass, sizeof(out[count].pass) - 1);
+                StrCopyN(out[count].pass, pass, sizeof(out[count].pass) - 1);
                 out[count].pass[sizeof(out[count].pass) - 1] = 0;
                 count++;
                 have_ssid = False;
@@ -531,7 +546,7 @@ static int WifiParseStore(const char* buf, WifiSavedNet* out, int max)
     // An open network may end at "ssid=" with no pass line at all.
     if (have_ssid && count < max)
     {
-        strncpy(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
+        StrCopyN(out[count].ssid, ssid, sizeof(out[count].ssid) - 1);
         out[count].ssid[sizeof(out[count].ssid) - 1] = 0;
         out[count].pass[0] = 0;
         count++;
@@ -585,9 +600,9 @@ static void WifiImportLegacy(WifiSavedNet* nets, int* count, int max)
 
     if (WifiLoadCreds(ssid, sizeof(ssid), pass, sizeof(pass)) && ssid[0])
     {
-        strncpy(nets[*count].ssid, ssid, sizeof(nets[*count].ssid) - 1);
+        StrCopyN(nets[*count].ssid, ssid, sizeof(nets[*count].ssid) - 1);
         nets[*count].ssid[sizeof(nets[*count].ssid) - 1] = 0;
-        strncpy(nets[*count].pass, pass, sizeof(nets[*count].pass) - 1);
+        StrCopyN(nets[*count].pass, pass, sizeof(nets[*count].pass) - 1);
         nets[*count].pass[sizeof(nets[*count].pass) - 1] = 0;
         (*count)++;
     }
@@ -632,8 +647,8 @@ Bool WifiRememberNetwork(const char* ssid, const char* pass)
 
     // Copy first: callers may pass pointers into g_nets.
     char s[33], p[65];
-    strncpy(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
-    strncpy(p, pass ? pass : "", sizeof(p) - 1); p[sizeof(p) - 1] = 0;
+    StrCopyN(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
+    StrCopyN(p, pass ? pass : "", sizeof(p) - 1); p[sizeof(p) - 1] = 0;
 
     WifiSavedNet* nets = g_nets;
     int count = WifiLoadNetworks(nets, WIFI_MAX_SAVED);
@@ -642,7 +657,7 @@ Bool WifiRememberNetwork(const char* ssid, const char* pass)
     int w = 0;
     for (int i = 0; i < count; i++)
     {
-        if (!strcmp(nets[i].ssid, s)) continue;
+        if (!StrComp(nets[i].ssid, s)) continue;
         if (w != i) nets[w] = nets[i];
         w++;
     }
@@ -667,12 +682,12 @@ Bool WifiForgetNetwork(const char* ssid)
 {
     if (!ssid || !ssid[0]) return False;
     char s[33];
-    strncpy(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
+    StrCopyN(s, ssid, sizeof(s) - 1); s[sizeof(s) - 1] = 0;
     int count = WifiLoadNetworks(g_nets, WIFI_MAX_SAVED);
     int w = 0;
     for (int i = 0; i < count; i++)
     {
-        if (!strcmp(g_nets[i].ssid, s)) continue;
+        if (!StrComp(g_nets[i].ssid, s)) continue;
         if (w != i) g_nets[w] = g_nets[i];
         w++;
     }
@@ -775,7 +790,7 @@ int NativeWifiScan(NativeWifiNet* out, int max, u32 timeout_ms)
             if (n > max) n = max;
             for (int i = 0; i < n; i++)
             {
-                strncpy(out[i].ssid, (const char*)g_sh->scan_ssid[i], sizeof(out[i].ssid) - 1);
+                StrCopyN(out[i].ssid, (const char*)g_sh->scan_ssid[i], sizeof(out[i].ssid) - 1);
                 out[i].ssid[sizeof(out[i].ssid) - 1] = 0;
                 out[i].rssi = (int)g_sh->scan_rssi[i];
             }
@@ -790,7 +805,7 @@ static void SendConnect(const char* ssid, const char* pass)
 {
     char line[WIFI_LINE_MAX];
     strcpy(line, "WIFI CONNECT ");
-    int at = (int)strlen(line);
+    int at = (int)StrLen(line);
     for (int i = 0; ssid[i] && at < WIFI_LINE_MAX - 2; i++) line[at++] = ssid[i];
     line[at++] = '|';
     for (int i = 0; pass[i] && at < WIFI_LINE_MAX - 1; i++) line[at++] = pass[i];

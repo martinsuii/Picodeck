@@ -319,7 +319,7 @@ static void CredShowToken(const char* token)
     DrawText("PICO-DEV-", (WIDTH - 9 * FONTW) / 2, y0, g_theme.menu_dim);
     DrawText(body, (WIDTH - 16 * FONTW) / 2, y0 + 12, g_theme.ok_color);
     DrawText(body + 16, (WIDTH - 16 * FONTW) / 2, y0 + 24, g_theme.ok_color);
-    DrawText("Scan, or type the token in.", 16, y0 + 42, g_theme.menu_dim);
+    DrawText("Scan/type token in.", 16, y0 + 42, g_theme.menu_dim);
     DrawText("A: new token   X: back", 10, 224, g_theme.menu_dim);
     DispUpdate();
 }
@@ -328,7 +328,7 @@ static void CredNoToken(const char* note)
 {
     CredTitle("CREDENTIAL MANAGER");
     DrawText("No token yet.", 16, 52, g_theme.menu_text);
-    DrawText("A token lets you register a", 16, 80, g_theme.menu_text);
+    DrawText("A token registers a", 16, 80, g_theme.menu_text);
     DrawText("developer account at", 16, 94, g_theme.menu_text);
     DrawText("pico.msuii.dev.", 16, 108, g_theme.menu_text);
     DrawText("Each token works once.", 16, 136, g_theme.menu_dim);
@@ -342,8 +342,8 @@ static Bool CredConfirm(const char* token)
     CredTitle("CREDENTIAL MANAGER");
     DrawText("Replace this token?", 16, 56, g_theme.menu_text);
     DrawText(token, 16, 76, g_theme.menu_dim);
-    DrawText("A registered token cannot be", 16, 104, g_theme.menu_dim);
-    DrawText("used again, even if replaced.", 16, 118, g_theme.menu_dim);
+    DrawText("A registered token", 16, 104, g_theme.menu_dim);
+    DrawText("cannot be reused.", 16, 118, g_theme.menu_dim);
     DrawText("A: replace   X: keep", 10, 224, g_theme.menu_dim);
     DispUpdate();
 
@@ -399,7 +399,7 @@ void CredentialRun(void)
         }
         else
         {
-            note = "Could not write /Conf/cred.txt.";
+            note = "Can't save token.";
         }
     }
 }

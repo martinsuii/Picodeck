@@ -19,6 +19,9 @@
 extern "C" {
 #endif
 
+// Build a full URL from the configured storefront base and an absolute path.
+Bool StoreBuildUrl(char* out, int max, const char* suffix);
+
 #define STORE_MAX_ITEMS  16
 #define STORE_ID_LEN     16
 #define STORE_VER_LEN    12

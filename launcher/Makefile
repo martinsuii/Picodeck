@@ -19,6 +19,7 @@ CSRC +=
 # _sdk/usb_src/TODO/sdk_usb_dev_msc.c with adjusted include paths). The
 # source itself is guarded by LAUNCHER_HAS_USB_MSC / USE_USB_DEV_MSC.
 CSRC += src/sdk_usb_dev_msc.c
+CSRC += src/font_packed.c
 ASRC += src/recovery_stub.S
 
 # C++ source files
@@ -45,7 +46,10 @@ SRC += src/theme.cpp
 SRC += src/text_editor.cpp
 SRC += src/themes_app.cpp
 SRC += src/store_net.cpp
-SRC += src/dev_menu.cpp
+SRC += src/cred_mode.cpp
+SRC += src/devtools.cpp
+SRC += src/hotspot_cfg.cpp
+SRC += src/log.cpp
 SRC += src/cred_app.cpp
 SRC += src/usb_gamepad.cpp
 SRC += src/uf2_inspect.cpp

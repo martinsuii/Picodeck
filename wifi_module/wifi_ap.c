@@ -54,11 +54,13 @@ int wifi_ap_clients(void)
     return n;
 }
 
-bool wifi_ap_start(const char *ssid, const char *pass)
+bool wifi_ap_start(const char *ssid, const char *pass, uint8_t channel)
 {
     if (g_active) return false;
     if (!ssid || !ssid[0] || strlen(ssid) > 32) return false;
     if (pass && pass[0] && (strlen(pass) < 8 || strlen(pass) > 63)) return false;
+    if (channel == 0) channel = 3;
+    if (channel < 1 || channel > 13) return false;
 
     g_state = 1;
     strncpy(g_ssid, ssid, sizeof(g_ssid) - 1);
@@ -67,6 +69,7 @@ bool wifi_ap_start(const char *ssid, const char *pass)
 
     // AP-only: the station interface is torn down first (see file header).
     cyw43_arch_disable_sta_mode();
+    cyw43_wifi_ap_set_channel(&cyw43_state, channel);
     cyw43_arch_enable_ap_mode(g_ssid, (pass && pass[0]) ? pass : NULL,
                               (pass && pass[0]) ? CYW43_AUTH_WPA2_AES_PSK
                                                 : CYW43_AUTH_OPEN);

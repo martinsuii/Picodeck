@@ -78,7 +78,14 @@ Bool AppFsPathWritable(const char* path)
 Bool AppFsPathReadable(const char* path)
 {
     if (BadPath(path)) return False;
-    if (DirPrefix(path, "/conf")) return False;
+    if (DirPrefix(path, "/conf"))
+    {
+        static const char allow[] = "/conf/store.cnf";
+        int i = 0;
+        while (path[i] && allow[i] && Lc(path[i]) == allow[i]) i++;
+        if (allow[i] == 0 && path[i] == 0) return True;
+        return False;
+    }
     if (DirPrefix(path, "/apps")) return AppFsPathWritable(path);
     if (DirPrefix(path, "/wifi.") || DirPrefix(path, "/wifi_")) return False;
     return True;

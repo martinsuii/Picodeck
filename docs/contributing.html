@@ -128,6 +128,10 @@ final image.</p>
 <pre><code class="language-bash">cd apps_sdk
 ./build.sh examples/hello
 python3 pack.py examples/hello
+# Docs app + docs pack for the storefront:
+./build.sh examples/docs
+python3 pack.py examples/docs
+python3 ../docs_src/pack_docs.py --out ../build/docs-assets
 </code></pre>
 <h3 id="companion">Companion<a class="headerlink" href="#companion" title="Permanent link"></a></h3>
 <pre><code class="language-bash">cd companion

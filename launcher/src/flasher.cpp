@@ -15,6 +15,7 @@
 #include "flasher.h"
 #include "uf2_parser.h"
 #include "arcade_patches.h"
+#include "log.h"
 
 extern "C" void GoToAppRam(void);
 extern "C" void RuntimeTerm(void);
@@ -82,7 +83,7 @@ static Bool IsRamRangeOk(u32 addr, u32 size)
 static void DrawProgress(const char* title, u32 done, u32 total)
 {
     DrawClear();
-    int title_x = (WIDTH - (int)strlen(title) * FONTW * 2) / 2;
+    int title_x = (WIDTH - (int)StrLen(title) * FONTW * 2) / 2;
     DrawText2(title, title_x, 30, COL_YELLOW);
 
     int bar_x = 30, bar_y = 110, bar_w = WIDTH - 60, bar_h = 18;
@@ -97,7 +98,7 @@ static void DrawProgress(const char* title, u32 done, u32 total)
     u32 pct = (total > 0) ? (u32)((u64)done * 100 / total) : 0;
     DecNum(pct_buf, pct, 0);
     strcat(pct_buf, "%");
-    int pct_x = (WIDTH - (int)strlen(pct_buf) * FONTW) / 2;
+    int pct_x = (WIDTH - (int)StrLen(pct_buf) * FONTW) / 2;
     DrawText(pct_buf, pct_x, 140, COL_WHITE);
 
     DispUpdate();
@@ -127,7 +128,7 @@ FlashResult FlasherRunRam(const char* path, const Uf2Info* info)
 
     DrawClear();
     DrawText2("Loading to RAM", 50, 60, COL_YELLOW);
-    DrawText("Reading UF2 from SD...", 60, 110, COL_LTGRAY);
+    DrawText("Reading UF2 SD..", 60, 110, COL_LTGRAY);
     DispUpdate();
 
     sFile file;
@@ -258,6 +259,7 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
     if ((u64)0x10000000u + info->total_size_bytes > GAME_ERASE_HI)
         return FLASH_ERR_TOO_BIG;
 
+    LogEvent("FLASH", path);
     // Save the live boot2 before Phase 1 erases sector 0.
     CaptureBoot2();
 
@@ -408,10 +410,10 @@ FlashResult FlasherWriteFlash(const char* path, const Uf2Info* info,
     line("CF2 @ 0x100FF000", opts->apply_cf2,         True);
     line("Swap Y/B buttons", opts->swap_yb,           swap_ok);
     if (opts->apply_st7789_init && !st7789_ok) {
-        DrawText("WARNING: ST7789 sig not matched —", 20, y + 8, COL_YELLOW);
+        DrawText("ST7789 not matched —", 20, y + 8, COL_YELLOW);
         DrawText("display may stay black.", 20, y + 22, COL_YELLOW);
     }
-    DrawText("Restarting in 2s    Hold X to stay",
+    DrawText("Restart 2s (Hold X)",
              (WIDTH - 35*FONTW)/2, 215, COL_LTGRAY);
     DispUpdate();
 
@@ -460,9 +462,9 @@ void FlasherTrashGame(void)
     {
         DrawText("Game: (none / unknown)", 20, 82, COL_GREEN);
     }
-    DrawText("Erase the game/WiFi area?", 20, 110, COL_WHITE);
-    DrawText("Apps and launcher are kept.", 20, 130, COL_LTGRAY);
-    DrawText("This cannot be undone.", 20, 145, COL_LTGRAY);
+    DrawText("Erase game/WiFi area?", 20, 110, COL_WHITE);
+    DrawText("Apps/launcher kept.", 20, 130, COL_LTGRAY);
+    DrawText("Cannot be undone.", 20, 145, COL_LTGRAY);
     DrawText("A: Confirm    X: Cancel", 20, 205, COL_LTGRAY);
     DispUpdate();
 
@@ -555,7 +557,7 @@ static void FlashBackupMessage(const char* l1, const char* l2)
     DrawText2("Flash backup", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("Press X to return", 20, 205, COL_GRAY);
+    DrawText("X: back", 20, 205, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -564,12 +566,12 @@ void FlasherBackupRun(void)
 {
     if (!IsGameValid())
     {
-        FlashBackupMessage("No game flashed.", "There is nothing to back up.");
+        FlashBackupMessage("No game flashed.", "Nothing to back up.");
         return;
     }
     if (!DiskAutoMount())
     {
-        FlashBackupMessage("SD card not found.", "Insert a card and try again.");
+        FlashBackupMessage("SD card not found.", "Insert card, retry.");
         return;
     }
 
@@ -602,7 +604,7 @@ void FlasherBackupRun(void)
     }
     if (idx > 99)
     {
-        FlashBackupMessage("Too many backups.", "Delete some and retry.");
+        FlashBackupMessage("Too many backups.", "Delete some, retry.");
         return;
     }
 
@@ -610,7 +612,7 @@ void FlasherBackupRun(void)
     FileInit(&out);
     if (!FileCreate(&out, path))
     {
-        FlashBackupMessage("Cannot create file:", path);
+        FlashBackupMessage("Can't create file:", path);
         return;
     }
 

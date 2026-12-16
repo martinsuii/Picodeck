@@ -77,6 +77,10 @@ Uses the Pico SDK (`PICO_SDK_PATH`, default `/usr/share/pico-sdk`) and board
 cd apps_sdk
 ./build.sh examples/hello
 python3 pack.py examples/hello
+# Docs app + docs pack for the storefront:
+./build.sh examples/docs
+python3 pack.py examples/docs
+python3 ../docs_src/pack_docs.py --out ../build/docs-assets
 ```
 
 ### Companion
