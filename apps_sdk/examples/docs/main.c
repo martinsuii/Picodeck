@@ -28,11 +28,11 @@ static const char* const g_builtin[] = {
     "Developer codes",
     "",
     "Enter these codes in Calculator:",
-    "[789789]  Credential manager toggle",
-    "[471471]  Hotspot settings",
-    "[108108]  Log mode",
-    "[888222]  Settings editor",
-    "[888999]  Companion console",
+    "(35)789789  Credential manager toggle",
+    "(35)471471  Hotspot settings",
+    "(35)108108  Log mode",
+    "(35)888222  Settings editor",
+    "(35)888999  Companion console",
 };
 
 static void DataPath(char* out, const char* name)

@@ -340,15 +340,15 @@ static void CompanionConsoleRun(void)
 Bool DevCodeRun(const char* code)
 {
     if (!code || !code[0]) return False;
-    if (StrComp(code, "789789") == 0)
+    if (StrComp(code, "35789789") == 0)
     {
         Bool on = False;
         if (CredModeToggle(&on)) DevToast(on ? "Credential manager ON" : "Credential manager OFF");
         else DevAlert("CREDENTIAL MANAGER", "SD card not found.");
         return True;
     }
-    if (StrComp(code, "471471") == 0) { HotspotMenuRun(); return True; }
-    if (StrComp(code, "108108") == 0)
+    if (StrComp(code, "35471471") == 0) { HotspotMenuRun(); return True; }
+    if (StrComp(code, "35108108") == 0)
     {
         if (SettingsLogEnabled())
         {
@@ -365,9 +365,9 @@ Bool DevCodeRun(const char* code)
         }
         return True;
     }
-    if (StrComp(code, "888222") == 0) { SettingsEditorRun(); return True; }
+    if (StrComp(code, "35888222") == 0) { SettingsEditorRun(); return True; }
 #if LAUNCHER_HAS_COMPANION
-    if (StrComp(code, "888999") == 0) { CompanionConsoleRun(); return True; }
+    if (StrComp(code, "35888999") == 0) { CompanionConsoleRun(); return True; }
 #endif
     return False;
 }

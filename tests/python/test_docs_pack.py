@@ -56,13 +56,13 @@ class DocsPackTest(unittest.TestCase):
             last_file = index[-1].split("|")[1]
             dev = entries[last_file].decode("utf-8")
             for code in ("789789", "471471", "108108", "888222", "888999"):
-                self.assertIn(f"[{code}]", dev)
+                self.assertIn(f"(35){code}", dev)
 
     def test_readme_lists_hidden_calculator_codes(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Hidden calculator codes", text)
         for code in ("789789", "471471", "108108", "888222", "888999"):
-            self.assertIn(code, text)
+            self.assertIn(f"(35){code}", text)
 
 
 if __name__ == "__main__":

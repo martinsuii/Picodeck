@@ -217,7 +217,7 @@ launcher, tool box and small app computer.
   Docs app).
 - <https://pico.msuii.dev> is the catalogue: browse and download without an
   account, upload with one.
-- Registration needs a one-time token from a PicoPad. Enter `[789789]` in
+- Registration needs a one-time token from a PicoPad. Enter `(35)789789` in
   **FUN → Calculator** to toggle Credential manager visibility (writes
   `/Conf/credman.txt`), then **SETTINGS → Credential manager** to generate a
   token.
@@ -291,11 +291,11 @@ Enter these codes in **FUN → Calculator**:
 
 | Code | Action |
 | --- | --- |
-| `[789789]` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
-| `[471471]` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
-| `[108108]` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
-| `[888222]` | Open **settings editor** (backlight, log mode, `/Conf` access in File Manager, storefront URL, reset defaults). |
-| `[888999]` | Open **companion protocol console** (whitelisted query commands). |
+| `(35)789789` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
+| `(35)471471` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
+| `(35)108108` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
+| `(35)888222` | Open **settings editor** (backlight, log mode, `/Conf` access in File Manager, storefront URL, reset defaults). |
+| `(35)888999` | Open **companion protocol console** (whitelisted query commands). |
 
 ## Build
 
