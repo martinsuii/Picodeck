@@ -225,7 +225,9 @@ launcher, tool box and small app computer.
 - Uploads wait in a moderation queue. Approving publishes the chunks and
   `index.txt` that the device reads.
 - The site and moderation server source lives in `storefront/`; it is built
-  and deployed separately from the firmware.
+  and deployed separately from the firmware. It also exposes a JSON API at
+  `/api/v1` for catalogue browsing, search, uploads and moderation (see
+  `storefront/README.md`).
 
 ### Version note
 

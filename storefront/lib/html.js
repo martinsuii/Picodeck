@@ -94,6 +94,7 @@ ${body}
   <div class="wrap foot-inner">
     <div>PicoDeck <span class="mono">v1.0.1</span> — apps and themes for the PicoPad Arcade.</div>
     <div class="foot-links">
+      <a href="/api/v1">API</a>
       <a href="https://msuii.dev/Picodeck/">Docs</a>
       <a href="https://github.com/martinsuii/Picodeck">GitHub</a>
       <a href="https://github.com/MakerClassCZ/picopad-arcade-launcher">Base launcher</a>
