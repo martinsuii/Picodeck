@@ -33,7 +33,9 @@ static void SeedCurrentFreq(void)
 #endif
     CurrentFreq[CLK_REF] = CurrentFreq[CLK_XOSC];
     CurrentFreq[CLK_SYS] = CurrentFreq[CLK_PLL_SYS];
-    CurrentFreq[CLK_PERI] = 48u * MHZ;
+    // ClockInit() routes CLK_PERI directly from PLL_USB (undivided): 96 MHz
+    // on RP2040, not 48 MHz. USB/ADC are divided down to 48 MHz separately.
+    CurrentFreq[CLK_PERI] = CurrentFreq[CLK_PLL_USB];
     CurrentFreq[CLK_USB] = 48u * MHZ;
     CurrentFreq[CLK_ADC] = 48u * MHZ;
 #if RP2040
