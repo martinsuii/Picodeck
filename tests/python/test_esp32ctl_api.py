@@ -168,6 +168,7 @@ typedef int Bool;
 void UART_Init(int uart, u32 baudrate, u8 word, u8 parity, u8 stop, Bool flow);
 void GPIO_Fnc(int pin, int fnc);
 void GPIO_PullUp(int pin);
+void WaitUs(u32 us);
 Bool UART_RecvReady(int uart);
 char UART_RecvChar(int uart);
 void UART_SendCharWait(int uart, char data);
@@ -205,6 +206,7 @@ void UART_Init(int uart, u32 baudrate, u8 word, u8 parity, u8 stop, Bool flow)
 }
 void GPIO_Fnc(int pin, int fnc) { (void)pin; (void)fnc; }
 void GPIO_PullUp(int pin) { (void)pin; }
+void WaitUs(u32 us) { mock_us += us; }
 Bool UART_RecvReady(int uart)
 {
     (void)uart;

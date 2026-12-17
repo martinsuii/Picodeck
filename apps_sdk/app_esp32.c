@@ -73,6 +73,9 @@ int AppEsp32Init(void)
     GPIO_Fnc(ESP_TX_PIN, GPIO_FNC_UART);
     GPIO_Fnc(ESP_RX_PIN, GPIO_FNC_UART);
     GPIO_PullUp(ESP_RX_PIN);
+    // Let the pin mux settle, then drop any spurious byte latched during the
+    // switch (as recommended by the UART init sequence).
+    WaitUs(50);
     while (UART_RecvReady(ESP_UART)) (void)UART_RecvChar(ESP_UART);
 
     g_req_id = 0;
