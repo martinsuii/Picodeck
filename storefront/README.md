@@ -140,6 +140,28 @@ node tools/mint-token.js
 node tools/mint-token.js 0123456789abcdef
 ```
 
+## OTA update mirror
+
+On startup and every 15 minutes the server checks the latest GitHub release
+(`PICO_OTA_REPO`, default `martinsuii/Picodeck`) and mirrors its
+`PicoDeck-<version>-update.uf2` asset under the public asset tree:
+
+```
+assets/updates/index.txt
+assets/updates/launcher-<version>.uf2
+assets/updates/launcher-<version>.uf2.000   (3 KB chunks)
+assets/updates/latest.json
+```
+
+nginx already serves `/assets/` over plain HTTP, so the PicoPad can read
+`http://pico.msuii.dev/assets/updates/index.txt` without TLS. The launcher's
+**SETTINGS → Update launcher** uses that index when no `update.uf2` is on the
+SD card, then downloads the chunks with the same store client used for apps.
+
+Environment variables: `PICO_OTA_REPO`, `PICO_OTA_REFRESH_MS` (milliseconds),
+and optional `GITHUB_TOKEN` to avoid anonymous GitHub API rate limits.
+Existing files are left in place if GitHub is unreachable.
+
 ## Deployment
 
 0. You need Node **22.5 or newer**; older distributions ship 18. Installing

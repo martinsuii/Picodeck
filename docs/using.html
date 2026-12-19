@@ -88,9 +88,14 @@ custom apps, and manage the SD card.</p>
 <p>The install image contains boot2, the launcher and the recovery image. It
 <strong>replaces any flashed game</strong>.</p>
 <h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link"></a></h2>
+<p><strong>Online:</strong> with WiFi connected, open <strong>SETTINGS → Update launcher</strong>. If there
+is no <code>update.uf2</code> on the SD card, the launcher fetches the newest release
+from <code>http://pico.msuii.dev/assets/updates/</code> (a plain-HTTP mirror of the GitHub
+release), asks for confirmation, downloads it and flashes it.</p>
+<p><strong>Offline:</strong></p>
 <ol>
 <li>Copy the update file to the SD card as <code>update.uf2</code>.</li>
-<li>On the PicoPad: <strong>SETTINGS → Update from SD</strong>.</li>
+<li>On the PicoPad: <strong>SETTINGS → Update launcher</strong>.</li>
 <li>Select the file and confirm.</li>
 </ol>
 <p>Updates write the <strong>recovery image first</strong>, then the launcher, so a power loss

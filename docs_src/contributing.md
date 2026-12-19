@@ -210,7 +210,7 @@ UF2/theme parsers. Add a test there when you change those formats.
 Before a release, on real hardware:
 
 - [ ] Install UF2 on a blank device via BOOTSEL.
-- [ ] Update from SD; recovery still boots.
+- [ ] Update launcher from SD and online; recovery still boots.
 - [ ] Boot with no SD → warning; insert card → normal.
 - [ ] First boot with `FRESH.TXT` → tutorial; marker deleted.
 - [ ] Game flash from SD; PLAY works; watchdog reset relaunches.

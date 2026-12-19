@@ -378,8 +378,9 @@ scripts/clean.sh         # remove generated build output
 
 1. **New device:** flash `PICODECK_install.uf2` in BOOTSEL mode (drag it onto
    the `RPI-RP2` drive).
-2. **Existing PicoDeck:** copy the update to the SD as `update.uf2`, then
-   **SETTINGS → Update from SD**.
+2. **Existing PicoDeck:** with WiFi connected use **SETTINGS → Update
+   launcher** to download the newest release, or copy the update to the SD as
+   `update.uf2` and use the same menu item offline.
 3. Copy the WiFi asset to the SD as `wifi_module.uf2`; open
    **SETTINGS → WIFI** and accept the install prompt.
 4. Put MakeCode Arcade games in `/Arcade` and load them with **LOAD from SD**.

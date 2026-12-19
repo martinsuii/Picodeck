@@ -16,6 +16,7 @@
 #include "../include.h"
 #include "native_wifi.h"
 #include "sd_upgrade.h"
+#include "store_net.h"
 #include "uf2_parser.h"
 #include "theme.h"
 #include "log.h"
@@ -402,6 +403,26 @@ void SdUpgradeRun(void)
     }
 
     ScanUpdates();
+
+    // No UF2 on the card: try the plain-HTTP storefront OTA mirror.
+    if (g_upd_count == 0 && NativeWifiReady() && NativeWifiLinkUp())
+    {
+        char idx[128], base[128];
+        StoreBuildUrl(idx, sizeof(idx), "/assets/updates/index.txt");
+        StoreItem it;
+        if (StoreFetchIndex(idx, &it, 1) > 0)
+        {
+            UpdFrame("update sd", "Downloading");
+            DispUpdate();
+            StoreBuildUrl(base, sizeof(base), "/assets/updates/");
+            if (StoreDownloadChunks(base, &it, "/update.uf2", NULL))
+            {
+                DiskFlush();
+                ScanUpdates();
+            }
+        }
+    }
+
     if (g_upd_count == 0)
     {
         Msg("No update found", "Copy update UF2 to SD");

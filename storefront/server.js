@@ -20,6 +20,7 @@ const rl = require('./lib/ratelimit');
 const validate = require('./lib/validate');
 const devtoken = require('./lib/token');
 const publish = require('./lib/publish');
+const ota = require('./lib/ota');
 const crash = require('./lib/crash');
 const api = require('./lib/api');
 const { submitPackage } = require('./lib/upload');
@@ -1041,6 +1042,8 @@ function main() {
   if (report.errors.length) {
     console.error('publish errors:', report.errors);
   }
+
+  ota.start();
 
   setInterval(() => {
     try { db.pruneSessions(); rl.prune(); } catch (err) { console.error(err.message); }

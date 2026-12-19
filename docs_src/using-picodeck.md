@@ -24,8 +24,15 @@ The install image contains boot2, the launcher and the recovery image. It
 
 ## Update
 
+**Online:** with WiFi connected, open **SETTINGS → Update launcher**. If there
+is no `update.uf2` on the SD card, the launcher fetches the newest release
+from `http://pico.msuii.dev/assets/updates/` (a plain-HTTP mirror of the GitHub
+release), asks for confirmation, downloads it and flashes it.
+
+**Offline:**
+
 1. Copy the update file to the SD card as `update.uf2`.
-2. On the PicoPad: **SETTINGS → Update from SD**.
+2. On the PicoPad: **SETTINGS → Update launcher**.
 3. Select the file and confirm.
 
 Updates write the **recovery image first**, then the launcher, so a power loss

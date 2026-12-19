@@ -692,7 +692,7 @@ static const char* const SettingBaseLabels[] = {
     "Themes",
     "WIFI",
     "Flash settings",
-    "Update from SD",
+    "Update launcher",
     "Boot to BOOTSEL",
 };
 static ToolFunc const SettingBaseFuncs[] = {
