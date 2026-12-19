@@ -257,7 +257,9 @@ screens.
 dev-only SD reader, and shrinks the app slot to 248 KB to make room for the
 MSC class. Existing apps under 248 KB keep working.
 
-**1.0.6** is the current beta update after 1.0.5. It hardens SD writes and
+**1.0.7** adds the plain-HTTP **online updater** (storefront mirrors the newest GitHub release under `/assets/updates/`), the **USB host mass-storage driver + USB File Manager** app, and the storefront versioned JSON API.
+
+**1.0.6** is the previous update after 1.0.5. It hardens SD writes and
 overwrite handling, adds the saved-network manager and mDNS
 `picopad.local` (WiFi module 1.6.0), `AppToast`/`AppFilePicker`, theme schema
 `version=1` validation with rich metadata, the app theme palette v2, crash QR
