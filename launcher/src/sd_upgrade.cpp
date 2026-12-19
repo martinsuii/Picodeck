@@ -268,18 +268,18 @@ static void NOFLASH(SdApplyAndReset)(u32 off, const u8* data,
 static int UpdTextWidth(const char* s)  { return (int)StrLen(s) * FONTW; }
 static int UpdTextWidth2(const char* s) { return (int)StrLen(s) * FONTW * 2; }
 
-static void __attribute__((noinline, section(".late"))) UpdCenteredText(const char* s, int y, u16 color)
+static void UpdCenteredText(const char* s, int y, u16 color)
 {
     DrawText(s, (WIDTH - UpdTextWidth(s)) / 2, y, color);
 }
 
-static void __attribute__((noinline, section(".late"))) UpdCenteredText2(const char* s, int y, u16 color)
+static void UpdCenteredText2(const char* s, int y, u16 color)
 {
     DrawText2(s, (WIDTH - UpdTextWidth2(s)) / 2, y, color);
 }
 
 // Common frame: themed background, centred title, divider, footer.
-static void __attribute__((noinline, section(".late"))) UpdFrame(const char* title, const char* footer)
+static void UpdFrame(const char* title, const char* footer)
 {
     DrawClearCol(g_theme.menu_bg);
     UpdCenteredText2(title, UPD_TITLE_Y, g_theme.menu_title);
@@ -288,9 +288,9 @@ static void __attribute__((noinline, section(".late"))) UpdFrame(const char* tit
     if (footer) DrawText(footer, 20, UPD_FOOTER_Y, g_theme.menu_dim);
 }
 
-static void __attribute__((noinline, section(".late"))) Msg(const char* l1, const char* l2)
+static void Msg(const char* l1, const char* l2)
 {
-    UpdFrame("update sd", "X:Back");
+    UpdFrame("update", "X:Back");
     if (l1) UpdCenteredText(l1, 100, g_theme.menu_text);
     if (l2) UpdCenteredText(l2, 120, g_theme.menu_dim);
     DispUpdate();
@@ -360,20 +360,20 @@ static void ApplyUpdate(const char* path)
     // MUST happen after drawing: it overwrites FrameBuf, and SdApplyAndReset
     // programs FrameBuf — if we drew after staging, we'd flash the screen
     // pixels instead of the update.
-    UpdFrame("update sd", "Power cycle to reboot");
-    DrawText("updating launcher", 60, 90, g_theme.menu_text);
-    DrawText("don't power off!", 60, 110, g_theme.menu_text);
-    DrawText("verifying flash", 60, 132, g_theme.menu_dim);
-    DrawText("usb led:", 60, 152, g_theme.menu_dim);
-    DrawText(" on = verify ok", 60, 170, g_theme.menu_text);
-    DrawText(" blink=verify failed", 60, 188, g_theme.menu_text);
+    UpdFrame("update", "Power cycle");
+    DrawText("updating", 60, 90, g_theme.menu_text);
+    DrawText("keep power on", 60, 110, g_theme.menu_text);
+    DrawText("verifying", 60, 132, g_theme.menu_dim);
+    DrawText("led:", 60, 152, g_theme.menu_dim);
+    DrawText(" on=ok", 60, 170, g_theme.menu_text);
+    DrawText(" blink=bad", 60, 188, g_theme.menu_text);
     DispUpdate();
     WaitMs(300);
 
     u32 used;
     if (!StageUf2(path, &used))
     {
-        Msg("Update read failed.", path);
+        Msg("Update failed", path);
         UpdLedOff();
         return;
     }
@@ -399,15 +399,9 @@ static void __attribute__((noinline, section(".late"))) OnlineTry(void)
     StoreItem it;
     if (StoreFetchIndex(url, &it, 1) <= 0) return;
 
-    UpdFrame("update sd", "Downloading");
-    DispUpdate();
-    int n = (int)StrLen(url) - 9; // strip "index.txt" -> updates/
-    if (n < 1) return;
-    url[n] = 0;
+    url[StrLen(url) - 9] = 0; // strip "index.txt" -> updates/
     if (StoreDownloadChunks(url, &it, "/update.uf2", NULL))
-    {
         ScanUpdates();
-    }
 }
 
 void SdUpgradeRun(void)
@@ -416,7 +410,7 @@ void SdUpgradeRun(void)
 
     if (!DiskAutoMount())
     {
-        Msg("SD not found.", NULL);
+        Msg("No SD card", NULL);
         return;
     }
 
@@ -427,7 +421,7 @@ void SdUpgradeRun(void)
 
     if (g_upd_count == 0)
     {
-        Msg("No update found", "Copy update UF2 to SD");
+        Msg("No update", "Copy UF2");
         return;
     }
 
@@ -446,7 +440,7 @@ void SdUpgradeRun(void)
             if (top < 0) top = 0;
             if (need_redraw)
             {
-                UpdFrame("update sd", "A:Select X:Back");
+                UpdFrame("update", "A:OK X:Back");
                 for (int i = 0; i < 6; i++)
                 {
                     int idx = top + i;
@@ -483,21 +477,21 @@ void SdUpgradeRun(void)
     // Warn if not newer, but allow continuing.
     {
         char cur[40];
-        strcpy(cur, "current: v"); strcat(cur, LAUNCHER_VERSION_STR);
+        strcpy(cur, "now: v"); strcat(cur, LAUNCHER_VERSION_STR);
         char upd[40];
-        strcpy(upd, "update: v"); strcat(upd, g_upd_vers[sel]);
+        strcpy(upd, "new: v"); strcat(upd, g_upd_vers[sel]);
 
-        UpdFrame("update sd", "A:Update X:Cancel");
+        UpdFrame("update", "A:Go X:Cancel");
         DrawText(cur, 60, 90, g_theme.menu_text);
         DrawText(upd, 60, 110, g_theme.menu_text);
         if (!parsed)
-            DrawText("! bad update", 60, 138, g_theme.menu_dim);
+            DrawText("! bad", 60, 138, g_theme.menu_dim);
         else if (cmp <= 0)
-            DrawText("! older (A:force)", 60, 138, g_theme.menu_dim);
+            DrawText("! older A:force", 60, 138, g_theme.menu_dim);
         else
-            DrawText("newer version", 60, 138, g_theme.menu_sel);
-        DrawText("reflash launcher?", 60, 160, g_theme.menu_text);
-        DrawText("Keep power on while flashing", 60, 180, g_theme.menu_dim);
+            DrawText("newer", 60, 138, g_theme.menu_sel);
+        DrawText("flash it?", 60, 160, g_theme.menu_text);
+        DrawText("Keep power on", 60, 180, g_theme.menu_dim);
         DispUpdate();
 
         while (1)
