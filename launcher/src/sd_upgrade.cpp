@@ -268,18 +268,18 @@ static void NOFLASH(SdApplyAndReset)(u32 off, const u8* data,
 static int UpdTextWidth(const char* s)  { return (int)StrLen(s) * FONTW; }
 static int UpdTextWidth2(const char* s) { return (int)StrLen(s) * FONTW * 2; }
 
-static void UpdCenteredText(const char* s, int y, u16 color)
+static void __attribute__((noinline, section(".late"))) UpdCenteredText(const char* s, int y, u16 color)
 {
     DrawText(s, (WIDTH - UpdTextWidth(s)) / 2, y, color);
 }
 
-static void UpdCenteredText2(const char* s, int y, u16 color)
+static void __attribute__((noinline, section(".late"))) UpdCenteredText2(const char* s, int y, u16 color)
 {
     DrawText2(s, (WIDTH - UpdTextWidth2(s)) / 2, y, color);
 }
 
 // Common frame: themed background, centred title, divider, footer.
-static void UpdFrame(const char* title, const char* footer)
+static void __attribute__((noinline, section(".late"))) UpdFrame(const char* title, const char* footer)
 {
     DrawClearCol(g_theme.menu_bg);
     UpdCenteredText2(title, UPD_TITLE_Y, g_theme.menu_title);
@@ -288,7 +288,7 @@ static void UpdFrame(const char* title, const char* footer)
     if (footer) DrawText(footer, 20, UPD_FOOTER_Y, g_theme.menu_dim);
 }
 
-static void Msg(const char* l1, const char* l2)
+static void __attribute__((noinline, section(".late"))) Msg(const char* l1, const char* l2)
 {
     UpdFrame("update sd", "X:Back");
     if (l1) UpdCenteredText(l1, 100, g_theme.menu_text);
@@ -392,6 +392,24 @@ static void ApplyUpdate(const char* path)
 // Download a launcher update from an HTTP server on the network, save it to
 // /conf/update.uf2, then apply it after confirmation.
 
+static void __attribute__((noinline, section(".late"))) OnlineTry(void)
+{
+    char url[128];
+    StoreBuildUrl(url, sizeof(url), "/assets/updates/index.txt");
+    StoreItem it;
+    if (StoreFetchIndex(url, &it, 1) <= 0) return;
+
+    UpdFrame("update sd", "Downloading");
+    DispUpdate();
+    int n = (int)StrLen(url) - 9; // strip "index.txt" -> updates/
+    if (n < 1) return;
+    url[n] = 0;
+    if (StoreDownloadChunks(url, &it, "/update.uf2", NULL))
+    {
+        ScanUpdates();
+    }
+}
+
 void SdUpgradeRun(void)
 {
     UpdLedInit();
@@ -405,23 +423,7 @@ void SdUpgradeRun(void)
     ScanUpdates();
 
     // No UF2 on the card: try the plain-HTTP storefront OTA mirror.
-    if (g_upd_count == 0 && NativeWifiReady() && NativeWifiLinkUp())
-    {
-        char idx[128], base[128];
-        StoreBuildUrl(idx, sizeof(idx), "/assets/updates/index.txt");
-        StoreItem it;
-        if (StoreFetchIndex(idx, &it, 1) > 0)
-        {
-            UpdFrame("update sd", "Downloading");
-            DispUpdate();
-            StoreBuildUrl(base, sizeof(base), "/assets/updates/");
-            if (StoreDownloadChunks(base, &it, "/update.uf2", NULL))
-            {
-                DiskFlush();
-                ScanUpdates();
-            }
-        }
-    }
+    if (g_upd_count == 0) OnlineTry();
 
     if (g_upd_count == 0)
     {
