@@ -11,6 +11,7 @@
 
 #include "../include.h"
 #include "crashlog.h"
+#include "log.h"
 
 #define BSOD_BG   RGBTO16(96, 0, 0)
 #define BSOD_HDR  RGBTO16(48, 0, 0)
@@ -74,9 +75,10 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     char url[112];
     Bool have_url = CrashQrLauncherUrl(f, url, sizeof(url));
 
+    LogEvent("CRASH", "launcher");
     BsodHeader("LAUNCHER CRASH");
-    BsodRow(24, "Launcher crashed.", COL_WHITE, BSOD_BG);
-    BsodRow(40, "Settings are safe.", BSOD_DIM, BSOD_BG);
+    BsodRow(24, "Launcher crashed", COL_WHITE, BSOD_BG);
+    BsodRow(40, "Settings safe.", BSOD_DIM, BSOD_BG);
 
     char buf[48];
     strcpy(buf, "IRQ ");
@@ -93,10 +95,10 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
     DecHexNum(buf + 5, hfsr, 8);
     BsodRow(96, buf, BSOD_DIM, BSOD_BG);
 
-    BsodRow(128, "A / X: restart", COL_WHITE, BSOD_BG);
+    BsodRow(128, "A/X: restart", COL_WHITE, BSOD_BG);
     BsodRow(144, "UP+X: recovery", COL_WHITE, BSOD_BG);
-    BsodRow(160, "Y: crash QR code", COL_WHITE, BSOD_BG);
-    BsodRow(208, "RESET if keys do nothing", BSOD_DIM, BSOD_BG);
+    BsodRow(160, "Y: crash QR", COL_WHITE, BSOD_BG);
+    BsodRow(208, "RESET if frozen", BSOD_DIM, BSOD_BG);
 
     for (;;)
     {
@@ -108,7 +110,7 @@ extern "C" void FatalErrorMsg(sFatalFrame* f)
             BsodHeader("CRASH QR");
             if (!CrashQrDraw(url))
                 BsodRow(100, "QR failed.", COL_WHITE, BSOD_BG);
-            BsodRow(220, "Scan  A/X: restart  UP+X: recovery", COL_WHITE, BSOD_BG);
+            BsodRow(220, "A/X:restart UP+X:recover", COL_WHITE, BSOD_BG);
             while (BsodKey() == 4) WaitMs(20);
         }
         WaitMs(30);

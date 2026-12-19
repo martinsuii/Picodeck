@@ -31,6 +31,11 @@
 #define USE_USB_DEV         1
 #define USE_USB_DEV_CDC     1
 #define USE_USB_DEV_HID     2
+
+// USB host + Mass Storage Class. Used by the USB file manager; an app switches
+// the port from device to host with AppUsbHostInit().
+#define USE_USB_HOST        1
+#define USE_USB_HOST_MSC    1
 #define USE_RING            1
 
 // Use our compact fatal handler (app_api.c) instead of the SDK printf one.

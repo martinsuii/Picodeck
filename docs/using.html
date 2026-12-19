@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>10 min read</span>
+        <span>13 min read</span>
       </div>
     </div>
     
@@ -88,9 +88,14 @@ custom apps, and manage the SD card.</p>
 <p>The install image contains boot2, the launcher and the recovery image. It
 <strong>replaces any flashed game</strong>.</p>
 <h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link"></a></h2>
+<p><strong>Online:</strong> with WiFi connected, open <strong>SETTINGS → Update launcher</strong>. If there
+is no <code>update.uf2</code> on the SD card, the launcher fetches the newest release
+from <code>http://pico.msuii.dev/assets/updates/</code> (a plain-HTTP mirror of the GitHub
+release), asks for confirmation, downloads it and flashes it.</p>
+<p><strong>Offline:</strong></p>
 <ol>
 <li>Copy the update file to the SD card as <code>update.uf2</code>.</li>
-<li>On the PicoPad: <strong>SETTINGS → Update from SD</strong>.</li>
+<li>On the PicoPad: <strong>SETTINGS → Update launcher</strong>.</li>
 <li>Select the file and confirm.</li>
 </ol>
 <p>Updates write the <strong>recovery image first</strong>, then the launcher, so a power loss
@@ -110,8 +115,11 @@ and the built-in tools still work, but games, themes and apps need the card.</p>
 /Arcade/               MakeCode Arcade .uf2 games
 /Backups/              game/flash backups
 /Conf/                 updates and configuration
-/Conf/dev.txt          developer mode marker (empty, hidden)
+/Conf/credman.txt      credential manager visibility marker (hidden)
 /Conf/cred.txt         developer registration token (hidden)
+/Conf/hotspot.cnf      hotspot SSID, password and channel (optional)
+/Conf/store.cnf        storefront base URL for self-hosters (optional)
+/log.log               log mode output (appended when SD is mounted)
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
@@ -174,7 +182,8 @@ button returns to the launcher.</p>
 </ul>
 <h3 id="connect">Connect<a class="headerlink" href="#connect" title="Permanent link"></a></h3>
 <ul>
-<li><strong>SETTINGS → WIFI → Scan networks</strong> lists nearby SSIDs.</li>
+<li><strong>SETTINGS → WIFI → Scan networks</strong> lists nearby SSIDs (duplicate SSIDs are merged to
+  the strongest RSSI).</li>
 <li><strong>Connect saved</strong> cycles through <code>/wifi_networks.cnf</code>.</li>
 <li><strong>Saved networks</strong> lists the saved networks (<code>*</code> marks the active one):
   <strong>A</strong> connect, <strong>Y</strong> forget, <strong>LEFT/RIGHT</strong> move the network up/down, <strong>X</strong>
@@ -185,8 +194,9 @@ button returns to the launcher.</p>
 <li><strong>mDNS:</strong> when connected, <code>picopad.local</code> resolves to the PicoPad's current
   address (home network IP or <code>192.168.4.1</code> in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.</li>
-<li><strong>Companion hotspot</strong> starts an AP-only hotspot (<code>PicoPad</code> / <code>picodeck</code>) at
-  <code>192.168.4.1</code>. It stays on in the background after you leave the menu.</li>
+<li><strong>Companion hotspot</strong> starts an AP-only hotspot at <code>192.168.4.1</code> using
+  <code>/Conf/hotspot.cnf</code> (default <code>PicoPad</code> / <code>picodeck</code>, channel 3). It stays on
+  in the background after you leave the menu.</li>
 <li>While WiFi is running, <code>http://192.168.4.1/</code> serves a small status page and
   <code>/ws</code> provides a WebSocket status feed.</li>
 </ul>
@@ -196,13 +206,46 @@ then choose <strong>PicoPad</strong> as the SD source. The SD tab can list folde
 upload files straight to the card. This uses the <code>FS</code> commands over the
 companion link; no SAF folder or card reader is needed. Long names are
 shortened to 8.3, and the saved name is shown after the upload.</p>
+<h3 id="https-proxy">HTTPS proxy<a class="headerlink" href="#https-proxy" title="Permanent link"></a></h3>
+<p>The PicoPad has no TLS stack. A small proxy script on a PC/phone on the same
+network provides HTTPS for the launcher stores and custom apps.</p>
+<ol>
+<li>Run the script:
+   <code>bash
+   python3 tools/picodeck_proxy.py --sd /media/you/SDCARD
+   # or: python3 tools/picodeck_proxy.py --output /some/folder</code>
+   It listens on port 8788, detects the LAN IP, generates a token, and writes
+   <code>PROXY.PXY</code> (single line: <code>host|port|token</code>) to the current directory,
+   <code>--output</code>/<code>--sd</code>, or the <code>output=</code> path in <code>proxy.ini</code>. Copy
+   <code>tools/proxy.ini.example</code> to <code>proxy.ini</code> to configure <code>allow_all</code> vs
+   <code>allow=</code> allowlist, host, port, token and output. <code>--allow-all</code> allows any
+   public HTTPS host; localhost/private targets stay blocked unless
+   <code>--allow-private</code> is set.</li>
+<li>Put the SD card in the PicoPad and connect WiFi.</li>
+<li><strong>SETTINGS → WIFI → HTTPS setup</strong> finds <code>PROXY.PXY</code>, validates it, pings
+   <code>/T/&lt;token&gt;/ping</code>, asks to install, writes <code>/Conf/PROXY.CFG</code>, verifies it,
+   and deletes the root <code>PROXY.PXY</code>. In HTTPS setup: <strong>A</strong> install, <strong>Y</strong>
+   runs the HTTP/HTTPS connection test, <strong>LEFT</strong> removes an installed proxy,
+   <strong>X</strong> back. The main WIFI menu also has <strong>Connection test</strong> (asks <code>pico.msuii.dev</code>
+   over HTTP and HTTPS and shows both results) and <strong>WiFi status</strong> (connected
+   network, IP, subnet mask, and proxy state: <strong>CONNECTED</strong> when the installed
+   proxy answers, <strong>CONFIGURED</strong> when installed but unreachable, <strong>OFF</strong> when
+   no proxy is configured).</li>
+<li>While active, <code>http://pico.msuii.dev/...</code> requests and app <code>https://</code> GETs
+   are sent through the proxy. The script's console shows connected devices
+   (IP, request count, bytes, last URL), and <code>GET /T/&lt;token&gt;/status</code> returns
+   the same table. Disable periodic updates with <code>status_interval=0</code>.</li>
+</ol>
+<p>The LAN hop from PicoPad to PC is plain HTTP (the token authenticates it); the
+PC-to-internet hop is verified HTTPS. The proxy must stay running on a machine
+reachable from the PicoPad.</p>
 <h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link"></a></h3>
 <ul>
 <li>The launcher keeps the module running when you launch an app.</li>
 <li><strong>PLAY is disabled</strong> while the module is installed.</li>
 <li>No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.</li>
-<li>If WiFi fails, use <strong>SETTINGS → WIFI → Status</strong> and the WiFi BSOD stage
+<li>If WiFi fails, use <strong>SETTINGS → WIFI → WiFi status</strong> and the WiFi BSOD stage
   to diagnose. A missing or half-flashed module is the usual cause.</li>
 </ul>
 <h2 id="apps">Apps<a class="headerlink" href="#apps" title="Permanent link"></a></h2>
@@ -215,9 +258,16 @@ shortened to 8.3, and the saved name is shown after the upload.</p>
 <li>Pick the app and press <strong>A</strong> to install.</li>
 <li><strong>X</strong> returns; the app appears in the APPS list.</li>
 </ol>
+<p>Already-installed apps are dimmed in the SD list. A <code>.pap</code> package is hidden
+when an app folder with the same id already exists, so the same app is not
+listed twice under different names.</p>
 <h3 id="install-from-the-internet">Install from the internet<a class="headerlink" href="#install-from-the-internet" title="Permanent link"></a></h3>
 <p><strong>APPS → App Store → From internet</strong> downloads from
-<code>http://pico.msuii.dev/assets/apps/</code> in 3 KB chunks. It needs WiFi connected.</p>
+<code>http://pico.msuii.dev/assets/apps/</code> in 3 KB chunks. It needs WiFi connected.
+The online list checks what is already installed: matching versions are marked
+<strong>installed</strong> (dimmed), newer store versions are marked <strong>update</strong> and can be
+installed with <strong>A</strong>. The temporary <code>.pap</code> download is removed after install,
+so it does not show up in <strong>From SD card</strong>.</p>
 <p>Every package in the store is reviewed before it is published. The desktop
 companion can proxy HTTPS if you run a different store.</p>
 <h3 id="run-and-manage">Run and manage<a class="headerlink" href="#run-and-manage" title="Permanent link"></a></h3>
@@ -228,7 +278,7 @@ companion can proxy HTTPS if you run a different store.</p>
 <li><strong>Launch</strong></li>
 <li><strong>Reinstall</strong> (force the app back into the flash slot)</li>
 <li><strong>Edit config</strong> (key/value editor for <code>config.ini</code>)</li>
-<li><strong>Clear data</strong> (delete config + data, keep the app)</li>
+<li><strong>Clear data</strong> (delete config + pubdata, keep the app)</li>
 <li><strong>Remove</strong> (remove from the list, keep the files)</li>
 <li>Leaving an app returns to the menu <strong>without rebooting</strong>. The launcher
   snapshots its RAM before the app starts and restores it on exit.</li>
@@ -266,7 +316,8 @@ the companion theme list and used by the theme store.</p>
 <ol>
 <li>Connect WiFi first (<strong>SETTINGS → WIFI</strong>).</li>
 <li><strong>SETTINGS → Themes → + Install from internet</strong>.</li>
-<li>Pick a theme and press <strong>A</strong>. It downloads in 3 KB chunks into <code>/Themes</code>
+<li>The list marks themes already on the card as <strong>installed</strong> (dimmed).
+   Pick a theme and press <strong>A</strong>. It downloads in 3 KB chunks into <code>/Themes</code>
    and becomes the active theme.</li>
 <li>Press <strong>X</strong> to go back; the new theme is already selected.</li>
 </ol>
@@ -274,15 +325,15 @@ the companion theme list and used by the theme store.</p>
 <p>The store at <a href="https://pico.msuii.dev">https://pico.msuii.dev</a> accepts uploads from registered
 developers. Registration needs a token from a PicoPad, so accounts are tied to
 a device.</p>
-<h3 id="enable-developer-mode">Enable developer mode<a class="headerlink" href="#enable-developer-mode" title="Permanent link"></a></h3>
+<h3 id="enable-credential-manager">Enable Credential manager<a class="headerlink" href="#enable-credential-manager" title="Permanent link"></a></h3>
 <ol>
-<li>Open <strong>FUN → Calculator</strong>.</li>
-<li>Type <code>789789</code> with the keypad.</li>
-<li>A hidden <strong>DEVELOPER MODE</strong> screen opens. Press <strong>A</strong> to turn it on.</li>
-<li>That writes an empty <code>/Conf/dev.txt</code> on the SD card. Press <strong>X</strong> to leave.</li>
+<li>Open <strong>FUN → Calculator</strong> and type the credential manager code from the
+   README's <strong>Hidden calculator codes</strong> section, including the brackets.</li>
+<li>The code toggles <code>/Conf/credman.txt</code> directly and shows a short ON/OFF
+   message.</li>
+<li>While <code>credman.txt</code> exists, <strong>SETTINGS</strong> shows an extra entry:
+   <strong>Credential manager</strong>.</li>
 </ol>
-<p>While <code>dev.txt</code> exists, <strong>SETTINGS</strong> shows an extra entry:
-<strong>Credential manager</strong>.</p>
 <h3 id="generate-a-token">Generate a token<a class="headerlink" href="#generate-a-token" title="Permanent link"></a></h3>
 <ol>
 <li><strong>SETTINGS → Credential manager</strong>.</li>
@@ -306,15 +357,32 @@ a device.</p>
    device's <strong>App Store → From internet</strong> and in
    <strong>Themes → Install from internet</strong>.</li>
 </ol>
-<p>To hide developer mode again, run the calculator code and press <strong>A</strong> to turn
-it off. The Credential manager disappears from SETTINGS; the token file stays
-on the card until you replace it.</p>
+<p>To hide it again, run the same calculator code; the Credential manager
+disappears from SETTINGS and the token file stays on the card until you
+replace it.</p>
 <blockquote>
-<p>Developer mode is a speed bump, not a security boundary. Anyone who can read
-the SD card can read the token, and the calculator code is in the source.
-The server enforces one account per token and reviews every package before
-it is published.</p>
+<p>The visibility toggle is a speed bump, not a security boundary. Anyone who
+can read the SD card can read the token, and the calculator code is in the
+source. The server enforces one account per token and reviews every package
+before it is published.</p>
 </blockquote>
+<h3 id="file-manager-settings-and-logs">File Manager, settings and logs<a class="headerlink" href="#file-manager-settings-and-logs" title="Permanent link"></a></h3>
+<ul>
+<li>The built-in SD File Manager hides <code>/Conf</code> and blocks changes inside it by
+  default. The settings editor can allow <code>/Conf</code> access again.</li>
+<li>The settings editor holds backlight, log mode, <code>/Conf</code> access and the
+  storefront URL (default <code>http://pico.msuii.dev</code>). The URL is mirrored to
+  <code>/Conf/store.cnf</code> for the Docs app; self-hosters can point it at their own
+  HTTP storefront.</li>
+<li>Log mode writes a RAM log and appends pending lines to <code>/log.log</code> whenever
+  the SD card is mounted. If the card is removed, logging continues in RAM.</li>
+<li>The <strong>Docs</strong> app (<code>APPS → App Store → From internet</code> or the <code>.pap</code> built
+  from <code>apps_sdk/examples/docs</code>) is a pager for PicoDeck tutorials. It starts
+  empty and downloads a self-extracting docs pack from
+  <code>&lt;storefront&gt;/assets/docs/</code> into its <code>pubdata</code> folder. The downloaded pack
+  includes a <strong>Developer codes</strong> page at the bottom; nothing is bundled
+  offline.</li>
+</ul>
 <h2 id="companion-app">Companion app<a class="headerlink" href="#companion-app" title="Permanent link"></a></h2>
 <p>The desktop and Android companion can:</p>
 <ul>
@@ -342,9 +410,16 @@ PicoPad.</p>
 <h2 id="recovery">Recovery<a class="headerlink" href="#recovery" title="Permanent link"></a></h2>
 <ul>
 <li>Hold <strong>UP + X</strong> at power-on / RESET to open the recovery menu.</li>
-<li>Recovery lives in its own flash partition and is started by boot2 before the
-  launcher. A broken launcher cannot take it down.</li>
-<li>Recovery menu: <strong>Boot launcher</strong>, <strong>Boot to BOOTSEL</strong>, <strong>Restart</strong>.</li>
+<li>Recovery lives in its own 8 KB flash partition and is started by boot2
+  before the launcher. A broken launcher cannot take it down.</li>
+<li>Recovery is a plain black console with small monochrome text: <strong>Boot launcher</strong>,
+  <strong>Reboot to bootloader</strong>, <strong>Reset settings</strong>, <strong>Wipe boot flags</strong>,
+  <strong>Recovery info</strong>, <strong>Restart</strong>. Reset settings and Wipe boot flags ask for
+  confirmation; Recovery info shows the recovery reason, launcher status,
+  layout and boot flags.</li>
+<li>Launcher updates write the recovery image first, then the launcher. Older
+  boot2 images still reach the new recovery through a tiny stub at the old
+  recovery address, so updates stay safe during migration.</li>
 <li>If recovery itself is broken, use <strong>BOOTSEL</strong> and flash the install image.</li>
 </ul>
 <h2 id="crash-qr-reports">Crash QR reports<a class="headerlink" href="#crash-qr-reports" title="Permanent link"></a></h2>
@@ -376,7 +451,7 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 </tr>
 <tr>
 <td>WiFi scan times out</td>
-<td>check <strong>SETTINGS → WIFI → Status</strong>, reinstall the module, check the BSOD</td>
+<td>check <strong>SETTINGS → WIFI → WiFi status</strong>, reinstall the module, check the BSOD</td>
 </tr>
 <tr>
 <td>WiFi says wrong password / no network</td>
@@ -430,6 +505,7 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 <li><a href="#install-reinstall">Install / reinstall</a></li>
 <li><a href="#connect">Connect</a></li>
 <li><a href="#companion-uploads-without-a-card-reader">Companion uploads without a card reader</a></li>
+<li><a href="#https-proxy">HTTPS proxy</a></li>
 <li><a href="#notes">Notes</a></li>
 </ul>
 </li>
@@ -447,9 +523,10 @@ returns it as <code>text/plain</code>; <code>/crash?text=hello</code> echoes any
 </ul>
 </li>
 <li><a href="#developer-accounts">Developer accounts</a><ul>
-<li><a href="#enable-developer-mode">Enable developer mode</a></li>
+<li><a href="#enable-credential-manager">Enable Credential manager</a></li>
 <li><a href="#generate-a-token">Generate a token</a></li>
 <li><a href="#register-and-upload">Register and upload</a></li>
+<li><a href="#file-manager-settings-and-logs">File Manager, settings and logs</a></li>
 </ul>
 </li>
 <li><a href="#companion-app">Companion app</a></li>

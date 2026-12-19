@@ -128,6 +128,8 @@ typedef struct {
     volatile char host_ssid[33];
     wifi_host_ev_t host_ev[WIFI_HOST_EV_SLOTS];
     wifi_host_in_t host_in[WIFI_HOST_IN_SLOTS];
+    volatile char netmask[16];   // station/AP netmask, e.g. 255.255.255.0
+    volatile uint32_t ap_features; // bit0 = HOTSPOT START accepts channel
 } wifi_shared_t;
 
 #define WIFI_NET_SOCKETS   2
@@ -137,6 +139,7 @@ typedef struct {
 
 #define WIFI_NET_FEATURE_SOCKETS  1u
 #define WIFI_FEATURE_HOTSPOT      1u
+#define WIFI_AP_FEATURE_CHANNEL   1u
 #define WIFI_HOST_FEATURE_HOST    1u
 #define WIFI_HOST_FEATURE_GAME    2u   // 1 KB request buffer + 6 KB app table
 #define WIFI_PROTO_VERSION_STR    "1.6.0"

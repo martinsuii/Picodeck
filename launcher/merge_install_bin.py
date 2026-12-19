@@ -7,7 +7,7 @@ into a single sparse image so one UF2 can lay down the whole boot chain.
 
 Usage:
   python merge_install_bin.py <launcher.bin> <recovery.bin> <out.bin> \
-      [--base 0x10000000] [--recovery-base 0x100FB000]
+      [--base 0x10000000] [--recovery-base 0x100FC000]
 
 The output spans 0x10000000 .. recovery_base + recovery_size. bin_to_uf2.py
 then skips all 0xFF pages, so the gap costs nothing in the final UF2.
@@ -23,7 +23,7 @@ def main() -> None:
     ap.add_argument("recovery", type=Path)
     ap.add_argument("output", type=Path)
     ap.add_argument("--base", default="0x10000000")
-    ap.add_argument("--recovery-base", default="0x100FB000")
+    ap.add_argument("--recovery-base", default="0x100FC000")
     args = ap.parse_args()
 
     base = int(args.base, 0)

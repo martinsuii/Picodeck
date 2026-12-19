@@ -87,7 +87,7 @@ typedef struct {
     uint32_t api_version;    // APP_API_VERSION
     char     id[32];         // folder name under /apps
     char     config_path[64];// /apps/<id>/config.ini
-    char     data_path[64];  // /apps/<id>/data
+    char     data_path[64];  // /apps/<id>/pubdata
 
     // Extended fields (check ext_magic first). Old apps ignore these.
     uint32_t ext_magic;      // APP_INFO_EXT_MAGIC

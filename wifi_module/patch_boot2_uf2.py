@@ -62,7 +62,7 @@ def patch_uf2(path: Path, target: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("uf2", type=Path)
-    ap.add_argument("--target", type=lambda s: int(s, 0), default=0x100FB000)
+    ap.add_argument("--target", type=lambda s: int(s, 0), default=0x100FC000)
     args = ap.parse_args()
     patch_uf2(args.uf2, args.target)
     print(f"Patched module boot2 target to {args.target:#x}: {args.uf2}")

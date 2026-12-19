@@ -29,24 +29,26 @@ export EXTRA_CFLAGS="${EXTRA_CFLAGS:-} -flto"
 
 # Flash layout: 1 MB (default, CIRCUITPY-safe) or 2 MB (= -DLAUNCHER_2MB=1
 # in EXTRA_CFLAGS).
-#   1 MB: launcher 0x100DF000..0x100FAFFF, recovery 0x100FB000..0x100FDFFF,
+#   1 MB: launcher main 0x100DF000..0x100FAFFF, stub 0x100FB000,
+#         late 0x100FB100..0x100FBFFF, recovery 0x100FC000..0x100FDFFF,
 #         settings 0x100FE000, CF2 0x100FF000.
-#   2 MB: launcher 0x101DF000..0x101FAFFF, recovery 0x101FB000..0x101FDFFF,
+#   2 MB: launcher main 0x101DF000..0x101FAFFF, stub 0x101FB000,
+#         late 0x101FB100..0x101FBFFF, recovery 0x101FC000..0x101FDFFF,
 #         settings 0x101FE000, CF2 0x101FF000.
 # boot2 points at the recovery image, which chain-loads the launcher.
 case "${EXTRA_CFLAGS:-}" in
     *-DLAUNCHER_2MB=1*)
         LAUNCHER_BASE_ADDR="0x101DF000"
-        RECOVERY_BASE_ADDR="0x101FB000"
+        RECOVERY_BASE_ADDR="0x101FC000"
         LAYOUT_LABEL="2 MB"
         ;;
     *)
         LAUNCHER_BASE_ADDR="0x100DF000"
-        RECOVERY_BASE_ADDR="0x100FB000"
+        RECOVERY_BASE_ADDR="0x100FC000"
         LAYOUT_LABEL="1 MB"
         ;;
 esac
-RECOVERY_SIZE_LIMIT=$((0x3000))   # 12 KB recovery partition
+RECOVERY_SIZE_LIMIT=$((0x2000))   # 8 KB recovery partition
 echo "Layout: $LAYOUT_LABEL — launcher at $LAUNCHER_BASE_ADDR, recovery at $RECOVERY_BASE_ADDR"
 
 # Extract version from src/main.h so the update UF2 is versioned.
@@ -93,7 +95,7 @@ fi
 
 RECOVERY_SIZE=$(stat -c%s recovery/RECOVERY.bin)
 if [ "$RECOVERY_SIZE" -gt "$RECOVERY_SIZE_LIMIT" ]; then
-    echo "ERROR: recovery image ($RECOVERY_SIZE B) exceeds the 12 KB partition"
+    echo "ERROR: recovery image ($RECOVERY_SIZE B) exceeds the 8 KB partition"
     exit 1
 fi
 

@@ -83,5 +83,6 @@ CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_dev_hid.c
 CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_host.c
 CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_host_cdc.c
 CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_host_hid.c
+CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_host_msc.c
 CSRC += ${PICOLIBSDK_SDK_DIR}/usb_src/sdk_usb_phy.c
 endif

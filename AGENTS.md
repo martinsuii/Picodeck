@@ -30,6 +30,7 @@ apps_sdk/        app API, linker script, packer, examples
 companion/       Node server + web UI, desktop Electron, Android
 storefront/      pico.msuii.dev catalogue + moderation server
 scripts/         clean.sh, check_flash_budget.sh, test.sh
+tools/           picodeck_proxy.py local HTTPS proxy + proxy.ini example
 tests/           host-side Python tests (UF2, pack, flash layout)
 themes/          example themes and theme format
 esp32/           legacy ESP32 firmware (not built by the launcher)
@@ -114,11 +115,16 @@ format parsers/validators and host-side logic when changing them.
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
 0x100A0000  custom app slot              248 KB
 0x100DE000  app install record           4 KB
-0x100DF000  launcher                     112 KB
-0x100FB000  recovery                     12 KB
+0x100DF000  launcher main                112 KB
+0x100FB000  old-recovery stub            256 B
+0x100FB100  launcher late code           3.75 KB
+0x100FC000  recovery                     8 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 ```
+
+Files older than the 8 KB recovery layout jump to `0x100FB000`; the 24-byte
+stub there forwards to `__recovery_base + 4` (`0x100FC000` on 1 MB).
 
 Never break these:
 
@@ -141,7 +147,7 @@ Never break these:
 
 ### Flash/RAM budget
 
-The launcher has a hard 112 KB region and tight RAM.
+The launcher has a hard 116 KB region (112 KB main + 256 B stub + 3.75 KB late code) and tight RAM.
 
 - **CI uses GCC 13.2.1; local GCC 16 produces roughly 1 KB smaller code.** Do
   not rely on local headroom alone. Keep at least ~1 KB of local launcher
@@ -150,7 +156,8 @@ The launcher has a hard 112 KB region and tight RAM.
   manual builds if needed.
 - Avoid `printf`/`malloc` in the launcher where static buffers work. Check
   `arm-none-eabi-size` and BSS as well as flash.
-- Do not add large UI text or duplicate helpers if avoidable.
+- Do not add large UI text or duplicate helpers if avoidable. Main-region
+  headroom is tight under CI GCC 13; late code lives in `LAUNCHER_HI`.
 
 ## App API compatibility
 
@@ -165,7 +172,14 @@ The launcher has a hard 112 KB region and tight RAM.
 - Keep `app_info_t` out of app RAM (app heap ends at `0x20037800`).
 - Do not call `RuntimeInit`/`DeviceInit`/`BatInit`/`DispInit` or touch core 1 /
   radio pins from an app. Use `AppBatteryMv()`, `AppFlash*`, etc.
-- Runtime rules: apps are not sandboxed; permission prompts are consent UI only.
+- Runtime rules: permission prompts are consent UI only; app SDK file wrappers
+  block `/Conf`, `/Apps` (except own `pubdata`) and root `/wifi*`, and allow
+  writes only under `/apps/<id>/pubdata/`. No app may see proxy IP/token.
+- `wifi_module` holds proxy config only in module BSS; `AppHttpGet` sends the
+  URL to the module, which rewrites with the token.
+- `apps_sdk/app_esp32.c` owns UART0 on GP0/GP1 when an app uses the
+  `AppEsp32*` esp32-ctrl API; keep its JSON helpers (`app_esp32_proto.c`)
+  host-testable and do not add large static buffers without checking app RAM.
 
 ## Coding style and UI
 
@@ -179,8 +193,10 @@ The launcher has a hard 112 KB region and tight RAM.
   and `storefront/lib/validate.js`; keep validation/metadata behavior in sync.
 - Theme files are capped at 4095 bytes (launcher), 24 elements each, 16 colour
   variables; examples carry `version=1` plus metadata.
-- Network code is plain HTTP to the module; no TLS in firmware. The site serves
-  `/crash?d=<base64url>` as plaintext and echoes other query parameters.
+- Network code is plain HTTP to the module; no TLS in firmware. Local HTTPS
+  uses `tools/picodeck_proxy.py` + `/Conf/PROXY.CFG` (single line
+  `host|port|token`, installed from root `PROXY.PXY` via WIFI > HTTPS setup).
+  The site serves `/crash?d=<base64url>` as plaintext and echoes other params.
 
 ## Testing and releases
 

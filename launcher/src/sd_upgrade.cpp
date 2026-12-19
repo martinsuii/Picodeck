@@ -16,8 +16,10 @@
 #include "../include.h"
 #include "native_wifi.h"
 #include "sd_upgrade.h"
+#include "store_net.h"
 #include "uf2_parser.h"
 #include "theme.h"
+#include "log.h"
 
 extern FRAMETYPE ALIGNED FrameBuf[FRAMESIZE];
 
@@ -288,7 +290,7 @@ static void UpdFrame(const char* title, const char* footer)
 
 static void Msg(const char* l1, const char* l2)
 {
-    UpdFrame("update from sd", "X: Back");
+    UpdFrame("update", "X:Back");
     if (l1) UpdCenteredText(l1, 100, g_theme.menu_text);
     if (l2) UpdCenteredText(l2, 120, g_theme.menu_dim);
     DispUpdate();
@@ -351,26 +353,27 @@ static int PickUpdate(void)
 static void ApplyUpdate(const char* path)
 {
     UpdLedOn();
+    LogEvent("UPDATE", path);
 
-    // Draw the "updating..." screen FIRST and blit it to the ST7789 (whose
+    // Draw the "update..." screen FIRST and blit it to the ST7789 (whose
     // GRAM keeps it visible). Then stage the update into FrameBuf. Staging
     // MUST happen after drawing: it overwrites FrameBuf, and SdApplyAndReset
     // programs FrameBuf — if we drew after staging, we'd flash the screen
     // pixels instead of the update.
-    UpdFrame("update from sd", "Power off/on to reboot");
-    DrawText("updating launcher...", 60, 90, g_theme.menu_text);
-    DrawText("do not power off!", 60, 110, g_theme.menu_text);
-    DrawText("verifying after flash", 60, 132, g_theme.menu_dim);
-    DrawText("usb led:", 60, 152, g_theme.menu_dim);
-    DrawText("  on    = verify ok", 60, 170, g_theme.menu_text);
-    DrawText("  blink = verify failed", 60, 188, g_theme.menu_text);
+    UpdFrame("update", "Power cycle");
+    DrawText("updating", 60, 90, g_theme.menu_text);
+    DrawText("keep power on", 60, 110, g_theme.menu_text);
+    DrawText("verifying", 60, 132, g_theme.menu_dim);
+    DrawText("led:", 60, 152, g_theme.menu_dim);
+    DrawText(" on=ok", 60, 170, g_theme.menu_text);
+    DrawText(" blink=bad", 60, 188, g_theme.menu_text);
     DispUpdate();
     WaitMs(300);
 
     u32 used;
     if (!StageUf2(path, &used))
     {
-        Msg("Failed to read update.", path);
+        Msg("Update failed", path);
         UpdLedOff();
         return;
     }
@@ -389,20 +392,36 @@ static void ApplyUpdate(const char* path)
 // Download a launcher update from an HTTP server on the network, save it to
 // /conf/update.uf2, then apply it after confirmation.
 
+static void __attribute__((noinline, section(".late"))) OnlineTry(void)
+{
+    char url[128];
+    StoreBuildUrl(url, sizeof(url), "/assets/updates/index.txt");
+    StoreItem it;
+    if (StoreFetchIndex(url, &it, 1) <= 0) return;
+
+    url[StrLen(url) - 9] = 0; // strip "index.txt" -> updates/
+    if (StoreDownloadChunks(url, &it, "/update.uf2", NULL))
+        ScanUpdates();
+}
+
 void SdUpgradeRun(void)
 {
     UpdLedInit();
 
     if (!DiskAutoMount())
     {
-        Msg("SD card not found.", NULL);
+        Msg("No SD card", NULL);
         return;
     }
 
     ScanUpdates();
+
+    // No UF2 on the card: try the plain-HTTP storefront OTA mirror.
+    if (g_upd_count == 0) OnlineTry();
+
     if (g_upd_count == 0)
     {
-        Msg("No update found.", "Copy an update .uf2 to the SD root.");
+        Msg("No update", "Copy UF2");
         return;
     }
 
@@ -421,7 +440,7 @@ void SdUpgradeRun(void)
             if (top < 0) top = 0;
             if (need_redraw)
             {
-                UpdFrame("update from sd", "A: Select  X: Back");
+                UpdFrame("update", "A:OK X:Back");
                 for (int i = 0; i < 6; i++)
                 {
                     int idx = top + i;
@@ -458,21 +477,21 @@ void SdUpgradeRun(void)
     // Warn if not newer, but allow continuing.
     {
         char cur[40];
-        strcpy(cur, "current: v"); strcat(cur, LAUNCHER_VERSION_STR);
+        strcpy(cur, "now: v"); strcat(cur, LAUNCHER_VERSION_STR);
         char upd[40];
-        strcpy(upd, "update:  v"); strcat(upd, g_upd_vers[sel]);
+        strcpy(upd, "new: v"); strcat(upd, g_upd_vers[sel]);
 
-        UpdFrame("update from sd", "A: Update  X: Cancel");
+        UpdFrame("update", "A:Go X:Cancel");
         DrawText(cur, 60, 90, g_theme.menu_text);
         DrawText(upd, 60, 110, g_theme.menu_text);
         if (!parsed)
-            DrawText("! cannot read update version", 60, 138, g_theme.menu_dim);
+            DrawText("! bad", 60, 138, g_theme.menu_dim);
         else if (cmp <= 0)
-            DrawText("! version is not newer (A: force)", 60, 138, g_theme.menu_dim);
+            DrawText("! older A:force", 60, 138, g_theme.menu_dim);
         else
-            DrawText("newer version", 60, 138, g_theme.menu_sel);
-        DrawText("reflash the launcher?", 60, 160, g_theme.menu_text);
-        DrawText("do NOT power off during update", 60, 180, g_theme.menu_dim);
+            DrawText("newer", 60, 138, g_theme.menu_sel);
+        DrawText("flash it?", 60, 160, g_theme.menu_text);
+        DrawText("Keep power on", 60, 180, g_theme.menu_dim);
         DispUpdate();
 
         while (1)

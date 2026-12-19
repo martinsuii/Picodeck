@@ -24,8 +24,15 @@ The install image contains boot2, the launcher and the recovery image. It
 
 ## Update
 
+**Online:** with WiFi connected, open **SETTINGS → Update launcher**. If there
+is no `update.uf2` on the SD card, the launcher fetches the newest release
+from `http://pico.msuii.dev/assets/updates/` (a plain-HTTP mirror of the GitHub
+release), asks for confirmation, downloads it and flashes it.
+
+**Offline:**
+
 1. Copy the update file to the SD card as `update.uf2`.
-2. On the PicoPad: **SETTINGS → Update from SD**.
+2. On the PicoPad: **SETTINGS → Update launcher**.
 3. Select the file and confirm.
 
 Updates write the **recovery image first**, then the launcher, so a power loss
@@ -50,8 +57,11 @@ and the built-in tools still work, but games, themes and apps need the card.
 /Arcade/               MakeCode Arcade .uf2 games
 /Backups/              game/flash backups
 /Conf/                 updates and configuration
-/Conf/dev.txt          developer mode marker (empty, hidden)
+/Conf/credman.txt      credential manager visibility marker (hidden)
 /Conf/cred.txt         developer registration token (hidden)
+/Conf/hotspot.cnf      hotspot SSID, password and channel (optional)
+/Conf/store.cnf        storefront base URL for self-hosters (optional)
+/log.log               log mode output (appended when SD is mounted)
 /Themes/               .thm themes
 /apps.cfg              installed app ids (created by PicoDeck)
 /index.txt             optional app update index
@@ -122,7 +132,8 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 
 ### Connect
 
-- **SETTINGS → WIFI → Scan networks** lists nearby SSIDs.
+- **SETTINGS → WIFI → Scan networks** lists nearby SSIDs (duplicate SSIDs are merged to
+  the strongest RSSI).
 - **Connect saved** cycles through `/wifi_networks.cnf`.
 - **Saved networks** lists the saved networks (`*` marks the active one):
   **A** connect, **Y** forget, **LEFT/RIGHT** move the network up/down, **X**
@@ -133,8 +144,9 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
 - **mDNS:** when connected, `picopad.local` resolves to the PicoPad's current
   address (home network IP or `192.168.4.1` in hotspot mode). Use it in the
   companion's WiFi host field or a browser on the same network.
-- **Companion hotspot** starts an AP-only hotspot (`PicoPad` / `picodeck`) at
-  `192.168.4.1`. It stays on in the background after you leave the menu.
+- **Companion hotspot** starts an AP-only hotspot at `192.168.4.1` using
+  `/Conf/hotspot.cnf` (default `PicoPad` / `picodeck`, channel 3). It stays on
+  in the background after you leave the menu.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
   `/ws` provides a WebSocket status feed.
 
@@ -146,13 +158,49 @@ upload files straight to the card. This uses the `FS` commands over the
 companion link; no SAF folder or card reader is needed. Long names are
 shortened to 8.3, and the saved name is shown after the upload.
 
+### HTTPS proxy
+
+The PicoPad has no TLS stack. A small proxy script on a PC/phone on the same
+network provides HTTPS for the launcher stores and custom apps.
+
+1. Run the script:
+   ```bash
+   python3 tools/picodeck_proxy.py --sd /media/you/SDCARD
+   # or: python3 tools/picodeck_proxy.py --output /some/folder
+   ```
+   It listens on port 8788, detects the LAN IP, generates a token, and writes
+   `PROXY.PXY` (single line: `host|port|token`) to the current directory,
+   `--output`/`--sd`, or the `output=` path in `proxy.ini`. Copy
+   `tools/proxy.ini.example` to `proxy.ini` to configure `allow_all` vs
+   `allow=` allowlist, host, port, token and output. `--allow-all` allows any
+   public HTTPS host; localhost/private targets stay blocked unless
+   `--allow-private` is set.
+2. Put the SD card in the PicoPad and connect WiFi.
+3. **SETTINGS → WIFI → HTTPS setup** finds `PROXY.PXY`, validates it, pings
+   `/T/<token>/ping`, asks to install, writes `/Conf/PROXY.CFG`, verifies it,
+   and deletes the root `PROXY.PXY`. In HTTPS setup: **A** install, **Y**
+   runs the HTTP/HTTPS connection test, **LEFT** removes an installed proxy,
+   **X** back. The main WIFI menu also has **Connection test** (asks `pico.msuii.dev`
+   over HTTP and HTTPS and shows both results) and **WiFi status** (connected
+   network, IP, subnet mask, and proxy state: **CONNECTED** when the installed
+   proxy answers, **CONFIGURED** when installed but unreachable, **OFF** when
+   no proxy is configured).
+4. While active, `http://pico.msuii.dev/...` requests and app `https://` GETs
+   are sent through the proxy. The script's console shows connected devices
+   (IP, request count, bytes, last URL), and `GET /T/<token>/status` returns
+   the same table. Disable periodic updates with `status_interval=0`.
+
+The LAN hop from PicoPad to PC is plain HTTP (the token authenticates it); the
+PC-to-internet hop is verified HTTPS. The proxy must stay running on a machine
+reachable from the PicoPad.
+
 ### Notes
 
 - The launcher keeps the module running when you launch an app.
 - **PLAY is disabled** while the module is installed.
 - No TLS: apps and the store can use plain HTTP only. The desktop companion
   can proxy HTTPS.
-- If WiFi fails, use **SETTINGS → WIFI → Status** and the WiFi BSOD stage
+- If WiFi fails, use **SETTINGS → WIFI → WiFi status** and the WiFi BSOD stage
   to diagnose. A missing or half-flashed module is the usual cause.
 
 ## Apps
@@ -167,10 +215,18 @@ Custom apps live on the SD card.
 3. Pick the app and press **A** to install.
 4. **X** returns; the app appears in the APPS list.
 
+Already-installed apps are dimmed in the SD list. A `.pap` package is hidden
+when an app folder with the same id already exists, so the same app is not
+listed twice under different names.
+
 ### Install from the internet
 
 **APPS → App Store → From internet** downloads from
 `http://pico.msuii.dev/assets/apps/` in 3 KB chunks. It needs WiFi connected.
+The online list checks what is already installed: matching versions are marked
+**installed** (dimmed), newer store versions are marked **update** and can be
+installed with **A**. The temporary `.pap` download is removed after install,
+so it does not show up in **From SD card**.
 
 Every package in the store is reviewed before it is published. The desktop
 companion can proxy HTTPS if you run a different store.
@@ -183,7 +239,7 @@ companion can proxy HTTPS if you run a different store.
   - **Launch**
   - **Reinstall** (force the app back into the flash slot)
   - **Edit config** (key/value editor for `config.ini`)
-  - **Clear data** (delete config + data, keep the app)
+  - **Clear data** (delete config + pubdata, keep the app)
   - **Remove** (remove from the list, keep the files)
 - Leaving an app returns to the menu **without rebooting**. The launcher
   snapshots its RAM before the app starts and restores it on exit.
@@ -235,7 +291,8 @@ the companion theme list and used by the theme store.
 
 1. Connect WiFi first (**SETTINGS → WIFI**).
 2. **SETTINGS → Themes → + Install from internet**.
-3. Pick a theme and press **A**. It downloads in 3 KB chunks into `/Themes`
+3. The list marks themes already on the card as **installed** (dimmed).
+   Pick a theme and press **A**. It downloads in 3 KB chunks into `/Themes`
    and becomes the active theme.
 4. Press **X** to go back; the new theme is already selected.
 
@@ -245,15 +302,14 @@ The store at <https://pico.msuii.dev> accepts uploads from registered
 developers. Registration needs a token from a PicoPad, so accounts are tied to
 a device.
 
-### Enable developer mode
+### Enable Credential manager
 
-1. Open **FUN → Calculator**.
-2. Type `789789` with the keypad.
-3. A hidden **DEVELOPER MODE** screen opens. Press **A** to turn it on.
-4. That writes an empty `/Conf/dev.txt` on the SD card. Press **X** to leave.
-
-While `dev.txt` exists, **SETTINGS** shows an extra entry:
-**Credential manager**.
+1. Open **FUN → Calculator** and type the credential manager code from the
+   README's **Hidden calculator codes** section, including the brackets.
+2. The code toggles `/Conf/credman.txt` directly and shows a short ON/OFF
+   message.
+3. While `credman.txt` exists, **SETTINGS** shows an extra entry:
+   **Credential manager**.
 
 ### Generate a token
 
@@ -278,14 +334,31 @@ While `dev.txt` exists, **SETTINGS** shows an extra entry:
    device's **App Store → From internet** and in
    **Themes → Install from internet**.
 
-To hide developer mode again, run the calculator code and press **A** to turn
-it off. The Credential manager disappears from SETTINGS; the token file stays
-on the card until you replace it.
+To hide it again, run the same calculator code; the Credential manager
+disappears from SETTINGS and the token file stays on the card until you
+replace it.
 
-> Developer mode is a speed bump, not a security boundary. Anyone who can read
-> the SD card can read the token, and the calculator code is in the source.
-> The server enforces one account per token and reviews every package before
-> it is published.
+> The visibility toggle is a speed bump, not a security boundary. Anyone who
+> can read the SD card can read the token, and the calculator code is in the
+> source. The server enforces one account per token and reviews every package
+> before it is published.
+
+### File Manager, settings and logs
+
+- The built-in SD File Manager hides `/Conf` and blocks changes inside it by
+  default. The settings editor can allow `/Conf` access again.
+- The settings editor holds backlight, log mode, `/Conf` access and the
+  storefront URL (default `http://pico.msuii.dev`). The URL is mirrored to
+  `/Conf/store.cnf` for the Docs app; self-hosters can point it at their own
+  HTTP storefront.
+- Log mode writes a RAM log and appends pending lines to `/log.log` whenever
+  the SD card is mounted. If the card is removed, logging continues in RAM.
+- The **Docs** app (`APPS → App Store → From internet` or the `.pap` built
+  from `apps_sdk/examples/docs`) is a pager for PicoDeck tutorials. It starts
+  empty and downloads a self-extracting docs pack from
+  `<storefront>/assets/docs/` into its `pubdata` folder. The downloaded pack
+  includes a **Developer codes** page at the bottom; nothing is bundled
+  offline.
 
 ## Companion app
 
@@ -314,9 +387,16 @@ background. You do **not** need to open the Companion Link screen.
 ## Recovery
 
 - Hold **UP + X** at power-on / RESET to open the recovery menu.
-- Recovery lives in its own flash partition and is started by boot2 before the
-  launcher. A broken launcher cannot take it down.
-- Recovery menu: **Boot launcher**, **Boot to BOOTSEL**, **Restart**.
+- Recovery lives in its own 8 KB flash partition and is started by boot2
+  before the launcher. A broken launcher cannot take it down.
+- Recovery is a plain black console with small monochrome text: **Boot launcher**,
+  **Reboot to bootloader**, **Reset settings**, **Wipe boot flags**,
+  **Recovery info**, **Restart**. Reset settings and Wipe boot flags ask for
+  confirmation; Recovery info shows the recovery reason, launcher status,
+  layout and boot flags.
+- Launcher updates write the recovery image first, then the launcher. Older
+  boot2 images still reach the new recovery through a tiny stub at the old
+  recovery address, so updates stay safe during migration.
 - If recovery itself is broken, use **BOOTSEL** and flash the install image.
 
 ## Crash QR reports
@@ -337,7 +417,7 @@ returns it as `text/plain`; `/crash?text=hello` echoes any plain query text.
 | --- | --- |
 | "No SD card" on boot | reinsert the card; run `fsck.vfat -a /dev/sdX` on a PC if it was removed while writing |
 | app install fails / SD write error | card is read-only/full or the FAT is damaged; backup, `fsck`, retry |
-| WiFi scan times out | check **SETTINGS → WIFI → Status**, reinstall the module, check the BSOD |
+| WiFi scan times out | check **SETTINGS → WIFI → WiFi status**, reinstall the module, check the BSOD |
 | WiFi says wrong password / no network | verify `/wifi.cnf`, 2.4 GHz network, WPA2 |
 | app crashes | press **Y** and scan the crash QR code |
 | device won't boot | **UP + X** for recovery, or **BOOTSEL** + install UF2 |

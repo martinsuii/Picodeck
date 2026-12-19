@@ -81,6 +81,7 @@ apps_sdk/        app API, linker script, packer, examples
 companion/       Node server + web UI, desktop Electron, Android
 storefront/      pico.msuii.dev catalogue + moderation server
 scripts/         clean.sh, check_flash_budget.sh, test.sh
+tools/           picodeck_proxy.py local HTTPS proxy
 tests/           host-side Python tests (UF2, pack, flash layout)
 themes/          example themes and theme format
 esp32/           legacy ESP32 firmware (not built by the launcher)
@@ -127,6 +128,10 @@ final image.</p>
 <pre><code class="language-bash">cd apps_sdk
 ./build.sh examples/hello
 python3 pack.py examples/hello
+# Docs app + docs pack for the storefront:
+./build.sh examples/docs
+python3 pack.py examples/docs
+python3 ../docs_src/pack_docs.py --out ../build/docs-assets
 </code></pre>
 <h3 id="companion">Companion<a class="headerlink" href="#companion" title="Permanent link"></a></h3>
 <pre><code class="language-bash">cd companion
@@ -147,18 +152,26 @@ dependency is not bundled there.</p>
 0x10050000  launcher RAM snapshot        0x37800 (while an app runs)
 0x100A0000  custom app slot              248 KB
 0x100DE000  app install record           4 KB
-0x100DF000  launcher                     112 KB
-0x100FB000  recovery                     12 KB
+0x100DF000  launcher main                112 KB
+0x100FB000  old-recovery stub            256 B
+0x100FB100  launcher late code           3.75 KB
+0x100FC000  recovery                     8 KB
 0x100FE000  settings                     4 KB
 0x100FF000  CF2                          4 KB
 </code></pre>
-<p>The 2 MB layout (<code>-DLAUNCHER_2MB=1</code>) moves the launcher to <code>0x101DF000</code>; the
+<p>The 2 MB layout (<code>-DLAUNCHER_2MB=1</code>) moves the launcher main/stub/late to
+<code>0x101DF000</code> / <code>0x101FB000</code> / <code>0x101FB100</code> and recovery to <code>0x101FC000</code>; the
 app SDK currently targets the 1 MB layout.</p>
+<p>The stub at <code>0x100FB000</code> exists for compatibility with older boot2 images and
+older WiFi-module UF2s that still jump to the old recovery address. It forwards
+to the new recovery reset handler at <code>0x100FC000</code> (or <code>0x101FC000</code> on 2 MB).</p>
 <h3 id="invariants-do-not-break-these">Invariants — do not break these<a class="headerlink" href="#invariants-do-not-break-these" title="Permanent link"></a></h3>
 <ul>
 <li><strong>boot2 is the only path to recovery.</strong> Never erase sector 0 in the trasher.</li>
 <li><strong>Game flashing writes boot2 first, verifies it, then writes the game.</strong></li>
-<li><strong>Launcher updates write recovery first, then the launcher.</strong></li>
+<li><strong>Launcher updates write recovery first, then the launcher.</strong> The update
+  image carries the stub and late code too, so both old and new boot2 chains
+  keep working.</li>
 <li><strong>App installs only touch the app slot and record.</strong> Never boot2, recovery,
   launcher, module or CF2.</li>
 <li><strong>Games/modules must not erase above <code>GAME_ERASE_HI</code> (the app slot).</strong></li>
@@ -194,10 +207,12 @@ app SDK currently targets the 1 MB layout.</p>
   module is being replaced).</li>
 <li>Never call <code>RuntimeInit</code>/<code>DeviceInit</code>/<code>BatInit</code>/<code>DispInit</code> from an app.</li>
 <li>Keep new launcher code within the flash budget. The release image currently
-  uses about 111,456 B of the 114,688 B (112 KB) launcher region — roughly
-  3.2 KB free. Every build runs <code>scripts/check_flash_budget.sh</code>, which fails if
-  the launcher, recovery, app slot or WiFi area overflows. Run it directly
-  after a manual build:</li>
+  uses about 116.5 KB of the 118,784 B (116 KB) launcher budget, with separate
+  linker limits of 112 KB for main and 3.75 KB for late code. Local GCC builds
+  leave about 2.2 KB total headroom; CI GCC 13 builds roughly 1 KB larger, so
+  keep at least ~1 KB of local headroom. Every build runs
+  <code>scripts/check_flash_budget.sh</code>, which fails if the launcher, recovery, app
+  slot or WiFi area overflows. Run it directly after a manual build:</li>
 </ul>
 <p><code>bash
   scripts/check_flash_budget.sh launcher launcher/PICODECK.siz
@@ -225,7 +240,7 @@ Mount SD. To work on the launcher itself, use a release build.</p>
 <p>Before a release, on real hardware:</p>
 <ul>
 <li>[ ] Install UF2 on a blank device via BOOTSEL.</li>
-<li>[ ] Update from SD; recovery still boots.</li>
+<li>[ ] Update launcher from SD and online; recovery still boots.</li>
 <li>[ ] Boot with no SD → warning; insert card → normal.</li>
 <li>[ ] First boot with <code>FRESH.TXT</code> → tutorial; marker deleted.</li>
 <li>[ ] Game flash from SD; PLAY works; watchdog reset relaunches.</li>

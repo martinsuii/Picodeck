@@ -12,7 +12,6 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 
 const cfg = require('./lib/config');
 const db = require('./lib/db');
@@ -21,7 +20,10 @@ const rl = require('./lib/ratelimit');
 const validate = require('./lib/validate');
 const devtoken = require('./lib/token');
 const publish = require('./lib/publish');
+const ota = require('./lib/ota');
 const crash = require('./lib/crash');
+const api = require('./lib/api');
+const { submitPackage } = require('./lib/upload');
 const view = require('./lib/html');
 
 const { esc, bytes, when } = view;
@@ -752,57 +754,18 @@ async function handleUpload(req, res, user) {
     return redirect(res, '/upload?err=' + encodeURIComponent('File is larger than 2 MB.'));
   }
 
-  const kind = String(fields.kind || '').trim();
-  if (kind !== 'app' && kind !== 'theme') {
-    return redirect(res, '/upload?err=' + encodeURIComponent('Pick app or theme.'));
-  }
-
-  let meta;
-  try {
-    meta = kind === 'app' ? validate.parsePap(file.data) : validate.parseTheme(file.data);
-  } catch (err) {
-    return redirect(res, '/upload?err=' + encodeURIComponent(err.message));
-  }
-
-  const slug = String(fields.slug || '').trim().toLowerCase();
-  if (!validate.validSlug(kind, slug)) {
-    return redirect(res, '/upload?err=' + encodeURIComponent(
-      kind === 'app'
-        ? 'App id: up to 8 chars, lowercase letters, digits, dash, underscore.'
-        : 'Theme id: up to 12 chars, lowercase letters, digits, dash, underscore.'));
-  }
-
-  const version = String(fields.version || meta.version || '1.0').trim();
-  if (!validate.validVersion(version)) {
-    return redirect(res, '/upload?err=' + encodeURIComponent('Version: up to 16 chars, letters, digits, dot, dash.'));
-  }
-
-  const name = validate.oneLine(fields.name || meta.name || slug, 40) || slug;
-
-  if (db.itemBySlug(kind, slug, version)) {
-    return redirect(res, '/upload?err=' + encodeURIComponent('That version already exists. Bump the version number.'));
-  }
-
-  const sha = crypto.createHash('sha256').update(file.data).digest('hex');
-  const ext = kind === 'app' ? 'pap' : 'thm';
-  const stored = path.join(cfg.UPLOAD_DIR, `${Date.now()}-${sha.slice(0, 12)}.${ext}`);
-  fs.writeFileSync(stored, file.data);
-
-  const id = db.createItem({
-    kind,
-    slug,
-    name,
-    version,
-    summary: validate.cleanText(fields.summary, 400) || validate.cleanText(meta.description || '', 400),
-    changelog: validate.cleanText(fields.changelog, 2000),
-    file_name: `${slug}.${ext === 'pap' ? 'PAP' : 'Thm'}`,
-    file_path: stored,
-    sha256: sha,
-    size: file.data.length,
-    uploader_id: user.id,
+  const result = submitPackage(user, {
+    kind: fields.kind,
+    slug: fields.slug,
+    version: fields.version,
+    name: fields.name,
+    summary: fields.summary,
+    changelog: fields.changelog,
+    file: file.data,
   });
-
-  db.audit(user.id, 'upload', `${kind}/${slug}@${version}`, `item ${id}`);
+  if (!result.ok) {
+    return redirect(res, '/upload?err=' + encodeURIComponent(result.error));
+  }
   return redirect(res, '/me?ok=' + encodeURIComponent('Submitted for review.'));
 }
 
@@ -884,6 +847,11 @@ async function route(req, res) {
   const pathname = decodeURIComponent(url.pathname);
   const method = req.method;
   const user = currentUser(req);
+
+  // Versioned JSON API for scripts and external clients.
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    return api.handle(req, res, { url, pathname, method });
+  }
 
   // Static assets, both the public files and the generated package tree.
   const publicDir = path.join(cfg.ROOT, 'public');
@@ -1074,6 +1042,8 @@ function main() {
   if (report.errors.length) {
     console.error('publish errors:', report.errors);
   }
+
+  ota.start();
 
   setInterval(() => {
     try { db.pruneSessions(); rl.prune(); } catch (err) { console.error(err.message); }

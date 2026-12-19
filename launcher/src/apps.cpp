@@ -20,6 +20,7 @@
 #include "keyboard.h"
 #include "rubber_ducky.h"
 #include "store_net.h"
+#include "log.h"
 #if LAUNCHER_HAS_COMPANION
 #include "companion.h"
 #endif
@@ -75,7 +76,50 @@ static char     g_text[APPS_BUF_LEN];
 // parsing the installed list from the same buffer would clobber the pointer.
 static char     g_cfg[APPS_BUF_LEN];
 
-static Bool IdEq(const char* a, const char* b);
+static Bool IdEq(const char* a, const char* b)
+{
+    while (*a && *b)
+    {
+        char x = *a++;
+        char y = *b++;
+        if (x >= 'A' && x <= 'Z') x = (char)(x + 'a' - 'A');
+        if (y >= 'A' && y <= 'Z') y = (char)(y + 'a' - 'A');
+        if (x != y) return False;
+    }
+    return *a == *b;
+}
+
+static Bool AppIdSeen(const char* id)
+{
+    for (int i = 0; i < g_app_count; i++)
+        if (IdEq(g_apps[i].id, id)) return True;
+    return False;
+}
+
+static void ParseVer(const char* s, int v[3])
+{
+    v[0] = v[1] = v[2] = 0;
+    int i = 0;
+    while (*s && i < 3)
+    {
+        while (*s >= '0' && *s <= '9') { v[i] = v[i] * 10 + (*s - '0'); s++; }
+        if (*s == '.') s++;
+        i++;
+    }
+}
+
+static int VerCmp(const char* a, const char* b)
+{
+    int x[3], y[3];
+    ParseVer(a, x);
+    ParseVer(b, y);
+    for (int i = 0; i < 3; i++)
+    {
+        if (x[i] > y[i]) return 1;
+        if (x[i] < y[i]) return -1;
+    }
+    return 0;
+}
 
 // ---------------------------------------------------------------------------
 // Small string/path helpers (no stdio)
@@ -333,7 +377,7 @@ static Bool AppRecordWrite(const AppEntry* e, u32 size)
 
     AppRecord check;
     if (!AppRecordGet(&check)) return False;
-    return (check.size == size && strcmp(check.id, e->id) == 0);
+    return (check.size == size && StrComp(check.id, e->id) == 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -534,6 +578,8 @@ static int AppsLoadInstalled(void)
         JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, bin);
         if (!FileInfo(g_path, &info) || (info.attr & ATTR_DIR)) continue;
 
+        if (AppIdSeen(id)) continue;
+
         CopyStr(g_apps[g_app_count].id, id, APP_ID_LEN);
         g_apps[g_app_count].size  = info.size;
         g_apps[g_app_count].wdate = info.wdate;
@@ -580,6 +626,8 @@ static int AppsScanPackages(void)
         sFileInfo fi;
         if (!FileInfo(g_path, &fi) || (fi.attr & ATTR_DIR)) continue;
 
+        if (AppIdSeen(id)) continue;
+
         CopyStr(g_apps[g_app_count].id, id, APP_ID_LEN);
         g_apps[g_app_count].size  = fi.size;
         g_apps[g_app_count].wdate = fi.wdate;
@@ -605,10 +653,14 @@ static int AppsScanPackages(void)
                 memcpy(nm, info.name, n);
                 nm[n] = 0;
 
+                char pid[APP_ID_LEN];
+                AppStripExt(nm, pid, sizeof(pid));
+                if (AppIdSeen(pid)) continue;
+
                 AppEntry* e = &g_apps[g_app_count];
                 e->is_papp = True;
                 CopyStr(e->papp, nm, sizeof(e->papp));
-                AppStripExt(nm, e->id, sizeof(e->id));
+                CopyStr(e->id, pid, sizeof(e->id));
                 CopyStr(e->name, e->id, sizeof(e->name));
                 e->open[0] = 0;
                 e->version[0] = 0;
@@ -661,7 +713,7 @@ static Bool AppInstallPapp(const char* pappName)
     }
     if (!DiskValid())
     {
-        AppMessage("SD card is not mounted.", "Reinsert it and retry.");
+        AppMessage("SD not mounted.", "Reinsert and retry");
         return False;
     }
 
@@ -675,7 +727,7 @@ static Bool AppInstallPapp(const char* pappName)
     FileInit(&f);
     if (!FileOpen(&f, path))
     {
-        AppMessage("Cannot open package.", pappName);
+        AppMessage("Can't open package", pappName);
         return False;
     }
 
@@ -685,7 +737,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (!ok || memcmp(hdr, "PAPP", 4) != 0)
     {
         FileClose(&f);
-        AppMessage("Not a PAPP package.", pappName);
+        AppMessage("Not PAPP.", pappName);
         return False;
     }
 
@@ -694,7 +746,7 @@ static Bool AppInstallPapp(const char* pappName)
     if (ver != 1 || count < 2 || count > 32)
     {
         FileClose(&f);
-        AppMessage("Unsupported package.", "Bad header or file count.");
+        AppMessage("Bad package.", "Bad header/count");
         return False;
     }
 
@@ -726,7 +778,8 @@ static Bool AppInstallPapp(const char* pappName)
             ok = False;
             break;
         }
-        if (strcmp(fn, "CONFIG.INI") == 0 || strcmp(fn, "DATA") == 0)
+        if (StrComp(fn, "CONFIG.INI") == 0 || StrComp(fn, "DATA") == 0 ||
+            StrComp(fn, "PUBDATA") == 0)
             continue;
 
         char outpath[128];
@@ -774,20 +827,20 @@ static Bool AppInstallPapp(const char* pappName)
 
     if (!ok)
     {
-        AppMessage("Extract failed (SD write).", pappName);
+        AppMessage("Extract failed.", pappName);
         return False;
     }
 
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.ini");
     if (!FileExist(g_path))
     {
-        AppMessage("Package has no app.ini.", id);
+        AppMessage("Missing app.ini", id);
         return False;
     }
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, id, "app.bin");
     if (!FileExist(g_path))
     {
-        AppMessage("Package has no app.bin.", id);
+        AppMessage("Missing app.bin", id);
         return False;
     }
 
@@ -796,7 +849,7 @@ static Bool AppInstallPapp(const char* pappName)
         DiskAutoMount();
         if (!AppsCfgAdd(id) || !AppCreateConfig(id))
         {
-            AppMessage("apps.cfg write failed.", id);
+            AppMessage("apps.cfg failed.", id);
             return False;
         }
     }
@@ -808,8 +861,8 @@ static void AppsFromSdRun(void)
     int count = AppsScanPackages();
     if (count == 0)
     {
-        AppMessage("No app packages found.",
-                   "Put a folder in /apps with app.ini + app.bin");
+        AppMessage("No app packages.",
+                   "App folder in /apps");
         return;
     }
 
@@ -822,7 +875,7 @@ static void AppsFromSdRun(void)
     }
 
     int selected = 0;
-    AppDrawList("FROM SD CARD", "A: install  X: back",
+    AppDrawList("FROM SD", "A:install X:back",
                 labels, count, selected, installed);
 
     while (1)
@@ -832,7 +885,7 @@ static void AppsFromSdRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("FROM SD CARD", "A: install  X: back",
+            AppDrawList("FROM SD", "A:install X:back",
                         labels, count, selected, installed);
             continue;
         }
@@ -842,7 +895,7 @@ static void AppsFromSdRun(void)
         {
             if (installed[selected])
             {
-                AppMessage("Already installed.", g_apps[selected].name);
+                AppMessage("Installed.", g_apps[selected].name);
             }
             else if (g_apps[selected].is_papp)
             {
@@ -853,7 +906,7 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "Package or SD error.");
+                    AppMessage("Install failed", "Package/SD error");
                 }
             }
             else
@@ -866,10 +919,10 @@ static void AppsFromSdRun(void)
                 }
                 else
                 {
-                    AppMessage("Install failed.", "SD card write error?");
+                    AppMessage("Install failed", "SD write error?");
                 }
             }
-            AppDrawList("FROM SD CARD", "A: install  X: back",
+            AppDrawList("FROM SD", "A:install X:back",
                         labels, count, selected, installed);
         }
     }
@@ -936,7 +989,7 @@ static Bool StoreUsbFetchIndex(void)
     {
         if (!StoreReadLine(line, sizeof(line), 300)) continue;
 
-        if (!strncmp(line, "ENTRY ", 6))
+        if (!StrNComp(line, "ENTRY ", 6))
         {
             if (g_store_count >= STORE_MAX_ITEMS) continue;
 
@@ -961,11 +1014,11 @@ static Bool StoreUsbFetchIndex(void)
             CopyStr(it->name, fi > 3 ? f[3] : f[0], sizeof(it->name));
             g_store_count++;
         }
-        else if (!strcmp(line, "END"))
+        else if (!StrComp(line, "END"))
         {
             break;
         }
-        else if (!strncmp(line, "ERR", 3))
+        else if (!StrNComp(line, "ERR", 3))
         {
             break;
         }
@@ -1028,7 +1081,7 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
     {
         if (!StoreReadLine(line, sizeof(line), 500)) continue;
 
-        if (!strncmp(line, "FILE ", 5))
+        if (!StrNComp(line, "FILE ", 5))
         {
             const char* p = line + 5;
             total = (u32)StoreParseInt(p, &p);
@@ -1043,7 +1096,7 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
                 if (FileCreate(&f, path)) open = True;
             }
         }
-        else if (!strncmp(line, "DATA ", 5))
+        else if (!StrNComp(line, "DATA ", 5))
         {
             int n = StoreDecode(line + 5, buf, sizeof(buf));
             if (open && n > 0)
@@ -1053,11 +1106,11 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
                 got = True;
             }
         }
-        else if (!strcmp(line, "END"))
+        else if (!StrComp(line, "END"))
         {
             break;
         }
-        else if (!strncmp(line, "ERR", 3))
+        else if (!StrNComp(line, "ERR", 3))
         {
             break;
         }
@@ -1071,8 +1124,9 @@ static Bool StoreUsbDownload(const char* id, char* outName, int max)
 
 static Bool StoreHttpFetchIndex(void)
 {
-    g_store_count = StoreFetchIndex("http://pico.msuii.dev/assets/apps/index.txt",
-                                    g_store, STORE_MAX_ITEMS);
+    char url[128];
+    StoreBuildUrl(url, sizeof(url), "/assets/apps/index.txt");
+    g_store_count = StoreFetchIndex(url, g_store, STORE_MAX_ITEMS);
     return g_store_count > 0;
 }
 
@@ -1081,7 +1135,8 @@ static void StoreAppProgress(u32 done, u32 total)
     AppProgress("Downloading", done, total);
 }
 
-// Download a .pap in 3 KB chunks and install it.
+// Download a .pap in 3 KB chunks and install it. The temporary package is
+// removed afterwards so it does not appear as a duplicate in From SD card.
 static Bool StoreHttpDownload(const StoreItem* it)
 {
     if (!it) return False;
@@ -1098,41 +1153,82 @@ static Bool StoreHttpDownload(const StoreItem* it)
     char path[96];
     JoinPath(path, sizeof(path), APPS_DIR, papp);
 
-    for (int attempt = 0; attempt < 2; attempt++)
+    char base[128];
+    StoreBuildUrl(base, sizeof(base), "/assets/apps/");
+    Bool ok = False;
+    for (int attempt = 0; attempt < 2 && !ok; attempt++)
     {
-        if (StoreDownloadChunks("http://pico.msuii.dev/assets/apps/", it, path,
-                                 StoreAppProgress))
-            return AppInstallPapp(papp);
-        if (attempt == 0) WaitMs(300);
+        if (StoreDownloadChunks(base, it, path, StoreAppProgress))
+            ok = AppInstallPapp(papp);
+        else if (attempt == 0)
+            WaitMs(300);
     }
-    return False;
+    FileDelete(path);
+    DiskFlush();
+    return ok;
+}
+
+static Bool StoreAppInstalledVersion(const char* id, char* ver, int verMax)
+{
+    if (ver && verMax > 0) ver[0] = 0;
+    if (!AppsCfgHas(id)) return False;
+    char nm[APP_NAME_LEN];
+    char bin[24];
+    return AppReadManifest(id, nm, bin, 0, ver,
+                           sizeof(nm), sizeof(bin), 0, verMax);
+}
+
+static char g_store_labels[STORE_MAX_ITEMS][48];
+static Bool g_store_installed[STORE_MAX_ITEMS];
+
+static void StoreRefreshLabels(const char** labels)
+{
+    char ver[STORE_VER_LEN];
+    for (int i = 0; i < g_store_count; i++)
+    {
+        StoreItem* it = &g_store[i];
+        Bool has = StoreAppInstalledVersion(it->id, ver, sizeof(ver));
+        Bool update = has && VerCmp(it->version, ver) > 0;
+        g_store_installed[i] = has && !update;
+
+        const char* suf = "";
+        if (has) suf = update ? " (update)" : " (installed)";
+        int sl = (int)StrLen(suf);
+        CopyStr(g_store_labels[i], it->name, 31 - sl);
+        if (sl)
+        {
+            int l = (int)StrLen(g_store_labels[i]);
+            CopyStr(g_store_labels[i] + l, suf, (int)sizeof(g_store_labels[i]) - l);
+        }
+        labels[i] = g_store_labels[i];
+    }
 }
 
 static void AppsOnlineRun(void)
 {
     if (!NativeWifiLinkUp())
     {
-        AppMessage("WiFi is not connected.",
-                   "Use SETTINGS > WIFI to connect first.");
+        AppMessage("WiFi offline.",
+                   "Use SETTINGS > WIFI.");
         return;
     }
 
     AppFrame("STORE ONLINE", "X: back");
-    DrawText("Fetching catalogue...", 20, 100, g_theme.menu_text);
+    DrawText("Fetching list...", 20, 100, g_theme.menu_text);
     DispUpdate();
 
     if (!StoreHttpFetchIndex())
     {
-        AppMessage("Store unavailable.", "http://pico.msuii.dev/assets/apps/");
+        AppMessage("Store offline.", "Check WiFi/URL.");
         return;
     }
 
     static const char* labels[STORE_MAX_ITEMS];
-    for (int i = 0; i < g_store_count; i++) labels[i] = g_store[i].name;
+    StoreRefreshLabels(labels);
 
     int selected = 0;
-    AppDrawList("STORE ONLINE", "A: install  X: back",
-                labels, g_store_count, selected, NULL);
+    AppDrawList("STORE ONLINE", "A:install X:back",
+                labels, g_store_count, selected, g_store_installed);
 
     while (1)
     {
@@ -1143,14 +1239,14 @@ static void AppsOnlineRun(void)
         if (k == KEY_UP)
         {
             selected = (selected - 1 + g_store_count) % g_store_count;
-            AppDrawList("STORE ONLINE", "A: install  X: back",
-                        labels, g_store_count, selected, NULL);
+            AppDrawList("STORE ONLINE", "A:install X:back",
+                        labels, g_store_count, selected, g_store_installed);
         }
         else if (k == KEY_DOWN)
         {
             selected = (selected + 1) % g_store_count;
-            AppDrawList("STORE ONLINE", "A: install  X: back",
-                        labels, g_store_count, selected, NULL);
+            AppDrawList("STORE ONLINE", "A:install X:back",
+                        labels, g_store_count, selected, g_store_installed);
         }
         else if (k == KEY_X)
         {
@@ -1158,6 +1254,12 @@ static void AppsOnlineRun(void)
         }
         else if (k == KEY_A)
         {
+            if (g_store_installed[selected])
+            {
+                AppMessage("Installed.", g_store[selected].name);
+                continue;
+            }
+
             AppFrame("STORE ONLINE", "Downloading...");
             AppTextWrap(g_store[selected].name, 20, 84, 12, 3, g_theme.menu_text);
             DispUpdate();
@@ -1165,10 +1267,11 @@ static void AppsOnlineRun(void)
             if (StoreHttpDownload(&g_store[selected]))
                 AppMessage("Installed.", g_store[selected].name);
             else
-                AppMessage("Download failed.", "Check WiFi and try again.");
+                AppMessage("Download failed", "Retry WiFi.");
 
-            AppDrawList("STORE ONLINE", "A: install  X: back",
-                        labels, g_store_count, selected, NULL);
+            StoreRefreshLabels(labels);
+            AppDrawList("STORE ONLINE", "A:install X:back",
+                        labels, g_store_count, selected, g_store_installed);
         }
     }
 }
@@ -1178,13 +1281,13 @@ static void AppsOnlineRun(void)
 static void AppsStoreRun(void)
 {
     static const char* labels[2] = {
-        "From SD card",
+        "From SD",
         "From internet",
     };
     Bool disabled[2] = { False, !LAUNCHER_HAS_COMPANION };
 
     int selected = 0;
-    AppDrawList("APP STORE", "A: open  X: back",
+    AppDrawList("APP STORE", "A:open X:back",
                 labels, 2, selected, disabled);
 
     while (1)
@@ -1194,7 +1297,7 @@ static void AppsStoreRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("APP STORE", "A: open  X: back",
+            AppDrawList("APP STORE", "A:open X:back",
                         labels, 2, selected, disabled);
             continue;
         }
@@ -1211,7 +1314,7 @@ static void AppsStoreRun(void)
                 AppsOnlineRun();
             }
 #endif
-            AppDrawList("APP STORE", "A: open  X: back",
+            AppDrawList("APP STORE", "A:open X:back",
                         labels, 2, selected, disabled);
         }
     }
@@ -1297,7 +1400,7 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppReadManifest(e->id, name, bin, NULL, NULL,
                          sizeof(name), sizeof(bin), 0, 0))
     {
-        AppMessage("app.ini missing or unreadable.", e->id);
+        AppMessage("app.ini missing.", e->id);
         return False;
     }
 
@@ -1306,13 +1409,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     sFileInfo info;
     if (!FileInfo(g_path, &info) || (info.attr & ATTR_DIR))
     {
-        AppMessage("App binary not found.", g_path);
+        AppMessage("App binary missing", g_path);
         return False;
     }
 
     if (info.size < 8 || info.size > APP_SLOT_SIZE)
     {
-        AppMessage("App is empty or too big.", "Limit is 248 KB.");
+        AppMessage("App too big/small.", "Max 248 KB.");
         return False;
     }
 
@@ -1320,16 +1423,16 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     {
         sFile f;
         FileInit(&f);
-        if (!FileOpen(&f, g_path)) { AppMessage("Cannot open app.", NULL); return False; }
+        if (!FileOpen(&f, g_path)) { AppMessage("Can't open app", NULL); return False; }
         u32 vt[2];
         Bool ok = (FileRead(&f, vt, sizeof(vt)) == sizeof(vt));
         FileClose(&f);
-        if (!ok) { AppMessage("Cannot read app.", NULL); return False; }
+        if (!ok) { AppMessage("Can't read app", NULL); return False; }
         if (vt[0] < 0x20000000u || vt[0] > 0x20042000u || (vt[0] & 3u) ||
             vt[1] < APP_SLOT_BASE || vt[1] >= APP_SLOT_END ||
             (vt[1] & 1u) == 0)
         {
-            AppMessage("Not a valid PicoPad app.", "Rebuild with apps_sdk.");
+            AppMessage("Invalid app.", "Rebuild SDK.");
             return False;
         }
     }
@@ -1345,13 +1448,13 @@ static Bool AppEnsureInstalled(const AppEntry* e, Bool force)
     if (!AppProgramFromSd(g_path, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install failed.", "Flash write or verify error.");
+        AppMessage("Install failed", "Flash verify error.");
         return False;
     }
     if (!AppRecordWrite(&cur, info.size))
     {
         NativeWifiResume();
-        AppMessage("Install record failed.", "App may still run.");
+        AppMessage("Record save failed.", "App may still run");
         return False;
     }
     NativeWifiResume();
@@ -1406,7 +1509,7 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
         JoinPath3(ai->config_path, sizeof(ai->config_path),
                   APPS_DIR, e->id, "config.ini");
         JoinPath3(ai->data_path, sizeof(ai->data_path),
-                  APPS_DIR, e->id, "data");
+                  APPS_DIR, e->id, "pubdata");
 
         ai->ext_magic = APP_INFO_EXT_MAGIC;
         if (arg) CopyStr(ai->arg_path, arg, sizeof(ai->arg_path));
@@ -1439,10 +1542,12 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
         const char* tn = ThemeActiveName();
         if (!tn || !tn[0]) tn = "default";
         CopyStr(ai->theme_name, tn, sizeof(ai->theme_name));
+
     }
 
+    LogEvent("APP", e->id);
     RunAppImage(APP_SLOT_BASE);
-    AppMessage("App did not start.", "Invalid vector table?");
+    AppMessage("App didn't start.", "Bad vector?");
 }
 
 static void AppLaunch(const AppEntry* e)
@@ -1545,7 +1650,7 @@ static Bool AppConfigSave(const char* id)
 
 static Bool AppConfirm(const char* l1, const char* l2)
 {
-    AppFrame("APPS", "A: yes   X: no");
+    AppFrame("APPS", "A:yes X:no");
     int lines = AppTextWrap(l1, 20, 86, 12, 4, g_theme.menu_text);
     if (l2) AppTextWrap(l2, 20, 86 + lines * 12 + 4, 12, 3, g_theme.menu_dim);
     DispUpdate();
@@ -1587,7 +1692,7 @@ static void AppConfigRun(const AppEntry* e)
         int total = g_cfg_items_count + 1;
         if (selected >= total) selected = total - 1;
 
-        AppDrawList("APP CONFIG", "A: edit  Y: delete  X: save",
+        AppDrawList("APP CONFIG", "A:edit Y:del X:save",
                     labels, total, selected, NULL);
 
         u8 k = KeyGet();
@@ -1733,6 +1838,8 @@ static void AppClearData(const AppEntry* e)
     AppConfigPath(e->id, g_path, sizeof(g_path));
     FileDelete(g_path);
 
+    JoinPath3(g_path, sizeof(g_path), APPS_DIR, e->id, "pubdata");
+    AppsDeleteDirContents(g_path, 0);
     JoinPath3(g_path, sizeof(g_path), APPS_DIR, e->id, "data");
     AppsDeleteDirContents(g_path, 0);
 
@@ -1740,7 +1847,7 @@ static void AppClearData(const AppEntry* e)
 }
 
 // File manager hook: returns True when an app handled the file (or the user
-// cancelled the chooser). False means "no app claims it, use the default".
+// cancelled the chooser). False means "no app owner, default".
 Bool AppOpenWithRun(const char* path)
 {
     const char* base = path;
@@ -1769,7 +1876,7 @@ Bool AppOpenWithRun(const char* path)
     int total = matches + 1;
     int selected = 0;
 
-    AppDrawList("OPEN WITH", "A: open  X: cancel",
+    AppDrawList("OPEN WITH", "A:open X:cancel",
                 labels, total, selected, NULL);
 
     while (1)
@@ -1781,13 +1888,13 @@ Bool AppOpenWithRun(const char* path)
         if (k == KEY_UP)
         {
             selected = (selected - 1 + total) % total;
-            AppDrawList("OPEN WITH", "A: open  X: cancel",
+            AppDrawList("OPEN WITH", "A:open X:cancel",
                         labels, total, selected, NULL);
         }
         else if (k == KEY_DOWN)
         {
             selected = (selected + 1) % total;
-            AppDrawList("OPEN WITH", "A: open  X: cancel",
+            AppDrawList("OPEN WITH", "A:open X:cancel",
                         labels, total, selected, NULL);
         }
         else if (k == KEY_X)
@@ -1812,7 +1919,7 @@ static void AppManagerRun(const AppEntry* e)
         "Reinstall",
         "Edit config",
         "Clear data",
-        "Remove from My Apps",
+        "Remove from my apps",
     };
     int selected = 0;
     const int total = 5;
@@ -1820,7 +1927,7 @@ static void AppManagerRun(const AppEntry* e)
     while (1)
     {
         AppServicePoll();
-        AppDrawList("MANAGE APP", "A: select  X: back",
+        AppDrawList("MANAGE APP", "A:select X:back",
                     labels, total, selected, NULL);
 
         u8 k = KeyGet();
@@ -1847,15 +1954,15 @@ static void AppManagerRun(const AppEntry* e)
         }
         else if (selected == 3)
         {
-            if (AppConfirm("Clear config and data?", e->name))
+            if (AppConfirm("Clear config/data?", e->name))
                 AppClearData(e);
         }
         else if (selected == 4)
         {
-            if (AppConfirm("Remove from My Apps?", e->name))
+            if (AppConfirm("Remove app?", e->name))
             {
                 AppsCfgRemove(e->id);
-                AppMessage("Removed.", "Files stay on the SD card.");
+                AppMessage("Removed.", "Files stay on SD");
                 return;
             }
         }
@@ -1875,31 +1982,6 @@ typedef struct {
 
 static IndexEntry g_index[APPS_MAX];
 static int g_index_count;
-
-static Bool IdEq(const char* a, const char* b)
-{
-    while (*a && *b)
-    {
-        char x = *a++;
-        char y = *b++;
-        if (x >= 'A' && x <= 'Z') x = (char)(x + 'a' - 'A');
-        if (y >= 'A' && y <= 'Z') y = (char)(y + 'a' - 'A');
-        if (x != y) return False;
-    }
-    return *a == *b;
-}
-
-static void ParseVer(const char* s, int v[3])
-{
-    v[0] = v[1] = v[2] = 0;
-    int i = 0;
-    while (*s && i < 3)
-    {
-        while (*s >= '0' && *s <= '9') { v[i] = v[i] * 10 + (*s - '0'); s++; }
-        if (*s == '.') s++;
-        i++;
-    }
-}
 
 // Format: id|version|size|url|name   (# comments allowed)
 static int AppsIndexLoad(void)
@@ -1949,20 +2031,8 @@ static int AppsIndexLoad(void)
 static Bool AppsHasUpdate(const AppEntry* e)
 {
     for (int i = 0; i < g_index_count; i++)
-    {
-        if (!IdEq(g_index[i].id, e->id)) continue;
-
-        int a[3], b[3];
-        ParseVer(g_index[i].version, a);
-        ParseVer(e->version, b);
-
-        for (int j = 0; j < 3; j++)
-        {
-            if (a[j] > b[j]) return True;
-            if (a[j] < b[j]) return False;
-        }
-        return False;
-    }
+        if (IdEq(g_index[i].id, e->id))
+            return VerCmp(g_index[i].version, e->version) > 0;
     return False;
 }
 
@@ -1989,12 +2059,12 @@ static int AppsPrepareLabels(const char** labels)
 void AppsMenuRun(void)
 {
 #if !LAUNCHER_HAS_APPS
-    AppMessage("Apps need the 1 MB layout.", NULL);
+    AppMessage("Apps need 1 MB layout.", NULL);
     return;
 #else
     if (!DiskAutoMount())
     {
-        AppMessage("No SD card.", "Insert the card and try again.");
+        AppMessage("No SD card.", "Insert card, retry");
         return;
     }
 
@@ -2005,7 +2075,7 @@ void AppsMenuRun(void)
     int total = count + 1;
     int selected = 0;   // App Store first
 
-    AppDrawList("APPS", "A: open  Y: manage  X: back",
+    AppDrawList("APPS", "A:run Y:edit X:back",
                 labels, total, selected, NULL);
 
     while (1)
@@ -2015,7 +2085,7 @@ void AppsMenuRun(void)
         if (k == -1) continue;
         if (k == -2)
         {
-            AppDrawList("APPS", "A: open  Y: manage  X: back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2027,7 +2097,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A: open  Y: manage  X: back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
             continue;
         }
@@ -2046,7 +2116,7 @@ void AppsMenuRun(void)
             count = AppsPrepareLabels(labels);
             total = count + 1;
             if (selected > count) selected = count;
-            AppDrawList("APPS", "A: open  Y: manage  X: back",
+            AppDrawList("APPS", "A:run Y:edit X:back",
                         labels, total, selected, NULL);
         }
     }

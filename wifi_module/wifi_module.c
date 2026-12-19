@@ -188,6 +188,15 @@ static void status_publish(void)
     else if (ls == CYW43_LINK_NONET) state = "no network";
     else if (ls == CYW43_LINK_BADAUTH) state = "bad auth";
 
+    char mask[16];
+    mask[0] = 0;
+    if (hosting) {
+        snprintf(mask, sizeof(mask), "255.255.255.0");
+    } else if (ls == CYW43_LINK_UP) {
+        const ip4_addr_t *nm = netif_ip4_netmask(&cyw43_state.netif[CYW43_ITF_STA]);
+        if (nm && !ip4_addr_isany_val(*nm)) snprintf(mask, sizeof(mask), "%s", ip4addr_ntoa(nm));
+    }
+
     sh->seq++;
     __dmb();
     sh->link_up = (hosting || ls == CYW43_LINK_UP) ? 1 : 0;
@@ -199,6 +208,8 @@ static void status_publish(void)
     sh->ssid[sizeof(sh->ssid) - 1] = 0;
     strncpy((char *)sh->ip, ip, sizeof(sh->ip) - 1);
     sh->ip[sizeof(sh->ip) - 1] = 0;
+    strncpy((char *)sh->netmask, mask, sizeof(sh->netmask) - 1);
+    sh->netmask[sizeof(sh->netmask) - 1] = 0;
 
     sh->ap_state = wifi_ap_state();
     sh->ap_up = hosting ? 1u : 0u;
@@ -348,10 +359,18 @@ static int scan_cb(void *env, const cyw43_ev_scan_result_t *res)
         scan_done = true;
         return 0;
     }
+    int n = res->ssid_len;
+    if (n <= 0) return 0;
+    if (n > 32) n = 32;
+    for (int i = 0; i < scan_result_count; i++) {
+        if ((int)strlen(g_scan[i].ssid) == n &&
+            memcmp(g_scan[i].ssid, res->ssid, (size_t)n) == 0) {
+            if (res->rssi > g_scan[i].rssi) g_scan[i].rssi = res->rssi;
+            return 0;
+        }
+    }
     if (scan_result_count < 16) {
-        int n = res->ssid_len;
-        if (n > 32) n = 32;
-        memcpy(g_scan[scan_result_count].ssid, res->ssid, n);
+        memcpy(g_scan[scan_result_count].ssid, res->ssid, (size_t)n);
         g_scan[scan_result_count].ssid[n] = 0;
         g_scan[scan_result_count].rssi = res->rssi;
         scan_result_count++;
@@ -416,14 +435,24 @@ static void publish_scan_results(void)
 
 static struct tcp_pcb *http_pcb;
 static ip_addr_t http_ip;
-static char http_host[64];
-static char http_path[128];
+static char http_host[48];
+static char http_path[112];
 static u16_t http_port;
 static uint32_t http_start_ms;
 static bool http_active;
 static uint32_t http_header_end;   // body offset once headers are complete
 static uint32_t http_body_len;     // expected body bytes, if Content-Length is known
 static bool http_have_len;
+static bool http_via_proxy;
+
+// Optional HTTPS proxy (configured by the launcher through PROXY SET).
+typedef struct {
+    char token[17];
+    ip_addr_t ip;
+    uint16_t port;
+    bool enabled;
+} wifi_proxy_cfg_t;
+static wifi_proxy_cfg_t g_proxy;
 
 static void http_abort(int32_t err)
 {
@@ -590,11 +619,13 @@ static err_t http_connected_cb(void *arg, struct tcp_pcb *pcb, err_t err)
         return err;
     }
 
+    const char *req_path = http_via_proxy
+        ? (const char*)WIFI_HTTP_BUF_ADDR : http_path;
     char req[256];
     int n = snprintf(req, sizeof(req),
         "GET %s HTTP/1.0\r\nHost: %s\r\n"
         "User-Agent: PicoPad\r\nConnection: close\r\n\r\n",
-        http_path, http_host);
+        req_path, http_host);
     if (n <= 0) {
         http_abort(-1);
         return ERR_VAL;
@@ -643,14 +674,27 @@ static void http_start(const char *url)
         // every subsequent request until the device is rebooted.
         http_abort(-8);
     }
-    if (strncmp(url, "http://", 7) != 0) {
+
+    bool via_proxy = false;
+    const char *p;
+    if (strncmp(url, "https://", 8) == 0) {
+        if (!g_proxy.enabled) {
+            sh->http_err = -7;
+            __dmb();
+            sh->http_state = 3;
+            return;
+        }
+        via_proxy = true;
+        p = url + 8;
+    } else if (strncmp(url, "http://", 7) == 0) {
+        p = url + 7;
+    } else {
         sh->http_err = -1;
         __dmb();
         sh->http_state = 3;
         return;
     }
 
-    const char *p = url + 7;
     const char *slash = strchr(p, '/');
     const char *host_end = slash ? slash : p + strlen(p);
     const char *colon = NULL;
@@ -668,16 +712,37 @@ static void http_start(const char *url)
     http_host[hlen] = 0;
 
     http_port = HTTP_DEFAULT_PORT;
-    if (colon) {
+    if (colon && !via_proxy) {
         int v = atoi(colon + 1);
         if (v > 0 && v <= 65535) http_port = (u16_t)v;
     }
 
     const char *path = slash ? slash : "/";
-    int plen = (int)strlen(path);
-    if (plen >= (int)sizeof(http_path)) plen = (int)sizeof(http_path) - 1;
-    memcpy(http_path, path, (size_t)plen);
-    http_path[plen] = 0;
+    if (via_proxy) {
+        // The proxy path is sent from the empty response buffer; the request
+        // callback runs before any response bytes can overwrite it.
+        char *dst = (char*)WIFI_HTTP_BUF_ADDR;
+        int o = 0;
+        const char *pre = "/T/";
+        while (*pre && o < WIFI_HTTP_BUF_SIZE - 1) dst[o++] = *pre++;
+        for (const char *t = g_proxy.token; *t && o < WIFI_HTTP_BUF_SIZE - 1; t++)
+            dst[o++] = *t;
+        pre = "/https/";
+        while (*pre && o < WIFI_HTTP_BUF_SIZE - 1) dst[o++] = *pre++;
+        for (int i = 0; i < hlen && o < WIFI_HTTP_BUF_SIZE - 1; i++)
+            dst[o++] = http_host[i];
+        for (const char *q = path; *q && o < WIFI_HTTP_BUF_SIZE - 1; q++)
+            dst[o++] = *q;
+        dst[o] = 0;
+        http_port = g_proxy.port;
+        http_via_proxy = true;
+    } else {
+        int plen = (int)strlen(path);
+        if (plen >= (int)sizeof(http_path)) plen = (int)sizeof(http_path) - 1;
+        memcpy(http_path, path, (size_t)plen);
+        http_path[plen] = 0;
+        http_via_proxy = false;
+    }
 
     sh->http_len = 0;
     sh->http_code = 0;
@@ -690,6 +755,12 @@ static void http_start(const char *url)
 
     http_active = true;
     http_start_ms = to_ms_since_boot(get_absolute_time());
+
+    if (via_proxy) {
+        http_ip = g_proxy.ip;
+        http_connect_now();
+        return;
+    }
 
     if (ip4addr_aton(http_host, &http_ip)) {
         http_connect_now();
@@ -1069,8 +1140,29 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         char ssid[33];
         memcpy(ssid, arg, sl);
         ssid[sl] = 0;
-        const char *pass = bar ? bar + 1 : "";
-        if (!wifi_ap_start(ssid, pass)) {
+        const char *pstr = bar ? bar + 1 : "";
+        const char *cbar = strchr(pstr, '|');
+        int channel = 0;
+        char pass[64];
+        size_t plen = cbar ? (size_t)(cbar - pstr) : strlen(pstr);
+        if (plen > sizeof(pass) - 1) {
+            reply(pcb, "ERR pass");
+            return;
+        }
+        if (cbar) {
+            const char *cp = cbar + 1;
+            if (!*cp) { reply(pcb, "ERR channel"); return; }
+            while (*cp) {
+                if (*cp < '0' || *cp > '9') { reply(pcb, "ERR channel"); return; }
+                channel = channel * 10 + (*cp - '0');
+                if (channel > 13) { reply(pcb, "ERR channel"); return; }
+                cp++;
+            }
+            if (channel < 1) { reply(pcb, "ERR channel"); return; }
+        }
+        memcpy(pass, pstr, plen);
+        pass[plen] = 0;
+        if (!wifi_ap_start(ssid, pass, (uint8_t)channel)) {
             reply(pcb, "ERR start");
             return;
         }
@@ -1159,6 +1251,39 @@ static void handle_line(const char *raw, struct tcp_pcb *pcb)
         while (*p && *p != ' ') p++;
         while (*p == ' ') p++;
         net_send(s, (uint32_t)atoi(p));
+        return;
+    }
+
+    if (!strncmp(line, "PROXY SET ", 10)) {
+        const char *p = line + 10;
+        const char *b1 = strchr(p, '|');
+        const char *b2 = b1 ? strchr(b1 + 1, '|') : NULL;
+        if (!b1 || !b2) { reply(pcb, "ERR args"); return; }
+        size_t hl = (size_t)(b1 - p);
+        const char *tok = b2 + 1;
+        size_t tl = strlen(tok);
+        int port = atoi(b1 + 1);
+        if (hl == 0 || hl >= 16 || port <= 0 || port > 65535 ||
+            tl == 0 || tl >= sizeof(g_proxy.token)) {
+            reply(pcb, "ERR args");
+            return;
+        }
+        char host[16];
+        memcpy(host, p, hl);
+        host[hl] = 0;
+        ip_addr_t ip;
+        if (!ip4addr_aton(host, &ip)) { reply(pcb, "ERR host"); return; }
+        g_proxy.ip = ip;
+        g_proxy.port = (uint16_t)port;
+        memcpy(g_proxy.token, tok, tl + 1);
+        g_proxy.enabled = true;
+        reply(pcb, "OK");
+        return;
+    }
+
+    if (!strcmp(line, "PROXY CLEAR")) {
+        g_proxy.enabled = false;
+        reply(pcb, "OK");
         return;
     }
 
@@ -1709,6 +1834,7 @@ void wifi_module_start(void)
 
     sh->stage = 7;              // both done; about to report ready
     sh->net_features = WIFI_NET_FEATURE_SOCKETS;
+    sh->ap_features = WIFI_AP_FEATURE_CHANNEL;
     sh->ready = 1;
     __dmb();
     status_publish();

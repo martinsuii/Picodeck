@@ -16,6 +16,7 @@
 #include "apps.h"
 #include "keyboard.h"
 #include "text_editor.h"
+#include "settings.h"
 #if LAUNCHER_HAS_COMPANION
 #include "companion.h"
 #endif
@@ -83,6 +84,30 @@ static void FmFullPath(char* out, int outlen, const char* dir, const char* name)
     out[n] = 0;
 }
 
+static Bool FmCiChar(char a, char b)
+{
+    if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+    return a == b;
+}
+
+static Bool FmIsConfInfo(const sFileInfo* info)
+{
+    if (info->namelen != 4) return False;
+    const char* n = info->name;
+    return FmCiChar(n[0], 'c') && FmCiChar(n[1], 'o') &&
+           FmCiChar(n[2], 'n') && FmCiChar(n[3], 'f');
+}
+
+static Bool FmConfBlocked(const char* path)
+{
+    if (SettingsAllowConfAccess()) return False;
+    if (!path || path[0] != '/') return False;
+    const char* p = path + 1;
+    if (!FmCiChar(p[0], 'c') || !FmCiChar(p[1], 'o') ||
+        !FmCiChar(p[2], 'n') || !FmCiChar(p[3], 'f')) return False;
+    return p[4] == 0 || p[4] == '/';
+}
+
 // ---------------------------------------------------------------------------
 // Directory listing
 // ---------------------------------------------------------------------------
@@ -90,6 +115,7 @@ static void FmFullPath(char* out, int outlen, const char* dir, const char* name)
 static int FmLoad(const char* dir)
 {
     g_fm_count = 0;
+    if (FmConfBlocked(dir)) return -1;
 
     if (!FmIsRoot(dir))
     {
@@ -110,6 +136,7 @@ static int FmLoad(const char* dir)
         if (g_fm_count >= FM_MAX) break;
         if (info.namelen == 0 || info.name[0] == '.') continue;
         if (!(info.attr & ATTR_DIR)) continue;
+        if (!SettingsAllowConfAccess() && FmIsConfInfo(&info)) continue;
         int n = info.namelen;
         if (n >= FM_NAME_LEN) n = FM_NAME_LEN - 1;
         memcpy(g_fm[g_fm_count].name, info.name, n);
@@ -151,7 +178,7 @@ static void FmShowMessage(const char* l1, const char* l2)
     DrawText2("File manager", (WIDTH - 12 * FONTW * 2) / 2, 30, COL_YELLOW);
     if (l1) DrawText(l1, 20, 100, COL_WHITE);
     if (l2) DrawText(l2, 20, 120, COL_LTGRAY);
-    DrawText("Press X to return", 20, FM_FOOT_Y, COL_GRAY);
+    DrawText("X: back", 20, FM_FOOT_Y, COL_GRAY);
     DispUpdate();
     while (KeyGet() != KEY_X) WaitMs(50);
 }
@@ -194,7 +221,7 @@ static void FmRender(int selected, int scroll)
     }
 
     DrawRect(10, FM_FOOT_Y - 8, WIDTH - 20, 1, COL_GRAY);
-    DrawText("A:Open Y:Del L:New R:Ren X:Up", 10, FM_FOOT_Y, COL_LTGRAY);
+    DrawText("A:Op Y:Del L:New R:mv X", 10, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 }
 
@@ -203,9 +230,9 @@ static Bool FmConfirmDelete(const char* name)
 {
     DrawClear();
     DrawText2("Delete", (WIDTH - 6 * FONTW * 2) / 2, 40, COL_RED);
-    DrawText("Delete this entry?", 20, 100, COL_WHITE);
+    DrawText("Delete entry?", 20, 100, COL_WHITE);
     DrawText(name, 20, 120, COL_YELLOW);
-    DrawText("A: Delete    X: Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
+    DrawText("A:Del X:Cancel", 20, FM_FOOT_Y, COL_LTGRAY);
     DispUpdate();
 
     while (1)
@@ -334,7 +361,7 @@ void FileManagerRun(void)
 {
     if (!DiskAutoMount())
     {
-        FmShowMessage("SD card not found", "Insert a card and try again");
+        FmShowMessage("SD not found", "Insert card, retry");
         return;
     }
 
@@ -353,7 +380,7 @@ void FileManagerRun(void)
         {
             if (FmLoad(g_fm_path) < 0)
             {
-                FmShowMessage("Cannot open folder", g_fm_path);
+                FmShowMessage("Can't open folder", g_fm_path);
                 FmPop(g_fm_path);
             }
             selected = 0;
@@ -393,7 +420,8 @@ void FileManagerRun(void)
             {
                 char full[FM_PATH_LEN];
                 FmFullPath(full, sizeof(full), g_fm_path, name);
-                if (!DirCreate(full)) FmShowMessage("Create failed", full);
+                if (FmConfBlocked(full)) FmShowMessage("Folder protected", NULL);
+                else if (!DirCreate(full)) FmShowMessage("Create failed", full);
                 need_reload = True;
             }
             else need_redraw = True;
@@ -414,7 +442,9 @@ void FileManagerRun(void)
                 char oldp[FM_PATH_LEN], newp[FM_PATH_LEN];
                 FmFullPath(oldp, sizeof(oldp), g_fm_path, g_fm[selected].name);
                 FmFullPath(newp, sizeof(newp), g_fm_path, name);
-                if (!FileMove(oldp, newp)) FmShowMessage("Rename failed", newp);
+                if (FmConfBlocked(oldp) || FmConfBlocked(newp))
+                    FmShowMessage("Folder protected", NULL);
+                else if (!FileMove(oldp, newp)) FmShowMessage("Rename failed", newp);
                 need_reload = True;
             }
             else need_redraw = True;
@@ -455,7 +485,9 @@ void FileManagerRun(void)
                 FmFullPath(full, sizeof(full), g_fm_path, g_fm[selected].name);
                 if (FmConfirmDelete(g_fm[selected].name))
                 {
-                    if (!FileDelete(full))
+                    if (FmConfBlocked(full))
+                        FmShowMessage("Folder protected", NULL);
+                    else if (!FileDelete(full))
                         FmShowMessage("Delete failed", full);
                     need_reload = True;
                 }

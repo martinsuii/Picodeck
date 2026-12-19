@@ -57,7 +57,7 @@ static void PaintChrome(void)
 
     // Bottom hint
     DrawRect(0, PAINT_BOTTOM, WIDTH, HEIGHT - PAINT_BOTTOM, COL_BLACK);
-    DrawText("A:Paint  A+UP/DN:Brush  Y:Colour  X:Save+Exit",
+    DrawText("A:Paint UD:Brush Y:Col X:Save",
              4, PAINT_BOTTOM + 1, COL_LTGRAY);
 }
 
@@ -215,7 +215,7 @@ void PaintAppRun(void)
 
         case KEY_X:
         {
-            DrawTextBg("Save /paint.bmp? A:Yes X:No",
+            DrawTextBg("Save /paint.bmp? A:Y X:N",
                        4, PAINT_BOTTOM + 1, COL_YELLOW, COL_BLACK);
             DispUpdate();
             while (1)
@@ -225,13 +225,13 @@ void PaintAppRun(void)
                 if (s == KEY_A)
                 {
                     if (!DiskAutoMount())
-                        DrawTextBg("No SD card - not saved   ",
+                        DrawTextBg("No SD - not saved",
                                    4, PAINT_BOTTOM + 1, COL_RED, COL_BLACK);
                     else if (PaintSave("/paint.bmp"))
-                        DrawTextBg("Saved to /paint.bmp      ",
+                        DrawTextBg("Saved /paint.bmp",
                                    4, PAINT_BOTTOM + 1, COL_GREEN, COL_BLACK);
                     else
-                        DrawTextBg("Save failed              ",
+                        DrawTextBg("Save failed",
                                    4, PAINT_BOTTOM + 1, COL_RED, COL_BLACK);
                     DispUpdate();
                     WaitMs(1200);

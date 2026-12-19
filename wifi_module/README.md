@@ -89,7 +89,7 @@ The launcher's **SETTINGS → WIFI** menu drives this module when installed:
 - **Connect saved** — cycles through `/wifi_networks.cnf`
 - **Saved networks** — list saved networks, **A** connect, **Y** forget,
   **LEFT/RIGHT** reorder, **X** back
-- **Companion hotspot** — AP-only SoftAP (`PicoPad` / `picodeck`, 192.168.4.1)
+- **Companion hotspot** — AP-only SoftAP (defaults `PicoPad` / `picodeck`, channel 3, 192.168.4.1; configured in `/Conf/hotspot.cnf`)
 - **Disconnect** — leaves the network or stops the hotspot
 
 Every successful station connection is saved automatically. The launcher keeps
@@ -100,9 +100,14 @@ to `/wifi.cnf` for the ESP32 bridge. `/wifi.cfg` is imported once on upgrade.
 
 ```
 HOTSPOT START MyPicoPad|MyPassword
+HOTSPOT START MyPicoPad|MyPassword|6      (optional channel 1-13)
 HOTSPOT STATUS   -> HOTSPOT 2 0 192.168.4.1 MyPicoPad
 HOTSPOT STOP
 ```
+
+The launcher checks the `ap_features` capability bit before sending the
+channel field, so older launcher/module combinations keep working. The
+launcher stores hotspot settings in `/Conf/hotspot.cnf`.
 
 The hotspot is AP-only: starting it drops the station link, stopping it
 re-enables station mode and reconnects the last saved network. DHCP is built

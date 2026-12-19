@@ -15,7 +15,7 @@ running on core 1.
                             version=1.0
     app.bin                 built by ./build.sh
     config.ini              created on install, use AppConfig*
-    data/                   optional, your files and saves
+    pubdata/                optional, your files/saves (only writable folder)
 ```
 
 The launcher copies `app.bin` into a 248 KB flash strip when you launch it.
@@ -69,7 +69,7 @@ Some calls ask the user first. The dialog uses **A: allow (remember)**,
 redraw afterwards.
 
 Flags: `APP_PERM_NETWORK`, `APP_PERM_FLASH`, `APP_PERM_USB`,
-`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`.
+`APP_PERM_BOOTSEL`, `APP_PERM_RECOVERY`, `APP_PERM_ESP32`.
 
 ```c
 if (AppPermission(APP_PERM_NETWORK, "fetch the weather"))
@@ -91,23 +91,58 @@ System:
 
 Config / data:
 - `AppConfigRead(key, buf, max)` / `AppConfigWrite(key, value)`
-- `AppDataPath()` -> `/apps/<id>/data`
+- `AppDataPath()` -> `/apps/<id>/pubdata` (the only writable folder)
 
 USB and flash:
-- `AppUsbInit(setup_desc)` - take over USB (requires approval)
+- `AppUsbInit(setup_desc)` - take over USB as a device (requires approval)
+- `AppUsbHostInit()` - switch the port to host mode (requires approval)
+- `AppUsbMscPresent()` - USB mass-storage stick ready (LUN 0)
+- `AppUsbMscBlockCount()`, `AppUsbMscBlockSize()`
+- `AppUsbMscRead(lba, buf, count)`, `AppUsbMscWrite(lba, buf, count)`
+- `AppUsbHostExit()` - leave host mode
 - `AppFlashErase(addr, size)` - erase game/WiFi flash (requires approval)
 - `AppFlashWrite(addr, data, size)` - program game/WiFi flash (requires approval)
+
+The `examples/usbfm` app is a dual-pane SD ↔ USB file manager built on these
+calls plus FatFs. It is the reference for USB host + mass storage.
+
+USB host notes:
+- The OTG adapter must supply VBUS; many micro-USB ports only accept power.
+- Bulk-Only Transport, LUN 0 only. FAT12/16/32; no exFAT.
+- The port cannot be a device and a host at the same time. Switching resets
+  the USB peripheral; returning to the launcher tears host mode down.
 
 WiFi (native module on core 1):
 - `AppWifiPresent()`, `AppWifiReady()`, `AppWifiLinkUp()`
 - `AppWifiIp()`, `AppWifiRssi()`, `AppWifiSsid()`
 - `AppWifiScan()`, `AppWifiConnect()`, `AppWifiDisconnect()`
-- `AppHttpGet(url, buf, max)` - plain HTTP only (no TLS; requires approval)
+- `AppHttpGet(url, buf, max)` - plain HTTP, or `https://` through the installed SD proxy (requires approval)
 - `AppNetOpen/Send/Recv/State/Close` - raw TCP (requires approval)
 - `AppHotspotStart/Stop`, `AppHotspotState/Clients/Ip/Ssid` - AP-only SoftAP
   (module 1.4.0+, requires the network permission)
 - `AppHostStart/Stop/Features/State/Clients/Ip/Ssid/Kick/Broadcast/Synced/PollEvent/ReadInput`
   - app-owned HTTP page + game WebSocket host over the hotspot (module 1.5.0+)
+
+ESP32 control link (martinsuii/esp32-ctrl over UART0 GP0/GP1, 115200):
+- `AppEsp32Init()`, `AppEsp32Ping(timeout_ms)`
+- `AppEsp32Command(cmd, response, max, timeout_ms)` - send any esp32-ctrl
+  command and get the raw JSON reply (requires `APP_PERM_ESP32`)
+- `AppEsp32Ok(response)`, `AppEsp32JsonInt/Str/Bool`, `AppEsp32LastError()`
+- `AppEsp32SetEventHandler(cb)`, `AppEsp32PollEvent(out, max, timeout_ms)` -
+  asynchronous events such as `gpio.irq`, `wifi.pkt`, `ble.notify`
+- GPIO: `AppEsp32GpioMode/Write/Read/Toggle/Pwm/PwmStop/Adc/Dac/Touch/Pulse/IrqWatch/IrqUnwatch`
+- I2C: `AppEsp32I2cInit/Scan/Read/Write/RawRead/RawWrite`
+- SPI: `AppEsp32SpiInit/Cs/Transfer/Write`
+- ESP32 UART1/2: `AppEsp32UartInit/Write/Read/End`
+- Peripherals: `AppEsp32Rgb/Tone/ToneStop/Servo/ServoStop`
+- ESP32 WiFi: `AppEsp32WifiGetStatus/Scan/Connect/Disconnect/Mode`
+- ESP32 mDNS (esp32-ctrl 1.1.0+): `AppEsp32MdnsStart/Stop/Reset/SetInstance/GetStatus/ServiceAdd/ServiceTxt/Query/Resolve`
+- Credits (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet`; full `built_with` and
+  `credits` text via `AppEsp32Command("credits", ...)`
+- BLE, ESP-NOW, TWAI/CAN, net/TCP/UDP/HTTP/MQTT, LittleFS, NVS, monitor mode,
+  OTA: use `AppEsp32Command()` with the syntax from esp32-ctrl `docs.md`.
+- See `examples/esp32ctl/` and `docs_src/making-apps.md` for wiring and an
+  example. The API owns UART0/GP0/GP1 once initialized.
 
 Theme palette:
 - `AppTheme(idx)` / `AppThemeName()` / `AppThemeVersion()` / `AppThemeCount()`
@@ -122,11 +157,18 @@ UI helpers:
 
 ## Rules for apps
 
-- **There is no sandbox.** Apps are normal PicoLibSDK programs. The permission
-  prompts only cover the API wrappers; an app can call the SDK directly. Only
-  install apps you trust.
+- **Filesystem guard (not an MPU sandbox).** The SDK wraps the SD file APIs:
+  apps can read normal SD files, but `/Conf`, `/Apps` (except their own
+  `/apps/<id>/pubdata/`) and root `/wifi*` credential files are hidden, and all
+  creates/writes/deletes are limited to `/apps/<id>/pubdata/`. Native PicoLibSDK
+  programs can still bypass SDK wrappers; only install apps you trust.
+- HTTPS through the installed proxy is transparent: `AppHttpGet("https://...")`
+  works, but the proxy IP and token are never exposed to the app.
+- **Consent prompts only** cover the API wrappers; an app can call trusted SDK
+  functions directly. Only install apps you trust.
 - **Do not reset peripherals, change clocks, or touch core 1.** The WiFi
-  module owns the radio and its PIO/SPI setup. The SDK runtime in this folder
+  module owns the radio and its PIO/SPI setup. The ESP32 API owns UART0 on
+  GP0/GP1; do not use those pins or UART0 directly while using it. The SDK runtime in this folder
   already skips `RuntimeInit`/`DeviceInit` for that reason.
 - **Do not read the battery ADC (GP29).** It is the CYW43 SPI clock. Use
   `AppBatteryMv()` (last launcher reading).
@@ -164,7 +206,7 @@ Copy `hello.pap` to `/apps` on the SD, then install it from
 Rules:
 - The package filename base must be 8 chars or less (`WIFISCAN.PAP`).
 - Files inside must be 8.3 (`APP.BIN`, `APP.INI`, `ICON.BMP`, ...).
-- `config.ini` and `data/` are never packed.
+- `config.ini` and `pubdata/` (and legacy `data/`) are never packed.
 
 ## Open with app
 

@@ -500,7 +500,9 @@ Bool MscdXferComp(u8 epinx, u8 xres, u16 len)
 						if (n > 0)
 						{
 							MscdItf.xfer_len += n;
-							memmove(MscDataBuf, MscDataBuf + n, len - n);
+							u32 _i;
+							for (_i = 0; _i < len - n; _i++)
+								MscDataBuf[_i] = MscDataBuf[_i + n];
 						}
 
 						// simulate transfer complete so that this driver callback will be fired again

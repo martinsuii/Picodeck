@@ -445,7 +445,7 @@ static void ThemeDefaults(void)
     g_theme.menu_sel_style   = 0;
     g_theme.menu_show_footer = True;
     g_theme.menu_show_status = True;
-    CopyStr(g_theme.menu_help, THEME_TEXT_LEN, "A: Open   X: Back");
+    CopyStr(g_theme.menu_help, THEME_TEXT_LEN, "A:Open X:Back");
 
     // Timing.
     g_theme.boot_ms           = 2000;

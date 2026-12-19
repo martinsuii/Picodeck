@@ -26,8 +26,8 @@ path="${2:-}"
 
 # Partition size and warning headroom (bytes).
 case "$kind" in
-    launcher) limit=$((0x1C000)); warn=$((4096)); label="launcher (112 KB)" ;;
-    recovery) limit=$((0x3000));  warn=$((1024)); label="recovery (12 KB)" ;;
+    launcher) limit=$((0x1D000)); warn=$((4096)); label="launcher (116 KB)" ;;
+    recovery) limit=$((0x2000));  warn=$((1024)); label="recovery (8 KB)" ;;
     app)      limit=$((0x3E000)); warn=$((8192)); label="app slot (248 KB)" ;;
     wifi)     limit=$((0x9FF00)); warn=$((65536)); label="game/WiFi area (640 KB)" ;;
     *) usage ;;

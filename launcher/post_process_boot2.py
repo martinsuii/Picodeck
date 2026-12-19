@@ -3,7 +3,7 @@ Post-process boot2 + launcher binary for M1 layout.
 
 Operations:
   1. Locate the boot vector-table base `0x10000100` in boot2 (256 B at start of bin).
-  2. Replace it with the recovery base (default `0x100FB000`).
+  2. Replace it with the recovery base (default `0x100FC000`).
   3. Recompute CRC32 (RP2040 boot2 polynomial: MPEG-2 / IEEE 802.3 not-reflected).
   4. Write CRC32 to last 4 bytes of boot2.
 
@@ -15,7 +15,7 @@ Boot2 source (boot2_w25q080_RP2040_bin.S) contains:
   word[63] = CRC32       (we recompute this)
 
 Usage:
-  python post_process_boot2.py <bin_file> [--target 0x100FB000]
+  python post_process_boot2.py <bin_file> [--target 0x100FC000]
 
 The bin file is modified in-place.
 """
@@ -89,10 +89,10 @@ def main():
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("bin_file", type=Path)
-    parser.add_argument("--target", default="0x100FB000",
+    parser.add_argument("--target", default="0x100FC000",
                         help="boot2 vector-table target (= recovery base address; "
-                             "default 0x100FB000 for 1 MB layout, "
-                             "use 0x101FB000 for 2 MB layout)")
+                             "default 0x100FC000 for 1 MB layout, "
+                             "use 0x101FC000 for 2 MB layout)")
     args = parser.parse_args()
 
     if not args.bin_file.exists():

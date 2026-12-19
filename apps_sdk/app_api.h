@@ -69,6 +69,7 @@ const char* AppDataPath(void);
 #define APP_PERM_USB       (1u << 2)   // AppUsbInit
 #define APP_PERM_BOOTSEL   (1u << 3)   // AppBootsel
 #define APP_PERM_RECOVERY  (1u << 4)   // AppRecovery
+#define APP_PERM_ESP32     (1u << 5)   // AppEsp32* serial control link
 
 // Returns 1 if every bit in perms is granted, 0 if the user denied it.
 // Prompts on first use unless already granted.
@@ -78,7 +79,21 @@ int  AppHasPermission(uint32_t perms);
 // --- USB device ------------------------------------------------------------
 // Require APP_PERM_USB. Takes over the USB port; class drivers are selected
 // by defining USE_USB_DEV_* before #include "include.h" in the app.
+#ifndef APP_API_NO_USB_DESC
 int  AppUsbInit(const sUsbDevSetupDesc* desc);
+#endif
+
+// --- USB host / mass storage ----------------------------------------------
+// Switches the port to host mode (require APP_PERM_USB). Plug the stick in
+// through an OTG adapter that supplies VBUS. Only LUN 0, Bulk-Only Transport.
+// Block size is normally 512; the file manager uses FatFs on top.
+int      AppUsbHostInit(void);
+void     AppUsbHostExit(void);
+int      AppUsbMscPresent(void);
+uint32_t AppUsbMscBlockCount(void);
+uint32_t AppUsbMscBlockSize(void);
+int      AppUsbMscRead(uint32_t lba, void* buf, uint32_t count);
+int      AppUsbMscWrite(uint32_t lba, const void* buf, uint32_t count);
 
 // --- flash (game/WiFi area only) ------------------------------------------
 // Require APP_PERM_FLASH. Addresses are absolute XIP addresses in
@@ -101,11 +116,200 @@ int  AppWifiScan(AppWifiNet* out, int max, uint32_t timeout_ms);
 void AppWifiConnect(const char* ssid, const char* pass);
 void AppWifiDisconnect(void);
 
-// Plain HTTP GET (no TLS). url must start with http://.
-// Returns body length (headers included) or a negative error.
-// Do not use HTTP and raw sockets at the same time: they share the same 4 KB
-// network scratch area.
+// HTTP GET. http:// goes direct; https:// is transparently routed through the
+// installed SD proxy when active (otherwise returns an error). The app never
+// sees the proxy IP or token. Returns body length (headers included) or a
+// negative error. Do not use HTTP and raw sockets at the same time: they share
+// the same 4 KB network scratch area.
 int AppHttpGet(const char* url, char* out, int max);
+
+
+// --- ESP32 control link (martinsuii/esp32-ctrl over UART0) -----------------
+// Uses UART0 on GP0 (TX -> ESP32 GPIO3/RX0) and GP1 (RX <- ESP32 GPIO1/TX0),
+// 115200 8N1, common GND. Requires APP_PERM_ESP32 on first use. The firmware
+// speaks newline JSON with request ids; async {"event":...} lines are passed
+// to the event handler while waiting for a reply, or returned by PollEvent.
+// Typed helpers return APP_ESP32_OK (0), a byte count >= 0, or a negative
+// APP_ESP32_ERR_*. Remote ok:false replies use APP_ESP32_ERR_REMOTE and the
+// message is available from AppEsp32LastError(). Do not use GP0/GP1 or UART0
+// directly while this API is active. All commands in esp32-ctrl/docs.md are
+// reachable with AppEsp32Command().
+#define APP_ESP32_TX_PIN 0
+#define APP_ESP32_RX_PIN 1
+#define APP_ESP32_BAUD   115200u
+#define APP_ESP32_DEFAULT_TIMEOUT_MS 1500u
+
+#define APP_ESP32_OK           0
+#define APP_ESP32_ERR_DENIED  (-1)
+#define APP_ESP32_ERR_TIMEOUT (-2)
+#define APP_ESP32_ERR_BUFFER  (-3)
+#define APP_ESP32_ERR_TOOLONG (-4)
+#define APP_ESP32_ERR_REMOTE  (-5)
+#define APP_ESP32_ERR_PARSE   (-6)
+
+// Configure UART0 and ask APP_PERM_ESP32 once. Returns APP_ESP32_OK or
+// APP_ESP32_ERR_DENIED. Other calls initialize automatically.
+int  AppEsp32Init(void);
+// Send "ping". Returns 1 when the board answers ok:true, 0 otherwise.
+int  AppEsp32Ping(uint32_t timeout_ms);
+// Send one esp32-ctrl command (text, without the wrapping JSON/id). Fills
+// response with the full JSON reply line (matching this request's id).
+// Returns the reply length (>0, even for ok:false), or APP_ESP32_ERR_*.
+// timeout_ms == 0 uses APP_ESP32_DEFAULT_TIMEOUT_MS.
+int  AppEsp32Command(const char* command, char* response, int max,
+                     uint32_t timeout_ms);
+// 1 when the JSON response has ok:true, else 0.
+int  AppEsp32Ok(const char* response);
+// Last error string from a matching response, or "" after ok:true.
+const char* AppEsp32LastError(void);
+
+// Extract a field from a JSON object/response. Return 1 when found/parsed,
+// 0 when missing/not that type, negative when a string does not fit.
+int  AppEsp32JsonInt(const char* json, const char* key, int* out);
+int  AppEsp32JsonBool(const char* json, const char* key, int* out);
+int  AppEsp32JsonStr(const char* json, const char* key, char* out, int max);
+
+// Async event lines ({"event":"...",...}). The handler is called for events
+// seen while AppEsp32Command waits; keep it short and do not call API from it.
+// Do not use both the handler and PollEvent for the same stream unless ready
+// to handle whichever sees each event first.
+typedef void (*AppEsp32EventHandler)(const char* json);
+void AppEsp32SetEventHandler(AppEsp32EventHandler handler);
+// Wait for one event line into out. Returns line length (>0), 0 on timeout,
+// or APP_ESP32_ERR_*. timeout_ms == 0 polls without waiting when no byte is
+// pending (an in-progress line still finishes).
+int  AppEsp32PollEvent(char* out, int max, uint32_t timeout_ms);
+
+// GPIO (typed wrappers). Pulse timeout follows duration_ms.
+int AppEsp32GpioMode(int pin, const char* mode);
+int AppEsp32GpioWrite(int pin, int value);
+int AppEsp32GpioRead(int pin, int* value);
+int AppEsp32GpioToggle(int pin, int* value);
+int AppEsp32GpioPwm(int pin, int freq_hz, int duty, int resolution_bits);
+int AppEsp32GpioPwmStop(int pin);
+int AppEsp32GpioAdc(int pin, int atten, int* raw, int* mv); // atten <0 = default
+int AppEsp32GpioDac(int pin, int value);
+int AppEsp32GpioTouch(int pin, int* value);
+int AppEsp32GpioPulse(int pin, int duration_ms, const char* edge, int* count);
+int AppEsp32GpioIrqWatch(int pin, const char* edge, const char* pull);
+int AppEsp32GpioIrqUnwatch(int pin);
+
+// I2C (read/write return byte count or APP_ESP32_ERR_*; len 1..256).
+int AppEsp32I2cInit(int sda, int scl, uint32_t freq_hz);
+int AppEsp32I2cScan(uint8_t* addresses, int max);
+int AppEsp32I2cRead(int addr, int reg, void* out, int len);
+int AppEsp32I2cWrite(int addr, int reg, const void* data, int len);
+int AppEsp32I2cRawRead(int addr, void* out, int len);
+int AppEsp32I2cRawWrite(int addr, const void* data, int len);
+
+// SPI (tx/rx lengths 1..512; transfer/write return byte count).
+int AppEsp32SpiInit(int sck, int miso, int mosi, int cs,
+                    uint32_t freq_hz, int mode, int lsb);
+int AppEsp32SpiCs(int value);
+int AppEsp32SpiTransfer(const void* tx, void* rx, int len);
+int AppEsp32SpiWrite(const void* tx, int len);
+
+// ESP32 UART1/2 (ports 1 or 2; data lengths up to 512 bytes).
+int AppEsp32UartInit(int port, int tx, int rx, int baud, int rxbuf);
+int AppEsp32UartWrite(int port, const void* data, int len);
+int AppEsp32UartRead(int port, void* out, int max);
+int AppEsp32UartEnd(int port);
+
+// Peripherals.
+int AppEsp32Rgb(int pin, int r, int g, int b);
+int AppEsp32Tone(int pin, int freq_hz, int duration_ms);
+int AppEsp32ToneStop(int pin);
+int AppEsp32Servo(int pin, int angle);
+int AppEsp32ServoStop(int pin);
+
+// ESP32's own WiFi (independent of PicoDeck's native WiFi module).
+typedef struct {
+    char ssid[33];
+    int  rssi;
+    int  channel;
+    char bssid[18];
+    char auth[20];
+} AppEsp32WifiNet;
+
+typedef struct {
+    int  connected;
+    char mode[8];
+    int  status;
+    char ssid[33];
+    int  rssi;
+    char bssid[18];
+    char ip[16];
+    char gateway[16];
+    char subnet[16];
+    char dns[16];
+    char hostname[33];
+    int  channel;
+    int  txpower;
+    int  monitor_active;
+    char ap_ssid[33];
+    char ap_ip[16];
+    int  ap_clients;
+} AppEsp32WifiStatus;
+
+int AppEsp32WifiGetStatus(AppEsp32WifiStatus* out);
+// Fills up to max networks; returns count (>=0) or APP_ESP32_ERR_*.
+// timeout_ms == 0 uses 15 s.
+int AppEsp32WifiScan(AppEsp32WifiNet* out, int max, uint32_t timeout_ms);
+// Returns 0 when connected, 1 when accepted but not connected, or error.
+int AppEsp32WifiConnect(const char* ssid, const char* pass,
+                        uint32_t timeout_ms);
+int AppEsp32WifiDisconnect(void);
+int AppEsp32WifiMode(const char* mode);
+
+// --- ESP32 mDNS responder and discovery (esp32-ctrl >= 1.1.0) -------------
+// The ESP32 must have a WiFi IP (STA connected or SoftAP up). Start the
+// responder before service/query commands. All return APP_ESP32_OK or
+// APP_ESP32_ERR_*; remote error text is in AppEsp32LastError().
+typedef struct {
+    int  running;
+    char hostname[64];
+    char host[72];       // <hostname>.local
+    char ip[16];
+    char instance[64];
+} AppEsp32MdnsStatus;
+
+typedef struct {
+    char hostname[64];
+    char instance[64];
+    char address[16];
+    int  port;
+} AppEsp32MdnsResult;
+
+// hostname may be NULL/empty to use the firmware default.
+int AppEsp32MdnsStart(const char* hostname);
+int AppEsp32MdnsStop(void);
+// Restart and clear all services/TXT/instance; hostname NULL keeps current.
+int AppEsp32MdnsReset(const char* hostname);
+int AppEsp32MdnsSetInstance(const char* name);
+int AppEsp32MdnsGetStatus(AppEsp32MdnsStatus* out);
+// Leading underscores are optional (e.g. "http" / "tcp").
+int AppEsp32MdnsServiceAdd(const char* service, const char* proto, int port);
+int AppEsp32MdnsServiceTxt(const char* service, const char* proto,
+                           const char* key, const char* value);
+// Blocking query; fills up to max results and returns the count (>=0).
+int AppEsp32MdnsQuery(const char* service, const char* proto,
+                      AppEsp32MdnsResult* out, int max);
+// Resolve a .local host. timeout_ms == 0 uses firmware default (2000 ms).
+// Writes the dotted IP to ip and returns APP_ESP32_OK on success.
+int AppEsp32MdnsResolve(const char* hostname, uint32_t timeout_ms,
+                        char* ip, int ip_max);
+
+// --- ESP32 credits (esp32-ctrl >= 1.1.0) ----------------------------------
+typedef struct {
+    char name[24];
+    char version[16];
+    char author[32];
+    char repo[64];
+} AppEsp32Credits;
+
+// Fetch name/version/author/repo; use AppEsp32Command("credits", ...) for
+// the longer built_with and credits fields.
+int AppEsp32CreditsGet(AppEsp32Credits* out);
 
 // --- hotspot (module >= 1.4.0) --------------------------------------------
 // Starts the module's SoftAP. The hotspot is AP-only: the station link is

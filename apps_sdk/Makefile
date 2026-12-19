@@ -16,6 +16,9 @@ TARGET         ?= app
 # SDK runtime pieces we replace (radio-safe init, compact fatal screen).
 CSRC += app_runtime.c
 CSRC += app_api.c
+CSRC += app_sandbox.c
+CSRC += app_esp32_proto.c
+CSRC += app_esp32.c
 CSRC += qrcode.c
 CSRC += $(APP_CSRC)
 SRC  += $(APP_SRC)
@@ -38,3 +41,13 @@ CSRC := $(filter-out %/sdk_fatal.c,$(CSRC))
 # the launcher: LDFLAGS expanded its default -script= at include time).
 LDSCRIPT := app.ld
 LDFLAGS := $(patsubst -Wl$(strip ,)-script=%,-Wl$(strip ,)-script=$(LDSCRIPT),$(LDFLAGS))
+# Filesystem policy wrappers (apps_sdk/app_sandbox.c).
+LDFLAGS += -Wl,--wrap=FileOpen -Wl,--wrap=FileCreate -Wl,--wrap=FileDelete \
+           -Wl,--wrap=DirCreate -Wl,--wrap=FileMove -Wl,--wrap=FindOpen \
+           -Wl,--wrap=FileExist -Wl,--wrap=FileInfo -Wl,--wrap=GetFileSize \
+           -Wl,--wrap=GetFileAttr -Wl,--wrap=SetFileAttr -Wl,--wrap=GetFileTime \
+           -Wl,--wrap=GetFileDate -Wl,--wrap=SetFileTime -Wl,--wrap=SetFileDate \
+           -Wl,--wrap=SetFileSize -Wl,--wrap=FileWrite -Wl,--wrap=FilePrintChar \
+           -Wl,--wrap=FilePrintText -Wl,--wrap=FilePrintArg -Wl,--wrap=FilePrint \
+           -Wl,--wrap=FileFlush -Wl,--wrap=FileClose -Wl,--wrap=SetDir \
+           -Wl,--wrap=DiskFormat -Wl,--wrap=SetDiskLabel -Wl,--wrap=DiskUnmount

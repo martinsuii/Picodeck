@@ -19,6 +19,10 @@ void CompanionUsbInit(void);
 void CompanionPoll(void);
 void CompanionServicePoll(void);
 
+// Run one safe read-only companion command and capture its reply lines.
+// Returns output length, or -1 when blocked/not available.
+int CompanionConsoleExec(const char* line, char* out, int max);
+
 // Background companion host: USB CDC is always on; the hotspot is optional.
 
 #ifdef __cplusplus

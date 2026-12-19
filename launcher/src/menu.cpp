@@ -10,13 +10,14 @@
 #include "boot_anim.h"
 #include "button_test.h"
 #include "calculator.h"
+#include "cred_mode.h"
 #include "cred_app.h"
-#include "dev_menu.h"
 #include "clock_apps.h"
 #include "file_picker.h"
 #include "file_manager.h"
 #include "fun_apps.h"
 #include "native_wifi.h"
+#include "proxy.h"
 #include "gpio_app.h"
 #include "image_viewer.h"
 #include "midi_pad.h"
@@ -25,6 +26,7 @@
 #include "screensaver.h"
 #include "sd_upgrade.h"
 #include "settings.h"
+#include "log.h"
 
 void WifiMenuRun(void);
 #include "snake.h"
@@ -262,9 +264,9 @@ void RunGame(void)
     {
         DrawClearCol(g_theme.menu_bg);
         DrawCenteredText2("WiFi module", 60, g_theme.menu_title);
-        DrawCenteredText("No game flashed.", 100, g_theme.menu_text);
-        DrawCenteredText("Load a game to replace it.", 120, g_theme.menu_dim);
-        DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
+        DrawCenteredText("No game flashed", 100, g_theme.menu_text);
+        DrawCenteredText("Load a game instead.", 120, g_theme.menu_dim);
+        DrawCenteredText("X: back", 200, g_theme.menu_dim);
         DispUpdate();
         KeyWaitNoPressed();
         while (KeyGet() != KEY_X) WaitMs(50);
@@ -304,12 +306,13 @@ void RunGame(void)
     // watchdog-resets, the next launcher boot will see this magic and
     // auto-relaunch instead of showing menu.
     WATCHDOG_SCRATCH[0] = LAUNCHER_BOOT_MAGIC;
+    LogEvent("GAME", "launch");
 
     JumpToVector(sp, entry, vector_addr, True);
 }
 
 // ---------------------------------------------------------------------------
-// Reboot to BOOTSEL — RP2040 ROM API call
+// To BOOTSEL — RP2040 ROM API call
 // ---------------------------------------------------------------------------
 
 void RebootToBootsel(void)
@@ -330,10 +333,10 @@ static void ShowStub(const char* title, const char* milestone)
 {
     DrawClearCol(g_theme.menu_bg);
     DrawCenteredText2(title, 30, g_theme.menu_title);
-    DrawCenteredText("Not implemented yet", 80, g_theme.menu_text);
-    DrawCenteredText("Coming in milestone:", 100, g_theme.menu_dim);
+    DrawCenteredText("Not implemented", 80, g_theme.menu_text);
+    DrawCenteredText("Coming later:", 100, g_theme.menu_dim);
     DrawCenteredText(milestone, 120, g_theme.menu_text);
-    DrawCenteredText("Press X to return", 200, g_theme.menu_dim);
+    DrawCenteredText("X: back", 200, g_theme.menu_dim);
     DispUpdate();
 
     // Wait for KEY_X
@@ -432,6 +435,7 @@ static void DrawStatusIcons(void)
 static void MenuUpdateStatus(void)
 {
     static u32 last_sd_try = 0;
+    static Bool last_sd_present = False;
     u32 now = Millis();
 
     g_usb_connected = UsbDevCdcIsMounted() || RubberDuckyUsbConnected();
@@ -456,6 +460,13 @@ static void MenuUpdateStatus(void)
         last_sd_try = now;
         if (SDConnect()) g_sd_present = True;
     }
+
+    if (g_sd_present != last_sd_present)
+    {
+        last_sd_present = g_sd_present;
+        LogEvent("SD", g_sd_present ? "inserted/mounted" : "removed");
+    }
+    if (DiskValid() && SettingsLogEnabled()) LogFlush();
 }
 
 static void RenderMenu(int selected, Bool game_valid)
@@ -525,7 +536,7 @@ static void RenderMenu(int selected, Bool game_valid)
         DrawRect(20, fy - 8, WIDTH - 40, 1, g_theme.menu_dim);
 
         if (NativeWifiPresent()) {
-            DrawText("WiFi module installed", 20, fy, g_theme.accent_color);
+            DrawText("WiFi module OK", 20, fy, g_theme.accent_color);
         } else if (game_valid) {
             // PPAD magic at vector_table+0xC0 marks PicoLibSDK loader (= boot
             // variant at 0x10000100) and apps (= default variant at 0x10008000).
@@ -535,7 +546,7 @@ static void RenderMenu(int selected, Bool game_valid)
             if (has_loader && has_app) {
                 DrawText("App: PicoLibSDK", 20, fy, g_theme.ok_color);
             } else if (has_loader) {
-                DrawText("Loader: PicoLibSDK (no app)", 20, fy, g_theme.accent_color);
+                DrawText("PicoLibSDK loader", 20, fy, g_theme.accent_color);
             } else {
                 char name[32];
                 if (PicoDeckReadName(name, sizeof(name))) {
@@ -544,7 +555,7 @@ static void RenderMenu(int selected, Bool game_valid)
                     strcat(buf, name);
                     DrawText(buf, 20, fy, g_theme.ok_color);
                 } else {
-                    DrawText("Game OK (unknown name)", 20, fy, g_theme.ok_color);
+                    DrawText("Game OK (unnamed)", 20, fy, g_theme.ok_color);
                 }
             }
         } else {
@@ -674,15 +685,15 @@ Bool CompanionAppLaunch(int index)
 #endif
 
 // --- SETTINGS -------------------------------------------------------------
-// The visible list is built at runtime: developer mode adds one entry.
+// The visible list is built at runtime: Credential manager toggle adds one entry.
 static const char* const SettingBaseLabels[] = {
     "System Info",
     "Backlight",
     "Themes",
     "WIFI",
     "Flash settings",
-    "Update from SD",
-    "Reboot to BOOTSEL",
+    "Update launcher",
+    "Boot to BOOTSEL",
 };
 static ToolFunc const SettingBaseFuncs[] = {
     SysInfoRun,
@@ -698,7 +709,7 @@ static ToolFunc const SettingBaseFuncs[] = {
 
 // --- SETTINGS > FLASH SETTINGS -------------------------------------------
 static const char* const FlashSettingLabels[] = {
-    "Flasher trasher",
+    "Flasher",
     "Flash backup",
 };
 static ToolFunc const FlashSettingFuncs[] = {
@@ -898,9 +909,9 @@ static void SettingsMenuRun(void)
         n++;
     }
 
-    // Developer mode is a file on the SD card, so this is re-evaluated every
-    // time SETTINGS opens. No reboot needed.
-    if (DevModeEnabled())
+    // Credential manager visibility is a file on the SD card, so this is
+    // re-evaluated every time SETTINGS opens. No reboot needed.
+    if (CredModeEnabled())
     {
         labels[n] = "Credential manager";
         funcs[n]  = CredentialRun;
@@ -946,7 +957,7 @@ static void MenuCheckLowBattery(void)
     DrawText(buf, (WIDTH - (int)StrLen(buf) * FONTW) / 2, 110,
              g_theme.menu_text);
 
-    DrawText("Please charge the PicoPad.",
+    DrawText("Charge PicoPad",
              (WIDTH - 26 * FONTW) / 2, 145, g_theme.menu_text);
     DrawText("Press any button", (WIDTH - 16 * FONTW) / 2, 205,
              g_theme.menu_dim);
@@ -1120,10 +1131,10 @@ void MenuRun(void)
         DrawCenteredText2("No SD card", 44, g_theme.warn_color);
         DrawRect(40, 78, WIDTH - 80, 1, g_theme.menu_dim);
 
-        DrawCenteredText("or carry on without it.", 100, g_theme.menu_text);
-        DrawCenteredText("Insert a card and restart,", 122, g_theme.menu_dim);
+        DrawCenteredText("Games/apps need SD.", 100, g_theme.menu_text);
+        DrawCenteredText("Insert card, restart or", 122, g_theme.menu_dim);
         DrawCenteredText("without it.", 138, g_theme.menu_dim);
-        DrawCenteredText("WiFi and tools still work.", 168, g_theme.menu_text);
+        DrawCenteredText("WiFi/tools work.", 168, g_theme.menu_text);
         DrawCenteredText("Press any button", 210, g_theme.menu_dim);
         DispUpdate();
 
@@ -1136,14 +1147,16 @@ void MenuRun(void)
         while (KeyGet() != NOKEY) WaitMs(20);
     }
 
-    // First-boot tutorial is disabled to keep the release inside the 112 KB
+    // First-boot tutorial is disabled to keep the release inside the 116 KB
     // launcher region. The SD layout is documented in the companion/docs.
     // ShowFirstBootTutorial();
 
     // Start the native WiFi module (no-op when not installed) and seed it
     // from /wifi.cfg. Retried on the status tick if the radio is still loading.
+    ProxyLoad();
     NativeWifiStart();
     if (NativeWifiFailed()) WifiBsodShow();
+    ProxyApplyToModule();
     NativeWifiSeedFromSd();
 
     // Present as a USB CDC device so the desktop/Android companion can
@@ -1178,6 +1191,7 @@ void MenuRun(void)
             t_status = now;
             NativeWifiPublishBattery();
             if (!wifi_seeded && NativeWifiReady()) {
+                ProxyApplyToModule();
                 NativeWifiSeedFromSd();
                 wifi_seeded = True;
             }
@@ -1256,6 +1270,7 @@ void MenuRun(void)
             break;
 
         case KEY_A:    // confirm / select
+            LogEvent("MENU", MenuLabels[selected]);
             switch (selected)
             {
             case MENU_PLAY:
@@ -1283,8 +1298,8 @@ void MenuRun(void)
                     {
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Invalid UF2", 60, 30, g_theme.err_color);
-                        DrawText("File is not a valid UF2 image", 10, 90, g_theme.menu_text);
-                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
+                        DrawText("Invalid UF2", 10, 90, g_theme.menu_text);
+                        DrawText("X: back", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                         need_redraw = True;
@@ -1316,18 +1331,18 @@ void MenuRun(void)
                         // If we get here, flash failed — show error
                         const char* err;
                         switch (fr) {
-                        case FLASH_ERR_OPEN:        err = "Cannot open UF2"; break;
-                        case FLASH_ERR_INVALID:     err = "Invalid UF2 data"; break;
+                        case FLASH_ERR_OPEN:        err = "Can't open UF2"; break;
+                        case FLASH_ERR_INVALID:     err = "Bad UF2 data"; break;
                         case FLASH_ERR_TOO_BIG:     err = "Image too big"; break;
-                        case FLASH_ERR_PROTECTED:   err = "Overlaps protected region"; break;
-                        case FLASH_ERR_WRITE:       err = "Flash write failed"; break;
-                        case FLASH_ERR_INTERRUPTED: err = "Cancelled by user"; break;
+                        case FLASH_ERR_PROTECTED:   err = "Overlaps locked"; break;
+                        case FLASH_ERR_WRITE:       err = "Flash failed"; break;
+                        case FLASH_ERR_INTERRUPTED: err = "Cancelled"; break;
                         default:                    err = "Unknown error"; break;
                         }
                         DrawClearCol(g_theme.menu_bg);
                         DrawText2("Error", 110, 30, g_theme.err_color);
                         DrawText(err, 10, 90, g_theme.menu_text);
-                        DrawText("Press X to return", 10, 200, g_theme.menu_dim);
+                        DrawText("X: back", 10, 200, g_theme.menu_dim);
                         DispUpdate();
                         while (KeyGet() != KEY_X) {}
                     }

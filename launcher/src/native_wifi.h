@@ -20,7 +20,8 @@ int  NativeWifiClients(void);
 
 // Hotspot (SoftAP) control. The hotspot is AP-only; starting it drops the
 // station link and stopping it reconnects the saved station network.
-Bool NativeWifiHotspotStart(const char* ssid, const char* pass);
+Bool NativeWifiHotspotStart(const char* ssid, const char* pass, u8 channel);
+Bool NativeWifiHotspotChannelSupported(void);
 void NativeWifiHotspotStop(void);
 Bool NativeWifiHotspotUp(void);
 const char* NativeWifiHotspotIp(void);

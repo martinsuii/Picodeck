@@ -7,6 +7,19 @@
 #include "../include.h"
 #include "store_net.h"
 #include "native_wifi.h"
+#include "settings.h"
+
+Bool StoreBuildUrl(char* out, int max, const char* suffix)
+{
+    const char* base = SettingsStoreBase();
+    int n = 0;
+    if (!out || max <= 0) return False;
+    for (int i = 0; base[i] && n < max - 1; i++) out[n++] = base[i];
+    if (suffix)
+        for (int i = 0; suffix[i] && n < max - 1; i++) out[n++] = suffix[i];
+    out[n] = 0;
+    return True;
+}
 
 static void StoreCopy(char* dst, const char* src, int max)
 {

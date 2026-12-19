@@ -44,7 +44,7 @@ static char g_filter_ext[8] = "UF2";
 
 static int TextWidth(const char* s)
 {
-    return (int)strlen(s) * FONTW;
+    return (int)StrLen(s) * FONTW;
 }
 
 static void DrawCenteredText(const char* s, int y, u16 color)
@@ -55,11 +55,11 @@ static void DrawCenteredText(const char* s, int y, u16 color)
 static void ShowMessage(const char* title, const char* line1, const char* line2)
 {
     DrawClear();
-    DrawText2(title, (WIDTH - (int)strlen(title) * FONTW * 2) / 2, 30,
+    DrawText2(title, (WIDTH - (int)StrLen(title) * FONTW * 2) / 2, 30,
               COL_YELLOW);
     if (line1) DrawCenteredText(line1, 90, COL_WHITE);
     if (line2) DrawCenteredText(line2, 110, COL_LTGRAY);
-    DrawCenteredText("Press X to return", 200, COL_GRAY);
+    DrawCenteredText("X: back", 200, COL_GRAY);
     DispUpdate();
 
     while (1)
@@ -74,8 +74,8 @@ static void ShowMessage(const char* title, const char* line1, const char* line2)
 // directly, but we filter on our side because we list folders + files together.
 static Bool NameMatchesExt(const char* name, const char* ext)
 {
-    int n = (int)strlen(name);
-    int e = (int)strlen(ext);
+    int n = (int)StrLen(name);
+    int e = (int)StrLen(ext);
     if (e == 0) return True;
     if (n < e + 2) return False;  // need at least "X.EXT"
     if (name[n - e - 1] != '.') return False;
@@ -97,8 +97,8 @@ static Bool NameMatchesExt(const char* name, const char* ext)
 // Append "/name" to path, return new length (or -1 on overflow).
 static int PathPush(char* path, const char* name, int max_len)
 {
-    int plen = (int)strlen(path);
-    int nlen = (int)strlen(name);
+    int plen = (int)StrLen(path);
+    int nlen = (int)StrLen(name);
     // Add separator unless path already ends with /
     Bool need_slash = (plen > 0) && (path[plen-1] != '/');
     int total = plen + (need_slash ? 1 : 0) + nlen + 1;
@@ -112,7 +112,7 @@ static int PathPush(char* path, const char* name, int max_len)
 // Strip last component off path. Returns False if already at root.
 static Bool PathPop(char* path)
 {
-    int n = (int)strlen(path);
+    int n = (int)StrLen(path);
     if (n <= 1) return False;  // already root "/" or empty
     // Strip trailing slash if any (shouldn't be there normally)
     if (path[n-1] == '/') { path[n-1] = 0; n--; }
@@ -243,7 +243,7 @@ static void RenderList(int selected, int scroll_top)
     // Title — current path (truncated if too long)
     char title[64];
     int max_chars = sizeof(title) - 1;
-    int plen = (int)strlen(g_current_path);
+    int plen = (int)StrLen(g_current_path);
     if (plen <= max_chars) {
         strcpy(title, g_current_path);
     } else {
@@ -318,7 +318,7 @@ static void RenderList(int selected, int scroll_top)
         strcat(footer, numbuf);
     }
     DrawText(footer, 10, PICKER_FOOTER_Y, COL_LTGRAY);
-    DrawText("A=Open  X=Up/Cancel",
+    DrawText("A=Open X=Up/Back",
              WIDTH - 19*FONTW, PICKER_FOOTER_Y, COL_LTGRAY);
 
     DispUpdate();
@@ -352,8 +352,8 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
     if (!DiskAutoMount())
     {
         ShowMessage("LOAD from SD",
-                    "SD card not found",
-                    "Insert SD card and try again");
+                    "SD not found",
+                    "Insert card, retry");
         return PICKER_RESULT_CANCEL;
     }
 
@@ -374,10 +374,10 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
             if (n < 0)
             {
                 char msg[80];
-                strcpy(msg, "Cannot open ");
+                strcpy(msg, "Can't open ");
                 strcat(msg, g_current_path);
                 ShowMessage("LOAD from SD", msg,
-                            "Going back to root");
+                            "Back to root");
                 strcpy(g_current_path, "/");
                 continue;
             }
@@ -444,14 +444,14 @@ PickerResult FilePickerRun(const char* dir_path, const char* pattern,
             case ENT_FILE:
                 {
                     // Compose full path
-                    int total = (int)strlen(g_current_path) + 1
-                              + (int)strlen(g_entries[selected].name) + 1;
+                    int total = (int)StrLen(g_current_path) + 1
+                              + (int)StrLen(g_entries[selected].name) + 1;
                     if (total > out_len) {
                         ShowMessage("Path too long", "", "");
                         break;
                     }
                     strcpy(out_path, g_current_path);
-                    if (g_current_path[strlen(g_current_path)-1] != '/')
+                    if (g_current_path[StrLen(g_current_path)-1] != '/')
                         strcat(out_path, "/");
                     strcat(out_path, g_entries[selected].name);
                     return PICKER_RESULT_SELECTED;

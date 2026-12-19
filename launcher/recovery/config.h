@@ -7,8 +7,9 @@
 #ifndef _RECOVERY_CONFIG_H
 #define _RECOVERY_CONFIG_H
 
-// Recovery runs from its own partition in the tail of the launcher region.
-// Keep it small: no USB stack, no sound, no SD/FAT, no random, no calendar.
+// Recovery runs from its own 8 KB partition in the tail of the launcher
+// region. Keep it small: no USB stack, no sound, no SD/FAT, no random,
+// no calendar, no config/malloc/alarm init (slim recovery runtime).
 #define USE_USBPAD          0
 #define USE_SCREENSHOT      0
 #define USE_PWMSND          0
@@ -21,8 +22,14 @@
 #define USE_RTC             0
 #define USE_CALENDAR        0
 #define USE_CALENDAR64      0
+// Slim recovery runtime skips config/malloc/alarm/spinlock/draw-stdio init.
+#define USE_CONFIG          0
+#define USE_ALARM           0
+#define USE_SPINLOCK        0
+#define USE_DRAW_STDIO      0
 
-// Same 8x8 font as the launcher so the menu looks identical.
+// Recovery UI uses its own tiny packed 5x8 font (src/rec_font.h); the SDK
+// font is not linked.
 #define FONT                FontBold8x8
 #define FONTH               8
 
@@ -32,7 +39,6 @@
 #define USE_USB_DEV_CDC     0
 #define USE_USB_DEV_MSC     0
 #define USE_USB_DEV_HID     0
-#define USE_RING            1
 
 // Flash layout mirrors the launcher with the recovery image in the tail.
 #ifndef RECOVERY_2MB
@@ -40,11 +46,11 @@
 #endif
 
 #if RECOVERY_2MB
-  #define RECOVERY_FLASH_BASE  0x101FB000u
+  #define RECOVERY_FLASH_BASE  0x101FC000u
   #define RECOVERY_FLASH_END   0x101FE000u
   #define LAUNCHER_FLASH_BASE  0x101DF000u
 #else
-  #define RECOVERY_FLASH_BASE  0x100FB000u
+  #define RECOVERY_FLASH_BASE  0x100FC000u
   #define RECOVERY_FLASH_END   0x100FE000u
   #define LAUNCHER_FLASH_BASE  0x100DF000u
 #endif

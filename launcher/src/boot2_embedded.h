@@ -2,8 +2,8 @@
 //
 // !! OBSOLETE / UNUSED !!
 // Hardcoded 1 MB-layout boot2 with jump target 0x100F0000. The current boot
-// chain points boot2 at the recovery partition (0x100FB000 on 1 MB,
-// 0x101FB000 on 2 MB) and is patched at build time, not from this array.
+// chain points boot2 at the recovery partition (0x100FC000 on 1 MB,
+// 0x101FC000 on 2 MB) and is patched at build time, not from this array.
 // Do not use this without regenerating it for the active layout.
 
 #ifndef _BOOT2_EMBEDDED_H

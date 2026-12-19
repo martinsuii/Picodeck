@@ -55,10 +55,13 @@ launcher, tool box and small app computer.
 
 ### Recovery and safety
 
-- `boot2` jumps to a separate **12 KB recovery image**, which then chain-loads
+- `boot2` jumps to a separate **8 KB recovery image**, which then chain-loads
   the launcher. A bad launcher never takes recovery down with it.
-- Hold **UP + X** at power-on/RESET for the recovery menu:
-  *Boot launcher / Boot to BOOTSEL / Restart*.
+- Hold **UP + X** at power-on/RESET for the recovery menu. It is a plain black
+  console with small monochrome text: *Boot launcher / Reboot to bootloader /
+  Reset settings / Wipe boot flags / Recovery info / Restart*. Destructive
+  actions ask for confirmation, and Recovery info shows why recovery opened,
+  launcher validation, layout and boot flags.
 - Launcher updates write the **recovery image first**, then the launcher. A
   power loss leaves recovery intact.
 - Game flashes write **boot2 first**, verify it, then write the game.
@@ -72,27 +75,33 @@ launcher, tool box and small app computer.
 
 - The Pico W radio runs on **core 1** from a separate module image
   (`wifi_module`, currently 1.6.0). The launcher stays on core 0.
-- WiFi menu: Scan, Connect saved, **Saved networks** (list, connect, forget, reorder), Companion hotspot, Disconnect.
+- WiFi menu: Scan networks, Connect saved, **Saved networks** (list, connect, forget, reorder), WiFi status, HTTPS setup, Connection test, Companion hotspot, Disconnect.
 - **mDNS:** the module answers `picopad.local` with its current station or hotspot IP (UDP 5353); use it from a browser or the companion on the same network.
 - **Saved networks manager:** **SETTINGS → WIFI → Saved networks** — **A** connect, **Y** forget, **LEFT/RIGHT** reorder, **X** back. Forgetting the active network clears the link and tries the next saved one.
-- **Hotspot mode:** an AP-only SoftAP (`PicoPad` / `picodeck`,
-  `192.168.4.1`). It runs in the background after starting and exposes the
-  companion link on TCP 2323.
+- **Hotspot mode:** an AP-only SoftAP (defaults `PicoPad` / `picodeck`,
+  channel 3, configurable through the hidden hotspot settings screen and
+  stored in `/Conf/hotspot.cnf`), at `192.168.4.1`. It runs in the background
+  after starting and exposes the companion link on TCP 2323.
 - **Saved networks:** `/wifi_networks.cnf` holds up to 16 networks, newest
   first. Every successful connection is saved automatically; `/wifi.cnf`
   stays as the two-line mirror the ESP32 bridge understands.
 - **Auto-install:** open **SETTINGS → WIFI** with no module installed and it
   offers to flash `/wifi_module.uf2` (or `/apps/wifi_module.uf2`) for you. The
   WiFi BSOD also offers a reinstall.
-- **Hotspot:** `SETTINGS → WIFI → Companion hotspot`. The phone joins
-  `PicoPad` (password `picodeck`) and the companion connects to
-  `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi icon
-  while the companion host is running.
+- **Hotspot:** `SETTINGS → WIFI → Companion hotspot`. The phone joins the
+  configured SSID (default `PicoPad` / `picodeck`) and the companion connects
+  to `192.168.4.1:2323`. The launcher shows a smiley icon next to the WiFi
+  icon while the companion host is running.
 - The module also serves a small HTTP page at `http://192.168.4.1/` and a
   WebSocket status feed at `/ws`; file uploads still use the companion link.
   Apps can switch the same native server to their own page and game WebSocket
   with `AppHostStart` (module 1.5.1+).
-- Raw TCP for apps and a plain HTTP GET client in the module. No TLS.
+- **HTTPS proxy:** run `tools/picodeck_proxy.py` on a PC on the same LAN; it
+  writes `PROXY.PXY`, which **SETTINGS → WIFI → HTTPS setup** installs to
+  `/Conf/PROXY.CFG`. Store/theme downloads and `https://` app GETs then go
+  through `/T/<token>/https/<host><path>` with real TLS on the PC.
+- Raw TCP for apps and a plain HTTP GET client in the module. No TLS in the
+  module itself.
 - The launcher keeps the module alive while apps run; leaving an app does not
   restart the device.
 
@@ -111,7 +120,7 @@ launcher, tool box and small app computer.
                              open=txt            (optional file types)
       app.bin                compiled app
       config.ini             per-app settings
-      data/                  per-app files
+      pubdata/               per-app files (the only writable folder)
   ```
 
 - **APPS → App Store → From SD card** installs folders or single-file `.pap`
@@ -126,9 +135,12 @@ launcher, tool box and small app computer.
   - config: `AppConfigRead/Write`, `AppDataPath`
   - WiFi: status, scan, connect, disconnect, `AppHttpGet`
   - raw TCP: `AppNetOpen/Send/Recv/Close` (module 1.2.18+)
+  - ESP32 control link: `AppEsp32*` over UART0 GP0/GP1 to a classic ESP32
+    running `martinsuii/esp32-ctrl` (commands, GPIO/I2C/SPI/UART, ESP32 WiFi)
   - theme: `AppTheme(...)`, `AppThemeName()`
   - files: `AppArgPath()` when opened from the file manager
   - peripherals: PWM sound, RTC/calendar, random, USB device (CDC/HID)
+  - USB host: mass storage on an OTG adapter (`AppUsbHostInit`, `AppUsbMsc*`)
   - flash: `AppFlashErase/Write` for the game/WiFi area
   - permissions: `AppPermission(...)` prompts for network, flash, USB,
     BOOTSEL and recovery; grants are remembered per app
@@ -173,7 +185,17 @@ launcher, tool box and small app computer.
   ```
 
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
-  omitted from the release build to stay inside the 112 KB launcher region.
+  omitted from the release build to stay inside the 116 KB launcher region.
+- The built-in SD File Manager hides `/Conf` and blocks changes inside it by
+  default; allow access with the `/Conf` flag in the hidden settings editor.
+- Log mode keeps events in a RAM ring and appends them to `/log.log` whenever
+  the SD card is mounted.
+- The **Docs** app (`apps_sdk/examples/docs`) is a pager that starts empty and
+  downloads a self-extracting docs pack from `<storefront>/assets/docs/`; the
+  **Developer codes** page is included in the downloaded pack (not bundled
+  offline). Build the pack with
+  `python3 docs_src/pack_docs.py --out <assets/docs>` and publish that folder
+  with the storefront assets.
 
 ### Themes and tools
 
@@ -190,18 +212,23 @@ launcher, tool box and small app computer.
 
 ### Store and developer accounts
 
-- **APPS → App Store → From internet** pulls apps from
-  `http://pico.msuii.dev/assets/apps/`; themes use the same chunked download.
+- **APPS → App Store → From internet** pulls apps from the configured
+  storefront (default `http://pico.msuii.dev`) `/assets/apps/`; themes and the
+  Docs app use the same chunked download. Self-hosters can change the
+  storefront URL in the settings editor (`/Conf/store.cnf` is mirrored for the
+  Docs app).
 - <https://pico.msuii.dev> is the catalogue: browse and download without an
   account, upload with one.
-- Registration needs a one-time token from a PicoPad. Enter `789789` in
-  **FUN → Calculator** to open the hidden developer menu, turn developer mode
-  on (writes `/Conf/dev.txt`), then **SETTINGS → Credential manager** to
-  generate a token.
+- Registration needs a one-time token from a PicoPad. Enter `(35)789789` in
+  **FUN → Calculator** to toggle Credential manager visibility (writes
+  `/Conf/credman.txt`), then **SETTINGS → Credential manager** to generate a
+  token.
 - Uploads wait in a moderation queue. Approving publishes the chunks and
   `index.txt` that the device reads.
 - The site and moderation server source lives in `storefront/`; it is built
-  and deployed separately from the firmware.
+  and deployed separately from the firmware. It also exposes a JSON API at
+  `/api/v1` for catalogue browsing, search, uploads and moderation (see
+  `storefront/README.md`).
 
 ### Version note
 
@@ -246,14 +273,33 @@ boot2 preserves the recovery chain.
 0x10050000  launcher RAM snapshot      0x37800, used only while an app runs
 0x100A0000  custom app slot             248 KB
 0x100DE000  app install record          4 KB
-0x100DF000  launcher                    112 KB
-0x100FB000  recovery                    12 KB
+0x100DF000  launcher main               112 KB
+0x100FB000  old-recovery stub           256 B
+0x100FB100  launcher late code          3.75 KB
+0x100FC000  recovery                    8 KB
 0x100FE000  settings                    4 KB
 0x100FF000  CF2 config                  4 KB
 ```
 
+The launcher image also carries a 24-byte trampoline at the old recovery
+address `0x100FB000`; older boot2 images and WiFi-module UF2s still reach the
+new recovery at `0x100FC000`.
+
 The second 1 MB of flash is left untouched (CIRCUITPY-safe) in the default
-layout. A 2 MB layout is available with `-DLAUNCHER_2MB=1`.
+layout. A 2 MB layout is available with `-DLAUNCHER_2MB=1` (launcher/stub/late
+at `0x101DF000` / `0x101FB000` / `0x101FB100`, recovery at `0x101FC000`).
+
+## Hidden calculator codes
+
+Enter these codes in **FUN → Calculator**, including the brackets:
+
+| Code | Action |
+| --- | --- |
+| `(35)789789` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
+| `(35)471471` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
+| `(35)108108` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
+| `(35)888222` | Open **settings editor** (backlight, log mode, `/Conf` access in File Manager, storefront URL, reset defaults). |
+| `(35)888999` | Open **companion protocol console** (whitelisted query commands). |
 
 ## Build
 
@@ -332,8 +378,9 @@ scripts/clean.sh         # remove generated build output
 
 1. **New device:** flash `PICODECK_install.uf2` in BOOTSEL mode (drag it onto
    the `RPI-RP2` drive).
-2. **Existing PicoDeck:** copy the update to the SD as `update.uf2`, then
-   **SETTINGS → Update from SD**.
+2. **Existing PicoDeck:** with WiFi connected use **SETTINGS → Update
+   launcher** to download the newest release, or copy the update to the SD as
+   `update.uf2` and use the same menu item offline.
 3. Copy the WiFi asset to the SD as `wifi_module.uf2`; open
    **SETTINGS → WIFI** and accept the install prompt.
 4. Put MakeCode Arcade games in `/Arcade` and load them with **LOAD from SD**.
@@ -384,8 +431,8 @@ PicoDeck would not exist without these projects:
 - **No TLS in the WiFi module.** The direct app store is plain HTTP; the
   desktop companion can fetch HTTPS and proxy packages.
 - **No companion authentication.** The hotspot uses WPA2, but anyone who joins
-  it can upload files. Change the fixed default password with an app or a
-  custom build if you use the hotspot in public.
+  it can upload files. Change the default password in the hidden hotspot
+  settings if you use the hotspot in public.
 - **App snapshot flash writes.** Returning from an app without a reboot saves
   ~227 KB to flash on launch, which costs a second or two and some flash wear.
 - **Windows companion** does not bundle the native `serialport` module in this
