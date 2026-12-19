@@ -83,6 +83,18 @@ int  AppHasPermission(uint32_t perms);
 int  AppUsbInit(const sUsbDevSetupDesc* desc);
 #endif
 
+// --- USB host / mass storage ----------------------------------------------
+// Switches the port to host mode (require APP_PERM_USB). Plug the stick in
+// through an OTG adapter that supplies VBUS. Only LUN 0, Bulk-Only Transport.
+// Block size is normally 512; the file manager uses FatFs on top.
+int      AppUsbHostInit(void);
+void     AppUsbHostExit(void);
+int      AppUsbMscPresent(void);
+uint32_t AppUsbMscBlockCount(void);
+uint32_t AppUsbMscBlockSize(void);
+int      AppUsbMscRead(uint32_t lba, void* buf, uint32_t count);
+int      AppUsbMscWrite(uint32_t lba, const void* buf, uint32_t count);
+
 // --- flash (game/WiFi area only) ------------------------------------------
 // Require APP_PERM_FLASH. Addresses are absolute XIP addresses in
 // [0x10000100, 0x100A0000). Erase: 4 KB aligned. Write: 256-byte aligned

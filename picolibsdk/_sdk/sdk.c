@@ -184,6 +184,10 @@
 #include "usb_src/sdk_usb_host_cdc.c"
 #endif
 
+#if USE_USB_HOST_MSC
+#include "usb_src/sdk_usb_host_msc.c"
+#endif
+
 #if USE_USB_HOST_HID
 #include "usb_src/sdk_usb_host_hid.c"
 #endif

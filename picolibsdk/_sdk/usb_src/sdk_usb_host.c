@@ -27,7 +27,7 @@
 #include "../usb_inc/sdk_usb_host.h"
 #include "../usb_inc/sdk_usb_host_cdc.h"	// USB Communication Device Class (host)
 #include "../usb_inc/sdk_usb_host_hid.h"	// USB Human Interface Device Class (host)
-//#include "../usb_inc/sdk_usb_host_msc.h"	// USB Mass Storage Class (host)
+#include "../usb_inc/sdk_usb_host_msc.h"	// USB Mass Storage Class (host)
 //#include "../usb_inc/sdk_usb_host_vendor.h"	// USB Vendor Device Class (host)
 //#include "../usb_inc/sdk_usb_setuph.h"
 
@@ -68,17 +68,18 @@ const sUsbHostDrv UsbHostDrv[] = {
 	},
 #endif
 
-/*
 #if USE_USB_HOST_MSC	// use USB MSC Mass Storage Class (host)
 	{
 		MschInit,	// initialize class driver
+		MschTerm,	// terminate class driver
 		MschOpen,	// open device class interface
-		MschSetConfig,	// set config interface
-		MschXferComp,	// transfer complete callback
-		MschClose,	// close device interface
+		MschCfg,	// configure interface
+		MschComp,	// transfer complete callback
+		MschClose,	// close device
+		NULL,		// sending SOF (NULL=not used)
+		NULL,		// schedule driver (NULL=not used)
 	},
 #endif
-*/
 
 #if USE_USB_HOST_HID	// use USB HID Human Interface Device, value = number of interfaces (host)
 	{

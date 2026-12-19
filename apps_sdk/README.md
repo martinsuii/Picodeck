@@ -94,9 +94,23 @@ Config / data:
 - `AppDataPath()` -> `/apps/<id>/pubdata` (the only writable folder)
 
 USB and flash:
-- `AppUsbInit(setup_desc)` - take over USB (requires approval)
+- `AppUsbInit(setup_desc)` - take over USB as a device (requires approval)
+- `AppUsbHostInit()` - switch the port to host mode (requires approval)
+- `AppUsbMscPresent()` - USB mass-storage stick ready (LUN 0)
+- `AppUsbMscBlockCount()`, `AppUsbMscBlockSize()`
+- `AppUsbMscRead(lba, buf, count)`, `AppUsbMscWrite(lba, buf, count)`
+- `AppUsbHostExit()` - leave host mode
 - `AppFlashErase(addr, size)` - erase game/WiFi flash (requires approval)
 - `AppFlashWrite(addr, data, size)` - program game/WiFi flash (requires approval)
+
+The `examples/usbfm` app is a dual-pane SD ↔ USB file manager built on these
+calls plus FatFs. It is the reference for USB host + mass storage.
+
+USB host notes:
+- The OTG adapter must supply VBUS; many micro-USB ports only accept power.
+- Bulk-Only Transport, LUN 0 only. FAT12/16/32; no exFAT.
+- The port cannot be a device and a host at the same time. Switching resets
+  the USB peripheral; returning to the launcher tears host mode down.
 
 WiFi (native module on core 1):
 - `AppWifiPresent()`, `AppWifiReady()`, `AppWifiLinkUp()`

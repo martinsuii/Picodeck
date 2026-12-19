@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated December 2026</span><span>·</span>
-        <span>10 min read</span>
+        <span>11 min read</span>
       </div>
     </div>
     
@@ -220,14 +220,29 @@ and can call the SDK directly. Only install apps you trust.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="usb-and-flash">USB and flash<a class="headerlink" href="#usb-and-flash" title="Permanent link"></a></h3>
-<pre><code class="language-c">AppUsbInit(&amp;my_setup_desc);          // asks before taking over USB
+<h3 id="usb-host-mode-and-flash">USB, host mode and flash<a class="headerlink" href="#usb-host-mode-and-flash" title="Permanent link"></a></h3>
+<pre><code class="language-c">AppUsbInit(&amp;my_setup_desc);          // asks before taking over USB as a device
 AppFlashErase(0x10020000, 4096);     // asks; 4 KB aligned
 AppFlashWrite(0x10020000, buf, 256); // asks; 256 B aligned, data in RAM
 </code></pre>
 <p>Flash is restricted to <code>0x10000100..0x100A0000</code> (game/WiFi area). The wrapper
 parks core 1 while erasing/programming so the WiFi module does not execute
 from flash mid-operation. Do not call <code>FlashErase</code>/<code>FlashProgram</code> directly.</p>
+<p>USB host mode (OTG adapter + storage stick):</p>
+<pre><code class="language-c">AppUsbHostInit();                    // asks; switches the port to host
+while (!AppUsbMscPresent()) WaitMs(200);
+char buf[512];
+AppUsbMscRead(0, buf, 1);            // LBA 0
+AppUsbHostExit();
+</code></pre>
+<ul>
+<li>VBUS must be supplied by the OTG adapter/hub. A plain adapter does not
+  generate 5 V.</li>
+<li>Bulk-Only Transport, LUN 0 only, FAT12/16/32 (no exFAT).</li>
+<li>Host and device modes are exclusive; the peripheral is reset when switching.</li>
+<li><code>examples/usbfm</code> is the reference: FatFs on SD (<code>0:</code>) and USB (<code>1:</code>) with a
+dual-pane browser, copy and delete.</li>
+</ul>
 <h3 id="config-and-data">Config and data<a class="headerlink" href="#config-and-data" title="Permanent link"></a></h3>
 <pre><code class="language-c">char value[48];
 if (AppConfigRead(&quot;host&quot;, value, sizeof(value)) &gt; 0) { /* ... */ }
@@ -484,6 +499,8 @@ There is no serial console in apps.</p>
 <li><a href="https://github.com/martinsuii/Picodeck/tree/main/apps_sdk/examples/hello"><code>examples/hello</code></a> — drawing, WiFi status, scan.</li>
 <li><a href="https://github.com/martinsuii/Picodeck/tree/main/apps_sdk/examples/wifiscan"><code>examples/wifiscan</code></a> — status, scan, connect.</li>
 <li><a href="https://github.com/martinsuii/Picodeck/tree/main/apps_sdk/examples/nettest"><code>examples/nettest</code></a> — raw TCP, HTTP-style GET.</li>
+<li><a href="../apps_sdk/examples/usbfm"><code>examples/usbfm</code></a> — USB host mass storage + FatFs,
+dual-pane SD ↔ USB file manager.</li>
 </ul>
 <h2 id="distribution">Distribution<a class="headerlink" href="#distribution" title="Permanent link"></a></h2>
 <p>For a local app, copy the folder to <code>/Apps</code>. For a single file, copy the
@@ -518,7 +535,7 @@ catalogue index; see <a href="contributing.html#app-store">Contributing → App 
 <li><a href="#app-api">App API</a><ul>
 <li><a href="#permissions">Permissions</a></li>
 <li><a href="#entry-and-system">Entry and system</a></li>
-<li><a href="#usb-and-flash">USB and flash</a></li>
+<li><a href="#usb-host-mode-and-flash">USB, host mode and flash</a></li>
 <li><a href="#config-and-data">Config and data</a></li>
 <li><a href="#theme">Theme</a></li>
 <li><a href="#open-with-app">Open with app</a></li>

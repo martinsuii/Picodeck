@@ -145,10 +145,10 @@ and can call the SDK directly. Only install apps you trust.
 | `AppId()` | app folder id |
 | `AppApiVersion()` | API version (1) |
 
-### USB and flash
+### USB, host mode and flash
 
 ```c
-AppUsbInit(&my_setup_desc);          // asks before taking over USB
+AppUsbInit(&my_setup_desc);          // asks before taking over USB as a device
 AppFlashErase(0x10020000, 4096);     // asks; 4 KB aligned
 AppFlashWrite(0x10020000, buf, 256); // asks; 256 B aligned, data in RAM
 ```
@@ -156,6 +156,23 @@ AppFlashWrite(0x10020000, buf, 256); // asks; 256 B aligned, data in RAM
 Flash is restricted to `0x10000100..0x100A0000` (game/WiFi area). The wrapper
 parks core 1 while erasing/programming so the WiFi module does not execute
 from flash mid-operation. Do not call `FlashErase`/`FlashProgram` directly.
+
+USB host mode (OTG adapter + storage stick):
+
+```c
+AppUsbHostInit();                    // asks; switches the port to host
+while (!AppUsbMscPresent()) WaitMs(200);
+char buf[512];
+AppUsbMscRead(0, buf, 1);            // LBA 0
+AppUsbHostExit();
+```
+
+- VBUS must be supplied by the OTG adapter/hub. A plain adapter does not
+  generate 5 V.
+- Bulk-Only Transport, LUN 0 only, FAT12/16/32 (no exFAT).
+- Host and device modes are exclusive; the peripheral is reset when switching.
+- `examples/usbfm` is the reference: FatFs on SD (`0:`) and USB (`1:`) with a
+dual-pane browser, copy and delete.
 
 
 ### Config and data
@@ -454,6 +471,8 @@ There is no serial console in apps.
 - [`examples/hello`](../apps_sdk/examples/hello) — drawing, WiFi status, scan.
 - [`examples/wifiscan`](../apps_sdk/examples/wifiscan) — status, scan, connect.
 - [`examples/nettest`](../apps_sdk/examples/nettest) — raw TCP, HTTP-style GET.
+- [`examples/usbfm`](../apps_sdk/examples/usbfm) — USB host mass storage + FatFs,
+dual-pane SD ↔ USB file manager.
 
 ## Distribution
 

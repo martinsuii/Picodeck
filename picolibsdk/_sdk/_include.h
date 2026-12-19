@@ -181,10 +181,10 @@
 #include "usb_inc/sdk_usb_host.h"	// USB Host Class Driver
 #include "usb_inc/sdk_usb_host_cdc.h"	// USB Communication Device Class (host)
 #include "usb_inc/sdk_usb_host_hid.h"	// USB Human Interface Device Class (host)
+#include "usb_inc/sdk_usb_host_msc.h"	// USB Mass Storage Class (host)
 #endif
 
 /*
-#include "usb_inc/sdk_usb_host_msc.h"	// USB Mass Storage Class (host)
 #include "usb_inc/sdk_usb_host_vendor.h" // USB Vendor Device Class (host)
 */
 

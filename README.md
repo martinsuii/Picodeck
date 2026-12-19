@@ -140,6 +140,7 @@ launcher, tool box and small app computer.
   - theme: `AppTheme(...)`, `AppThemeName()`
   - files: `AppArgPath()` when opened from the file manager
   - peripherals: PWM sound, RTC/calendar, random, USB device (CDC/HID)
+  - USB host: mass storage on an OTG adapter (`AppUsbHostInit`, `AppUsbMsc*`)
   - flash: `AppFlashErase/Write` for the game/WiFi area
   - permissions: `AppPermission(...)` prompts for network, flash, USB,
     BOOTSEL and recovery; grants are remembered per app

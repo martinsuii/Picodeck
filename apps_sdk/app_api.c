@@ -13,6 +13,7 @@
 
 static char g_wifi_ip[16];
 static char g_wifi_ssid[33];
+static Bool g_usbHostMode = False;
 
 // ---------------------------------------------------------------------------
 // Handoff / identity
@@ -160,6 +161,8 @@ static const LauncherApi* FindLauncherApi(void)
 
 void AppExit(void)
 {
+    if (g_usbHostMode) { UsbTerm(); g_usbHostMode = False; }
+
     // Preferred: restore the launcher's RAM and re-enter its menu without a
     // chip reset. The launcher writes the snapshot before every app launch.
     if (WATCHDOG_SCRATCH[APP_SCRATCH_SNAPSHOT] == APP_SNAPSHOT_VALID)
@@ -751,8 +754,113 @@ int AppUsbInit(const sUsbDevSetupDesc* desc)
 {
     if (!desc) return -1;
     if (!AppPermission(APP_PERM_USB, "take over the USB port")) return -2;
+    if (g_usbHostMode) { UsbTerm(); g_usbHostMode = False; }
     UsbDevInit(desc);
     return 0;
+}
+
+// ---------------------------------------------------------------------------
+// USB host / mass storage
+// ---------------------------------------------------------------------------
+
+static int UsbMscAddr(void)
+{
+    for (u8 a = 1; a < USE_USB_HOST_DEVNUM; a++)
+        if (MschMounted(a)) return (int)a;
+    return -1;
+}
+
+int AppUsbHostInit(void)
+{
+    if (!AppPermission(APP_PERM_USB, "switch the USB port to host mode")) return -2;
+
+    // Drop whatever the launcher or the app left in device mode.
+    UsbTerm();
+    UsbHostInit();
+    g_usbHostMode = True;
+    return 0;
+}
+
+void AppUsbHostExit(void)
+{
+    if (!g_usbHostMode) return;
+    UsbTerm();
+    g_usbHostMode = False;
+}
+
+int AppUsbMscPresent(void)
+{
+    if (UsbMscAddr() >= 0) return 1;
+
+    // A configured device that has not answered READ CAPACITY yet: poke it.
+    for (u8 a = 1; a < USE_USB_HOST_DEVNUM; a++) MschRetry(a);
+    return (UsbMscAddr() >= 0) ? 1 : 0;
+}
+
+u32 AppUsbMscBlockCount(void)
+{
+    int a = UsbMscAddr();
+    return (a >= 0) ? MschBlockCount((u8)a) : 0;
+}
+
+u32 AppUsbMscBlockSize(void)
+{
+    int a = UsbMscAddr();
+    return (a >= 0) ? MschBlockSize((u8)a) : 0;
+}
+
+static int MscWait(u8 addr)
+{
+    u32 start = Time();
+    while (MschBusy(addr))
+    {
+        if ((Time() - start) > 5000000u) return -4; // 5 s
+        WaitMs(0);
+    }
+    return (MschError(addr) == 0) ? 0 : -2;
+}
+
+static int AppUsbMscXfer(u32 lba, void* buf, u32 count, Bool write)
+{
+    int a = UsbMscAddr();
+    if (a < 0) return -1;
+    u8 addr = (u8)a;
+    if (MschBlockSize(addr) != 512) return -3;
+    if (count == 0) return 0;
+
+    // A capacity probe may still be in flight after AppUsbMscPresent().
+    if (MschBusy(addr))
+    {
+        int w = MscWait(addr);
+        if (w != 0) return w;
+    }
+
+    u8* p = (u8*)buf;
+    while (count > 0)
+    {
+        u32 n = (count > 64u) ? 64u : count;
+        Bool ok = write
+            ? MschWrite(addr, lba, (u16)n, p)
+            : MschRead(addr, lba, (u16)n, p);
+        if (!ok) return -1;
+        int r = MscWait(addr);
+        if (r != 0) return r;
+
+        lba += n;
+        p += n * 512u;
+        count -= n;
+    }
+    return 0;
+}
+
+int AppUsbMscRead(u32 lba, void* buf, u32 count)
+{
+    return AppUsbMscXfer(lba, buf, count, False);
+}
+
+int AppUsbMscWrite(u32 lba, const void* buf, u32 count)
+{
+    return AppUsbMscXfer(lba, (void*)buf, count, True);
 }
 
 // ---------------------------------------------------------------------------
