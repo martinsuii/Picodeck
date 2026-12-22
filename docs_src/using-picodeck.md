@@ -146,7 +146,9 @@ Native WiFi runs the Pico W radio on core 1 while the menu runs on core 0.
   companion's WiFi host field or a browser on the same network.
 - **Companion hotspot** starts an AP-only hotspot at `192.168.4.1` using
   `/Conf/hotspot.cnf` (default `PicoPad` / `picodeck`, channel 3). It stays on
-  in the background after you leave the menu.
+  in the background after you leave the menu. The hotspot runs a captive
+  portal (wildcard DNS, DHCP option 114 and HTTP redirect), so phones and PCs
+  open `http://192.168.4.1/` automatically after joining.
 - While WiFi is running, `http://192.168.4.1/` serves a small status page and
   `/ws` provides a WebSocket status feed.
 
@@ -346,11 +348,13 @@ replace it.
 ### File Manager, settings and logs
 
 - The built-in SD File Manager hides `/Conf` and blocks changes inside it by
-  default. The settings editor can allow `/Conf` access again.
-- The settings editor holds backlight, log mode, `/Conf` access and the
-  storefront URL (default `http://pico.msuii.dev`). The URL is mirrored to
-  `/Conf/store.cnf` for the Docs app; self-hosters can point it at their own
-  HTTP storefront.
+  default. The developer menu can allow `/Conf` access again.
+- The developer menu (`(35)888222` in the calculator) holds backlight, log
+  mode, `/Conf` access, the storefront URL (default `http://pico.msuii.dev`)
+  and the raw settings flags: skip boot splash, no screensaver, no WiFi
+  autostart, no app snapshot, plus a direct 0x00-0xFF raw flags value. The URL
+  is mirrored to `/Conf/store.cnf` for the Docs app; self-hosters can point it
+  at their own HTTP storefront.
 - Log mode writes a RAM log and appends pending lines to `/log.log` whenever
   the SD card is mounted. If the card is removed, logging continues in RAM.
 - The **Docs** app (`APPS → App Store → From internet` or the `.pap` built

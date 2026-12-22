@@ -16,6 +16,7 @@
 #include "apps.h"
 #include "menu.h"
 #include "native_wifi.h"
+#include "settings.h"
 #include "theme.h"
 #include "keyboard.h"
 #include "rubber_ducky.h"
@@ -1497,7 +1498,10 @@ static void AppLaunchArgs(const AppEntry* e, const char* arg)
     if (!AppEnsureInstalled(e, False)) return;
 
     // Snapshot the launcher so AppExit() can return here without resetting.
-    LauncherSnapshotSave();
+    if (!SettingsFlag(SETTINGS_FLAG_NO_SNAPSHOT))
+        LauncherSnapshotSave();
+    else
+        WATCHDOG_SCRATCH[APP_SCRATCH_SNAPSHOT] = 0;
 
     // Handoff block at APP_INFO_ADDR.
     {

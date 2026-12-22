@@ -23,7 +23,7 @@ DEVELOPER_CODES = [
     "(35)789789  Credential manager toggle",
     "(35)471471  Hotspot settings",
     "(35)108108  Log mode",
-    "(35)888222  Settings editor",
+    "(35)888222  Developer menu",
     "(35)888999  Companion console",
 ]
 

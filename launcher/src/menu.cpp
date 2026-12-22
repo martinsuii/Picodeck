@@ -1121,7 +1121,7 @@ void MenuRun(void)
     ThemeLoad();
 
     // Cosmetic boot splash (skipped when auto-launching a game above).
-    BootAnimation();
+    if (!SettingsFlag(SETTINGS_FLAG_NO_BOOT)) BootAnimation();
 
     // No SD card: say so plainly after the boot splash. The launcher still
     // runs (WiFi and tools work), but games/themes/apps need the card.
@@ -1154,8 +1154,10 @@ void MenuRun(void)
     // Start the native WiFi module (no-op when not installed) and seed it
     // from /wifi.cfg. Retried on the status tick if the radio is still loading.
     ProxyLoad();
-    NativeWifiStart();
-    if (NativeWifiFailed()) WifiBsodShow();
+    if (!SettingsFlag(SETTINGS_FLAG_NO_WIFI)) {
+        NativeWifiStart();
+        if (NativeWifiFailed()) WifiBsodShow();
+    }
     ProxyApplyToModule();
     NativeWifiSeedFromSd();
 
@@ -1212,7 +1214,8 @@ void MenuRun(void)
         // Use a fresh timestamp here: last_activity may have been updated
         // after `now` was captured above, and the subtraction would underflow.
         u32 idle_ms = (u32)g_theme.saver_timeout * 1000u;
-        if (idle_ms && (u32)(Millis() - last_activity) >= idle_ms)
+        if (!SettingsFlag(SETTINGS_FLAG_NO_SAVER) && idle_ms &&
+            (u32)(Millis() - last_activity) >= idle_ms)
         {
             ScreensaverRun();
             last_activity = Millis();

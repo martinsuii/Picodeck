@@ -81,7 +81,9 @@ launcher, tool box and small app computer.
 - **Hotspot mode:** an AP-only SoftAP (defaults `PicoPad` / `picodeck`,
   channel 3, configurable through the hidden hotspot settings screen and
   stored in `/Conf/hotspot.cnf`), at `192.168.4.1`. It runs in the background
-  after starting and exposes the companion link on TCP 2323.
+  after starting and exposes the companion link on TCP 2323. A captive-portal
+  DNS responder and HTTP redirects open the status page automatically after a
+  phone/PC joins.
 - **Saved networks:** `/wifi_networks.cnf` holds up to 16 networks, newest
   first. Every successful connection is saved automatically; `/wifi.cnf`
   stays as the two-line mirror the ESP32 bridge understands.
@@ -187,7 +189,7 @@ launcher, tool box and small app computer.
 - `FRESH.TXT` / `.fresh` is created for compatibility; the first-boot tour is
   omitted from the release build to stay inside the 116 KB launcher region.
 - The built-in SD File Manager hides `/Conf` and blocks changes inside it by
-  default; allow access with the `/Conf` flag in the hidden settings editor.
+  default; allow access with the `/Conf` flag in the hidden developer menu.
 - Log mode keeps events in a RAM ring and appends them to `/log.log` whenever
   the SD card is mounted.
 - The **Docs** app (`apps_sdk/examples/docs`) is a pager that starts empty and
@@ -215,7 +217,7 @@ launcher, tool box and small app computer.
 - **APPS → App Store → From internet** pulls apps from the configured
   storefront (default `http://pico.msuii.dev`) `/assets/apps/`; themes and the
   Docs app use the same chunked download. Self-hosters can change the
-  storefront URL in the settings editor (`/Conf/store.cnf` is mirrored for the
+  storefront URL in the developer menu (`/Conf/store.cnf` is mirrored for the
   Docs app).
 - <https://pico.msuii.dev> is the catalogue: browse and download without an
   account, upload with one.
@@ -300,7 +302,7 @@ Enter these codes in **FUN → Calculator**, including the brackets:
 | `(35)789789` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
 | `(35)471471` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
 | `(35)108108` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
-| `(35)888222` | Open **settings editor** (backlight, log mode, `/Conf` access in File Manager, storefront URL, reset defaults). |
+| `(35)888222` | Open **developer menu**: backlight, log mode, `/Conf` access, storefront URL, raw settings flags (skip boot splash, no screensaver, no WiFi autostart, no app snapshot, plus raw 0x00-0xFF value), reset defaults. |
 | `(35)888999` | Open **companion protocol console** (whitelisted query commands). |
 
 ## Build

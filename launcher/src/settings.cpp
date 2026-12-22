@@ -57,7 +57,7 @@ void SettingsLoad(void)
         g_settings.backlight = s->backlight;
 
     if (s->version == SETTINGS_VERSION)
-        g_settings.flags = s->flags & (SETTINGS_FLAG_LOG | SETTINGS_FLAG_ALLOW_CONF);
+        g_settings.flags = s->flags;
 }
 
 u8 SettingsBacklight(void) { return g_settings.backlight; }
@@ -98,6 +98,13 @@ Bool SettingsAllowConfAccess(void)
 {
     return (g_settings.flags & SETTINGS_FLAG_ALLOW_CONF) != 0;
 }
+
+Bool SettingsFlag(u8 mask)
+{
+    return (g_settings.flags & mask) != 0;
+}
+
+u8 SettingsFlags(void) { return g_settings.flags; }
 
 void SettingsSetAllowConfAccess(Bool on)
 {
@@ -149,13 +156,11 @@ Bool SettingsSetStoreBase(const char* s)
     return ok;
 }
 
-void SettingsSaveAll(u8 backlight, Bool log_on, Bool allow_conf)
+void SettingsSaveFlags(u8 backlight, u8 flags)
 {
     if (backlight < 8) backlight = 8;
     g_settings.backlight = backlight;
-    g_settings.flags = 0;
-    if (log_on)     g_settings.flags |= SETTINGS_FLAG_LOG;
-    if (allow_conf) g_settings.flags |= SETTINGS_FLAG_ALLOW_CONF;
+    g_settings.flags = flags;
     SettingsSave();
     DispBacklight(g_settings.backlight);
 }

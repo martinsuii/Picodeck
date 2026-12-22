@@ -21,8 +21,12 @@ extern "C" {
 #define SETTINGS_MAGIC        0x53455431u   // "SET1"
 #define SETTINGS_VERSION      2u
 
-#define SETTINGS_FLAG_LOG        0x01u
-#define SETTINGS_FLAG_ALLOW_CONF 0x02u
+#define SETTINGS_FLAG_LOG          0x01u
+#define SETTINGS_FLAG_ALLOW_CONF   0x02u
+#define SETTINGS_FLAG_NO_BOOT     0x04u
+#define SETTINGS_FLAG_NO_SAVER    0x08u
+#define SETTINGS_FLAG_NO_WIFI     0x10u
+#define SETTINGS_FLAG_NO_SNAPSHOT 0x20u
 
 #define STORE_BASE_MAX     64
 #define STORE_BASE_DEFAULT "http://pico.msuii.dev"
@@ -49,12 +53,15 @@ void SettingsSetLogEnabled(Bool on);
 Bool SettingsAllowConfAccess(void);
 void SettingsSetAllowConfAccess(Bool on);
 
+Bool SettingsFlag(u8 mask);
+u8   SettingsFlags(void);
+
 const char* SettingsStoreBase(void);
 Bool SettingsStoreBaseValid(const char* s);
 Bool SettingsSetStoreBase(const char* s);
 
 // Update internal settings fields and save once.
-void SettingsSaveAll(u8 backlight, Bool log_on, Bool allow_conf);
+void SettingsSaveFlags(u8 backlight, u8 flags);
 void SettingsResetDefaults(void);
 
 // Settings → Backlight screen.
