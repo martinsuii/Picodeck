@@ -302,7 +302,7 @@ Enter these codes in **FUN → Calculator**, including the brackets:
 | `(35)789789` | Toggle **Credential manager** visibility in SETTINGS (`/Conf/credman.txt`). |
 | `(35)471471` | Open **hotspot settings** (SSID, password, channel 1–13; saved to `/Conf/hotspot.cnf`). |
 | `(35)108108` | Toggle **log mode** (RAM ring flushed to `/log.log` when SD is mounted). |
-| `(35)888222` | Open **developer menu**: backlight, log mode, `/Conf` access, storefront URL, raw settings flags (skip boot splash, no screensaver, no WiFi autostart, no app snapshot, plus raw 0x00-0xFF value), reset defaults. |
+| `(35)888222` | Open **developer menu**: log mode, `/Conf` access, storefront URL, settings flags (skip boot splash, no screensaver, no WiFi autostart, no app snapshot) and a raw 0x00-0xFF flags byte. |
 | `(35)888999` | Open **companion protocol console** (whitelisted query commands). |
 
 ## Build

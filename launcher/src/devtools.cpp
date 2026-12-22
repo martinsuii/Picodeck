@@ -31,28 +31,6 @@ static void DevHeader(const char* title, const char* footer)
     if (footer) DrawText(footer, 10, 226, g_theme.menu_dim);
 }
 
-static void DevAlert(const char* title, const char* msg)
-{
-    DevHeader(title, "X: back");
-    DrawText(msg, 14, 110, g_theme.menu_text);
-    DispUpdate();
-    while (KeyGet() != KEY_X) WaitMs(30);
-}
-
-static Bool DevConfirm(const char* title, const char* msg)
-{
-    DevHeader(title, "A:yes X:no");
-    DrawText(msg, 14, 110, g_theme.menu_text);
-    DispUpdate();
-    while (1)
-    {
-        u8 k = KeyGet();
-        if (k == KEY_A) return True;
-        if (k == KEY_X) return False;
-        WaitMs(30);
-    }
-}
-
 static void DevToast(const char* msg)
 {
     DrawClearCol(g_theme.menu_bg);
@@ -77,25 +55,13 @@ static void DevClip(char* dst, const char* src, int clip)
     dst[n] = 0;
 }
 
-static void DevField(int y, const char* label, const char* val, Bool sel)
-{
-    if (sel) DrawFrame(8, y - 3, WIDTH - 16, 25, COL_YELLOW);
-    DrawText(label, 14, y, sel ? COL_YELLOW : g_theme.menu_dim);
-    if (val && val[0])
-    {
-        char buf[40];
-        DevClip(buf, val, 34);
-        DrawText(buf, 14, y + 11, COL_WHITE);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Hotspot settings (471471)
 // ---------------------------------------------------------------------------
 
 static void HotspotMenuRun(void)
 {
-    if (!DiskAutoMount()) { DevAlert("HOTSPOT SETTINGS", "SD not found."); return; }
+    if (!DiskAutoMount()) { DevToast("SD not found."); return; }
 
     HotspotCfg cfg;
     HotspotCfgLoad(&cfg);
@@ -107,13 +73,24 @@ static void HotspotMenuRun(void)
     {
         if (redraw)
         {
-            DevHeader("HOTSPOT SETTINGS", "UD:LR A:edit Y:save X:back");
+            DevHeader("HOTSPOT SETTINGS", "UD LR A:edit Y:save X:back");
             char v[40];
-            DevField(48, "SSID", cfg.ssid, sel == 0);
-            DevField(90, "Password", cfg.pass[0] ? "********" : "(open)", sel == 1);
-            DecNum(v, cfg.channel, 0);
-            if (!NativeWifiHotspotChannelSupported()) strcat(v, " (update module)");
-            DevField(132, "Channel (1-13)", v, sel == 2);
+            for (int i = 0; i < 3; i++)
+            {
+                int y = 52 + i * 24;
+                if (i == 0) DevClip(v, cfg.ssid, 32);
+                else if (i == 1) strcpy(v, cfg.pass[0] ? "********" : "(open)");
+                else
+                {
+                    DecNum(v, cfg.channel, 0);
+                    if (!NativeWifiHotspotChannelSupported()) strcat(v, " (update module)");
+                }
+                Bool cur = (i == sel);
+                if (cur) DrawRect(8, y - 3, WIDTH - 16, 20, g_theme.menu_hl);
+                DrawText(i == 0 ? "SSID" : i == 1 ? "Password" : "Channel 1-13",
+                         14, y, cur ? g_theme.menu_sel : g_theme.menu_dim);
+                DrawText(v, 14, y + 9, cur ? g_theme.menu_sel : g_theme.menu_text);
+            }
             if (note) DrawText(note, 14, 190, g_theme.menu_text);
             DispUpdate();
             redraw = False;
@@ -171,14 +148,14 @@ static void HotspotMenuRun(void)
 // ---------------------------------------------------------------------------
 
 enum {
-    DV_BL = 0, DV_LOG, DV_CONF, DV_BOOT, DV_SAVER, DV_WIFI, DV_SNAP,
-    DV_URL, DV_RAW, DV_RESET, DV_COUNT
+    DV_LOG = 0, DV_CONF, DV_BOOT, DV_SAVER, DV_WIFI, DV_SNAP,
+    DV_URL, DV_RAW, DV_COUNT
 };
 
 static const char DvLabels[] =
-    "Backlight\0Log mode\0Allow /Conf\0Skip boot\0No saver\0"
-    "No WiFi auto\0No app snap\0Store URL\0Raw flags\0Reset defaults";
-static const u8 DvOff[] = { 0, 10, 19, 31, 41, 50, 63, 75, 85, 95 };
+    "Log mode\0Allow /Conf\0Skip boot\0No saver\0"
+    "No WiFi auto\0No app snap\0Store URL\0Raw flags";
+static const u8 DvOff[] = { 0, 9, 21, 31, 40, 53, 65, 75 };
 static const u8 DvMasks[] = {
     SETTINGS_FLAG_LOG, SETTINGS_FLAG_ALLOW_CONF, SETTINGS_FLAG_NO_BOOT,
     SETTINGS_FLAG_NO_SAVER, SETTINGS_FLAG_NO_WIFI, SETTINGS_FLAG_NO_SNAPSHOT,
@@ -193,30 +170,23 @@ static void Hex2(char* out, u8 v)
 
 static void SettingsEditorRun(void)
 {
-    u8 bl = SettingsBacklight();
-    u8 flags = SettingsFlags();
-    char store[STORE_BASE_MAX];
-    strcpy(store, SettingsStoreBase());
     int sel = 0;
-    const char* note = NULL;
     Bool redraw = True;
 
     while (1)
     {
         if (redraw)
         {
-            DevHeader("DEVELOPER MENU", "UD LR A:edit Y:save X:back");
+            u8 flags = SettingsFlags();
+            DevHeader("DEVELOPER MENU", "UD LR A:edit X:back");
             for (int i = 0; i < DV_COUNT; i++)
             {
                 int y = 44 + i * 15;
                 char v[36];
-                v[0] = 0;
-                if (i == DV_BL) { DecNum(v, bl, 0); strcat(v, "/255"); }
-                else if (i >= DV_LOG && i <= DV_SNAP)
+                if (i >= DV_LOG && i <= DV_SNAP)
                     strcpy(v, (flags & DvMasks[i - DV_LOG]) ? "ON" : "OFF");
-                else if (i == DV_URL) DevClip(v, store, 22);
-                else if (i == DV_RAW) Hex2(v, flags);
-                else if (i == DV_RESET) strcpy(v, ">");
+                else if (i == DV_URL) DevClip(v, SettingsStoreBase(), 22);
+                else Hex2(v, flags);
                 Bool cur = (i == sel);
                 if (cur) DrawRect(8, y - 2, WIDTH - 16, FONTH + 2, g_theme.menu_hl);
                 u16 lc = cur ? g_theme.menu_sel : g_theme.menu_text;
@@ -224,72 +194,41 @@ static void SettingsEditorRun(void)
                 DrawText(DvLabels + DvOff[i], 12, y, lc);
                 if (v[0]) DrawText(v, WIDTH - 12 - (int)StrLen(v) * FONTW, y, vc);
             }
-            if (note) DrawText(note, 12, 212, g_theme.warn_color);
             DispUpdate();
             redraw = False;
         }
 
         u8 k = KeyGet();
         if (k == NOKEY) { WaitMs(20); continue; }
-        if (k == KEY_UP) { sel = (sel + DV_COUNT - 1) % DV_COUNT; note = NULL; redraw = True; }
-        else if (k == KEY_DOWN) { sel = (sel + 1) % DV_COUNT; note = NULL; redraw = True; }
-        else if ((k == KEY_LEFT || k == KEY_RIGHT) &&
-                 (sel == DV_BL || sel == DV_RAW ||
-                  (sel >= DV_LOG && sel <= DV_SNAP)))
+        if (k == KEY_UP) { sel = (sel + DV_COUNT - 1) % DV_COUNT; redraw = True; }
+        else if (k == KEY_DOWN) { sel = (sel + 1) % DV_COUNT; redraw = True; }
+        else if (k == KEY_X) return;
+        else if ((k == KEY_LEFT || k == KEY_RIGHT) && sel == DV_RAW)
         {
-            int d = (k == KEY_RIGHT) ? 1 : -1;
-            if (sel == DV_BL)
+            u8 f = SettingsFlags();
+            f = (u8)(f + ((k == KEY_RIGHT) ? 1 : -1));
+            SettingsSaveFlags(SettingsBacklight(), f);
+            redraw = True;
+        }
+        else if (k == KEY_A)
+        {
+            if (sel >= DV_LOG && sel <= DV_SNAP)
             {
-                int x = (int)bl + d * 8;
-                if (x < 8) x = 8;
-                if (x > 255) x = 255;
-                bl = (u8)x;
-                DispBacklight(bl);
+                u8 f = SettingsFlags();
+                SettingsSaveFlags(SettingsBacklight(), f ^ DvMasks[sel - DV_LOG]);
+                redraw = True;
             }
-            else if (sel == DV_RAW) flags = (u8)(flags + d);
-            else flags ^= DvMasks[sel - DV_LOG];
-            note = NULL;
-            redraw = True;
-        }
-        else if (k == KEY_A && sel >= DV_LOG && sel <= DV_SNAP)
-        {
-            flags ^= DvMasks[sel - DV_LOG];
-            note = NULL;
-            redraw = True;
-        }
-        else if (k == KEY_A && sel == DV_URL)
-        {
-            char tmp[STORE_BASE_MAX];
-            strcpy(tmp, store);
-            if (KeyboardInput("Storefront URL", tmp, sizeof(tmp)))
+            else if (sel == DV_URL)
             {
-                if (SettingsStoreBaseValid(tmp)) { strcpy(store, tmp); note = NULL; }
-                else note = "Use http://host";
+                char tmp[STORE_BASE_MAX];
+                strcpy(tmp, SettingsStoreBase());
+                if (KeyboardInput("Storefront URL", tmp, sizeof(tmp)))
+                {
+                    if (SettingsStoreBaseValid(tmp)) SettingsSetStoreBase(tmp);
+                    else DevToast("Bad URL");
+                }
+                redraw = True;
             }
-            redraw = True;
-        }
-        else if (k == KEY_A && sel == DV_RESET &&
-                 DevConfirm("DEVELOPER MENU", "Reset settings?"))
-        {
-            SettingsResetDefaults();
-            bl = SettingsBacklight();
-            flags = SettingsFlags();
-            strcpy(store, SettingsStoreBase());
-            note = "Defaults loaded.";
-            redraw = True;
-        }
-        else if (k == KEY_Y)
-        {
-            SettingsSaveFlags(bl, flags);
-            Bool ok = SettingsSetStoreBase(store);
-            if (SettingsLogEnabled()) LogEvent("SETTINGS", "saved");
-            note = ok ? "Saved." : "Store URL needs SD";
-            redraw = True;
-        }
-        else if (k == KEY_X)
-        {
-            DispBacklight(SettingsBacklight());
-            return;
         }
     }
 }
@@ -377,7 +316,7 @@ Bool DevCodeRun(const char* code)
     {
         Bool on = False;
         if (CredModeToggle(&on)) DevToast(on ? "Credential mgr ON" : "Credential mgr OFF");
-        else DevAlert("CREDENTIAL MANAGER", "SD not found.");
+        else DevToast("SD not found.");
         return True;
     }
     if (StrComp(code, "(35)471471") == 0) { HotspotMenuRun(); return True; }

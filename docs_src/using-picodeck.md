@@ -349,12 +349,12 @@ replace it.
 
 - The built-in SD File Manager hides `/Conf` and blocks changes inside it by
   default. The developer menu can allow `/Conf` access again.
-- The developer menu (`(35)888222` in the calculator) holds backlight, log
-  mode, `/Conf` access, the storefront URL (default `http://pico.msuii.dev`)
-  and the raw settings flags: skip boot splash, no screensaver, no WiFi
-  autostart, no app snapshot, plus a direct 0x00-0xFF raw flags value. The URL
-  is mirrored to `/Conf/store.cnf` for the Docs app; self-hosters can point it
-  at their own HTTP storefront.
+- The developer menu (`(35)888222` in the calculator) holds log mode, `/Conf`
+  access, the storefront URL (default `http://pico.msuii.dev`) and the settings
+  flags: skip boot splash, no screensaver, no WiFi autostart, no app snapshot,
+  plus a direct 0x00-0xFF raw flags byte. The URL is mirrored to
+  `/Conf/store.cnf` for the Docs app; self-hosters can point it at their own
+  HTTP storefront.
 - Log mode writes a RAM log and appends pending lines to `/log.log` whenever
   the SD card is mounted. If the card is removed, logging continues in RAM.
 - The **Docs** app (`APPS → App Store → From internet` or the `.pap` built
