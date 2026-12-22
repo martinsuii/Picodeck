@@ -627,6 +627,28 @@ static void http_headers(host_conn_t *c, int code, const char *reason,
     c->hoff = 0;
 }
 
+static void http_redirect(host_conn_t *c)
+{
+    static const char body[] =
+        "<!doctype html><meta charset=\"utf-8\">"
+        "<meta http-equiv=\"refresh\" content=\"0;url=http://192.168.4.1/\">"
+        "<a href=\"http://192.168.4.1/\">PicoDeck hotspot</a>";
+    int n = snprintf((char *)c->hdr, sizeof(c->hdr),
+        "HTTP/1.1 302 Found\r\n"
+        "Location: http://192.168.4.1/\r\n"
+        "Content-Type: text/html\r\n"
+        "Content-Length: %u\r\n"
+        "Connection: close\r\n\r\n",
+        (unsigned)(sizeof(body) - 1));
+    if (n <= 0 || n >= (int)sizeof(c->hdr)) { conn_close(c); return; }
+    c->hlen = (uint16_t)n;
+    c->hoff = 0;
+    c->src = (const uint8_t *)body;
+    c->len = (uint32_t)(sizeof(body) - 1);
+    c->off = 0;
+    c->mode = 2;
+}
+
 static void http_serve(host_conn_t *c)
 {
     char *sp = strchr(c->req, ' ');
@@ -664,6 +686,13 @@ static void http_serve(host_conn_t *c)
         c->len = (uint32_t)(sizeof(PAGE) - 1);
         c->off = 0;
         c->mode = 2;
+        return;
+    }
+
+    // Captive portal: while the hotspot is up, unknown requests (OS
+    // connectivity probes, wrong host names) redirect to the status page.
+    if (wifi_ap_active()) {
+        http_redirect(c);
         return;
     }
 

@@ -21,7 +21,8 @@ step and no separate app.
   rings (included by both the module and the launcher).
 - `wifi_ap.c/.h` — AP-only SoftAP + DHCP server.
 - `wifi_web.c/.h` — native HTTP + WebSocket server on port 80: status page, `/api/status`, `/ws`; switches to the app game host on request.
-- `dhcpserver.c/.h` — MicroPython DHCP server used by the hotspot.
+- `dhcpserver.c/.h` — MicroPython DHCP server used by the hotspot (advertises the captive portal URL as DHCP option 114).
+- `wifi_dns.c/.h` — captive-portal DNS responder on UDP 53 while the hotspot is up.
 - `lwipopts.h` — trimmed lwIP configuration.
 - `CMakeLists.txt`, `build.sh` — Pico SDK build. The RAM window is relocated
   with linker `--defsym` options so the module's BSS cannot collide with the
@@ -114,6 +115,15 @@ re-enables station mode and reconnects the last saved network. DHCP is built
 in. TCP 2323 is reachable at `192.168.4.1`; the companion's FS commands are
 forwarded to core 0 over the shared rings.
 
+### Captive portal
+
+While the hotspot is up, the module runs a wildcard DNS responder on UDP 53
+that resolves every A query to `192.168.4.1`, DHCP advertises the portal URL
+(option 114), and the port-80 server redirects unknown paths/host names to
+`http://192.168.4.1/`. Phones and PCs therefore open the hotspot status page
+automatically after joining. In game-host mode the same redirect lands on the
+app's page. The DNS responder ignores queries while the hotspot is off.
+
 ## mDNS (module 1.6.0)
 
 The module runs a small mDNS responder on UDP 5353 / multicast
@@ -155,7 +165,8 @@ screens.
   module and replies are relayed back.
 - Hotspot mode serves the companion protocol on `192.168.4.1:2323`.
 - The native HTTP server on port 80 serves `http://192.168.4.1/` (status page),
-  `/api/status` and a WebSocket status feed on `/ws`.
+  `/api/status` and a WebSocket status feed on `/ws`. While the hotspot is up,
+  other paths redirect to `/` so the OS captive-portal check opens the page.
 - SD listings and uploads over WiFi (`FS LS`, `FS PUT`) are forwarded to the
   launcher and answered through the RPC rings. Uploaded long names are
   shortened to 8.3 and the saved path is returned.

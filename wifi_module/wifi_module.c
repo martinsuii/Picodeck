@@ -42,6 +42,7 @@
 #include "wifi_ap.h"
 #include "wifi_web.h"
 #include "wifi_mdns.h"
+#include "wifi_dns.h"
 
 #define LINK_PORT 2323
 #define MODULE_VERSION "1.6.0"
@@ -1827,6 +1828,7 @@ void wifi_module_start(void)
     server_start();
     wifi_web_start();
     wifi_mdns_start();
+    wifi_dns_start();
     netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], "picopad");
 
     sh->stage = 6;              // cyw43_arch_enable_sta_mode()
@@ -1859,6 +1861,7 @@ void wifi_module_start(void)
             if (wifi_ap_active()) wifi_ap_stop();
             wifi_web_stop();
             wifi_mdns_stop();
+            wifi_dns_stop();
             server_stop();
             cyw43_arch_deinit();
             sh->ready = 0;
