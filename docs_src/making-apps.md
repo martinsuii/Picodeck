@@ -359,12 +359,13 @@ if (AppEsp32Init() == APP_ESP32_OK && AppEsp32Ping(2000))
   returns the matching JSON reply line. `timeout_ms = 0` uses 1.5 s. A remote
   `ok:false` still returns the response length; check `AppEsp32Ok()` and
   `AppEsp32LastError()`. BLE, ESP-NOW, TWAI, TCP/UDP/MQTT, LittleFS, NVS,
-  monitor mode and OTA are all available this way (see esp32-ctrl `docs.md`).
+  monitor hop/filter/stream/CSI/inject and OTA are all available this way (see
+  esp32-ctrl `docs.md`).
 - **JSON fields:** `AppEsp32JsonInt(json, key, &v)`,
   `AppEsp32JsonBool(json, key, &v)`,
   `AppEsp32JsonStr(json, key, buf, max)` inspect top-level response fields.
 - **Events:** asynchronous lines (`gpio.irq`, `wifi.pkt`, `wifi.csi`,
-  `ble.notify`, `espnow.recv`, `net.mqtt.message`, ...) are passed to the
+  `wifi.mgmt`, `ble.notify`, `espnow.recv`, `net.mqtt.message`, ...) are passed to the
   callback from `AppEsp32SetEventHandler()` while a command waits. Outside
   commands, call `AppEsp32PollEvent(buf, max, timeout_ms)` (0 = do not wait
   for a first byte; an in-progress line still completes). `timeout_ms` values
@@ -382,6 +383,21 @@ if (AppEsp32Init() == APP_ESP32_OK && AppEsp32Ping(2000))
   `AppEsp32WifiConnect(ssid, pass, timeout_ms)` (0 connected, 1 accepted but
   not connected, negative error), `AppEsp32WifiDisconnect()`,
   `AppEsp32WifiMode("sta"|"ap"|"apsta"|"off")`.
+- **ESP32 WiFi monitor + sniffer** (esp32-ctrl 1.1.1+):
+  `AppEsp32MonStart(channel)`, `AppEsp32MonStop()`, `AppEsp32MonStatsGet(&st)`.
+  Monitor mode needs the ESP32 STA disconnected and no AP clients; it conflicts
+  with WiFi/BLE radio use. Sniffer tables always update while monitoring:
+  `AppEsp32MonAps(aps, max)` (up to 64 APs), `AppEsp32MonClients(bssid, cls, max)`
+  (up to 128 clients, `bssid` NULL/empty for all), `AppEsp32MonClear()`.
+  `AppEsp32MonDecode(1)` additionally emits decoded `wifi.mgmt` events (type,
+  subtype, src, dst, bssid, ssid, channel, rssi, seq, optional reason); parse
+  them with `AppEsp32JsonStr/Int`. Active TX needs `AppEsp32MonArm()` each
+  monitor session (cleared by `AppEsp32MonStop()`/`Disarm()` and reboot):
+  `AppEsp32MonDeauth(bssid, client, count, reason, interval_ms, channel, &res)`
+  and `AppEsp32MonBeaconStart(ssid, bssid, interval_ms, count, &st)`,
+  `AppEsp32MonBeaconStop(&sent)`, `AppEsp32MonBeaconStatusGet(&st)`. Use
+  deauth/beacon/inject only on networks you own or are explicitly authorized
+  to test.
 - **ESP32 mDNS** (esp32-ctrl 1.1.0+; needs a WiFi IP):
   `AppEsp32MdnsStart(hostname)`, `AppEsp32MdnsStop()`,
   `AppEsp32MdnsReset(hostname)`, `AppEsp32MdnsSetInstance(name)`,

@@ -11,7 +11,7 @@ from the project's flash, boot-chain and CI constraints.
 - **Do not bump version numbers on every commit or update.** Bump launcher,
   module, companion or app versions only when preparing a release or when the
   user explicitly asks. `beta` normally carries the next release version
-  (currently launcher **1.0.6**).
+  (currently launcher **1.0.7**).
 - Never delete or overwrite unrelated user changes. Check `git status` before
   editing and preserve existing behavior unless asked.
 - Do not commit build outputs (`build/`, UF2/BIN/ELF/MAP, `*.pap`,

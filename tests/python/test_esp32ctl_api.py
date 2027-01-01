@@ -387,6 +387,105 @@ int main(void)
     CHECK(strstr(ev, "gpio.irq") != 0);
     CHECK(events_seen == before);   // PollEvent returns it without invoking the callback
 
+    mock_suffix = "\"ok\":true,\"channel\":6,\"stream\":false}";
+    CHECK(AppEsp32MonStart(6) == APP_ESP32_OK);
+    CHECK(strstr(last_req, "wifi mon start 6") != 0);
+
+    mock_suffix = "\"ok\":true,\"armed\":true,\"warning\":\"x\"}";
+    CHECK(AppEsp32MonArm() == APP_ESP32_OK);
+    CHECK(strstr(last_req, "wifi mon arm") != 0);
+
+    mock_suffix = "\"ok\":true,\"decode\":true}";
+    CHECK(AppEsp32MonDecode(1) == APP_ESP32_OK);
+    CHECK(strstr(last_req, "wifi mon decode on") != 0);
+
+    mock_suffix =
+        "\"ok\":true,\"active\":true,\"channel\":6,\"hopping\":false,"
+        "\"dwell_ms\":250,\"stream\":true,\"maxlen\":0,\"filter_mask\":3,"
+        "\"csi\":false,\"decode\":true,\"armed\":true,\"beacon_active\":false,"
+        "\"total\":10,\"mgmt\":7,\"ctrl\":1,\"data\":2,\"misc\":0,\"dropped\":1,"
+        "\"beacon_seen\":2,\"probe_req_seen\":1,\"probe_resp_seen\":1,"
+        "\"auth_seen\":1,\"deauth_seen\":1,\"disassoc_seen\":1,"
+        "\"aps\":1,\"clients\":2}";
+    AppEsp32MonStats mst;
+    CHECK(AppEsp32MonStatsGet(&mst) == APP_ESP32_OK);
+    CHECK(mst.active == 1 && mst.channel == 6 && mst.armed == 1 && mst.decode == 1);
+    CHECK(mst.filter_mask == 3 && mst.dropped == 1 && mst.beacon_seen == 2);
+    CHECK(mst.aps == 1 && mst.clients == 2 && mst.deauth_seen == 1);
+
+    mock_suffix =
+        "\"ok\":true,\"count\":1,\"aps\":["
+        "{\"bssid\":\"aa:bb:cc:dd:ee:ff\",\"ssid\":\"Lab\",\"channel\":6,"
+        "\"rssi\":-55,\"last_seen_ms\":1000,\"age_ms\":50,"
+        "\"beacons\":4,\"deauths\":1}]}";
+    AppEsp32MonAp aps[4];
+    CHECK(AppEsp32MonAps(aps, 4) == 1);
+    CHECK(strcmp(aps[0].ssid, "Lab") == 0);
+    CHECK(strcmp(aps[0].bssid, "aa:bb:cc:dd:ee:ff") == 0);
+    CHECK(aps[0].channel == 6 && aps[0].rssi == -55);
+    CHECK(aps[0].beacons == 4 && aps[0].deauths == 1);
+    CHECK(strstr(last_req, "wifi mon aps") != 0);
+
+    mock_suffix =
+        "\"ok\":true,\"count\":2,\"clients\":["
+        "{\"mac\":\"11:22:33:44:55:66\",\"bssid\":\"aa:bb:cc:dd:ee:ff\","
+        "\"rssi\":-60,\"last_seen_ms\":900,\"age_ms\":100,\"packets\":5,\"deauths\":1},"
+        "{\"mac\":\"22:33:44:55:66:77\",\"bssid\":\"\","
+        "\"rssi\":-80,\"last_seen_ms\":800,\"age_ms\":200,\"packets\":2,\"deauths\":0}],"
+        "\"filter_bssid\":\"aa:bb:cc:dd:ee:ff\"}";
+    AppEsp32MonClient cls[4];
+    CHECK(AppEsp32MonClients("aa:bb:cc:dd:ee:ff", cls, 4) == 2);
+    CHECK(strcmp(cls[0].mac, "11:22:33:44:55:66") == 0 && cls[0].packets == 5);
+    CHECK(cls[0].deauths == 1 && cls[0].rssi == -60);
+    CHECK(strcmp(cls[1].bssid, "") == 0 && cls[1].rssi == -80);
+    CHECK(strstr(last_req, "wifi mon clients \\\"aa:bb:cc:dd:ee:ff\\\"") != 0);
+
+    mock_suffix = "\"ok\":true,\"cleared\":true}";
+    CHECK(AppEsp32MonClear() == APP_ESP32_OK);
+    CHECK(strstr(last_req, "wifi mon clear") != 0);
+
+    mock_suffix =
+        "\"ok\":true,\"bssid\":\"aa:bb:cc:dd:ee:ff\","
+        "\"client\":\"ff:ff:ff:ff:ff:ff\",\"count\":3,\"sent\":3,"
+        "\"failed\":0,\"reason\":7,\"channel\":6}";
+    AppEsp32MonDeauthResult dr;
+    CHECK(AppEsp32MonDeauth("aa:bb:cc:dd:ee:ff", "broadcast",
+                            3, -1, 0, 6, &dr) == APP_ESP32_OK);
+    CHECK(dr.sent == 3 && dr.failed == 0 && dr.reason == 7 && dr.channel == 6);
+    CHECK(strstr(last_req,
+        "wifi mon deauth \\\"aa:bb:cc:dd:ee:ff\\\" \\\"broadcast\\\" 3 7 20 6") != 0);
+    CHECK(AppEsp32MonDeauth("aa:bb:cc:dd:ee:ff", "broadcast",
+                            200, 7, 1000, 0, 0) == APP_ESP32_ERR_PARSE);
+
+    mock_suffix =
+        "\"ok\":true,\"ssid\":\"Lab AP\",\"bssid\":\"02:11:22:33:44:55\","
+        "\"interval_ms\":100,\"count\":10,\"channel\":6}";
+    AppEsp32MonBeaconStatus bs;
+    CHECK(AppEsp32MonBeaconStart("Lab AP", "-", 100, 10, &bs) == APP_ESP32_OK);
+    CHECK(bs.running == 1 && bs.remaining == 10 && bs.sent == 0);
+    CHECK(strcmp(bs.ssid, "Lab AP") == 0);
+    CHECK(strcmp(bs.bssid, "02:11:22:33:44:55") == 0);
+    CHECK(strstr(last_req, "wifi mon beacon start \\\"Lab AP\\\" - 100 10") != 0);
+
+    mock_suffix =
+        "\"ok\":true,\"running\":true,\"ssid\":\"Lab AP\","
+        "\"bssid\":\"02:11:22:33:44:55\",\"interval_ms\":100,"
+        "\"remaining\":-1,\"sent\":7,\"channel\":6}";
+    AppEsp32MonBeaconStatus bs2;
+    CHECK(AppEsp32MonBeaconStatusGet(&bs2) == APP_ESP32_OK);
+    CHECK(bs2.running == 1 && bs2.remaining == -1 && bs2.sent == 7);
+    CHECK(bs2.channel == 6);
+
+    mock_suffix = "\"ok\":true,\"stopped\":true,\"sent\":12}";
+    int beacon_sent = 0;
+    CHECK(AppEsp32MonBeaconStop(&beacon_sent) == APP_ESP32_OK);
+    CHECK(beacon_sent == 12);
+
+    mock_suffix = "\"ok\":true,\"armed\":false,\"beacon_active\":false}";
+    CHECK(AppEsp32MonDisarm() == APP_ESP32_OK);
+    mock_suffix = "\"ok\":true}";
+    CHECK(AppEsp32MonStop() == APP_ESP32_OK);
+
     // Timeout with an empty UART and no handler.
     mock_suffix = "\"ok\":true}";
     mock_event = 0;

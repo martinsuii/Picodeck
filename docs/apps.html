@@ -63,7 +63,7 @@
       <div class="post-meta">
         <span>PicoDeck docs</span><span>·</span>
         <span>Updated January 2027</span><span>·</span>
-        <span>11 min read</span>
+        <span>12 min read</span>
       </div>
     </div>
     
@@ -397,12 +397,13 @@ pins directly at the same time. The first call asks for <code>APP_PERM_ESP32</co
   returns the matching JSON reply line. <code>timeout_ms = 0</code> uses 1.5 s. A remote
   <code>ok:false</code> still returns the response length; check <code>AppEsp32Ok()</code> and
   <code>AppEsp32LastError()</code>. BLE, ESP-NOW, TWAI, TCP/UDP/MQTT, LittleFS, NVS,
-  monitor mode and OTA are all available this way (see esp32-ctrl <code>docs.md</code>).</li>
+  monitor hop/filter/stream/CSI/inject and OTA are all available this way (see
+  esp32-ctrl <code>docs.md</code>).</li>
 <li><strong>JSON fields:</strong> <code>AppEsp32JsonInt(json, key, &amp;v)</code>,
   <code>AppEsp32JsonBool(json, key, &amp;v)</code>,
   <code>AppEsp32JsonStr(json, key, buf, max)</code> inspect top-level response fields.</li>
 <li><strong>Events:</strong> asynchronous lines (<code>gpio.irq</code>, <code>wifi.pkt</code>, <code>wifi.csi</code>,
-  <code>ble.notify</code>, <code>espnow.recv</code>, <code>net.mqtt.message</code>, ...) are passed to the
+  <code>wifi.mgmt</code>, <code>ble.notify</code>, <code>espnow.recv</code>, <code>net.mqtt.message</code>, ...) are passed to the
   callback from <code>AppEsp32SetEventHandler()</code> while a command waits. Outside
   commands, call <code>AppEsp32PollEvent(buf, max, timeout_ms)</code> (0 = do not wait
   for a first byte; an in-progress line still completes). <code>timeout_ms</code> values
@@ -420,6 +421,21 @@ pins directly at the same time. The first call asks for <code>APP_PERM_ESP32</co
   <code>AppEsp32WifiConnect(ssid, pass, timeout_ms)</code> (0 connected, 1 accepted but
   not connected, negative error), <code>AppEsp32WifiDisconnect()</code>,
   <code>AppEsp32WifiMode("sta"|"ap"|"apsta"|"off")</code>.</li>
+<li><strong>ESP32 WiFi monitor + sniffer</strong> (esp32-ctrl 1.1.1+):
+  <code>AppEsp32MonStart(channel)</code>, <code>AppEsp32MonStop()</code>, <code>AppEsp32MonStatsGet(&amp;st)</code>.
+  Monitor mode needs the ESP32 STA disconnected and no AP clients; it conflicts
+  with WiFi/BLE radio use. Sniffer tables always update while monitoring:
+  <code>AppEsp32MonAps(aps, max)</code> (up to 64 APs), <code>AppEsp32MonClients(bssid, cls, max)</code>
+  (up to 128 clients, <code>bssid</code> NULL/empty for all), <code>AppEsp32MonClear()</code>.
+  <code>AppEsp32MonDecode(1)</code> additionally emits decoded <code>wifi.mgmt</code> events (type,
+  subtype, src, dst, bssid, ssid, channel, rssi, seq, optional reason); parse
+  them with <code>AppEsp32JsonStr/Int</code>. Active TX needs <code>AppEsp32MonArm()</code> each
+  monitor session (cleared by <code>AppEsp32MonStop()</code>/<code>Disarm()</code> and reboot):
+  <code>AppEsp32MonDeauth(bssid, client, count, reason, interval_ms, channel, &amp;res)</code>
+  and <code>AppEsp32MonBeaconStart(ssid, bssid, interval_ms, count, &amp;st)</code>,
+  <code>AppEsp32MonBeaconStop(&amp;sent)</code>, <code>AppEsp32MonBeaconStatusGet(&amp;st)</code>. Use
+  deauth/beacon/inject only on networks you own or are explicitly authorized
+  to test.</li>
 <li><strong>ESP32 mDNS</strong> (esp32-ctrl 1.1.0+; needs a WiFi IP):
   <code>AppEsp32MdnsStart(hostname)</code>, <code>AppEsp32MdnsStop()</code>,
   <code>AppEsp32MdnsReset(hostname)</code>, <code>AppEsp32MdnsSetInstance(name)</code>,

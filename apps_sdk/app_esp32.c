@@ -971,3 +971,279 @@ int AppEsp32WifiMode(const char* mode)
     CAT("wifi mode "); CATQ(mode);
     return RunTyped(5000u);
 }
+
+// ---------------------------------------------------------------------------
+// ESP32 WiFi monitor + sniffer (esp32-ctrl >= 1.1.1)
+// ---------------------------------------------------------------------------
+
+int AppEsp32MonStart(int channel)
+{
+    if (channel > 14) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("wifi mon start");
+    if (channel > 0) { CATC(' '); CATI(channel); }
+    return RunTyped(5000u);
+}
+
+int AppEsp32MonStop(void)
+{
+    int o = CmdReset();
+    CAT("wifi mon stop");
+    return RunTyped(5000u);
+}
+
+int AppEsp32MonStatsGet(AppEsp32MonStats* out)
+{
+    if (!out) return APP_ESP32_ERR_PARSE;
+    ZeroMem(out, (u32)sizeof(*out));
+    int o = CmdReset();
+    CAT("wifi mon stats");
+    int r = RunTyped(3000u);
+    if (r) return r;
+
+    int v = 0;
+    if (AppEsp32JsonBool(g_rsp, "active", &v)) out->active = v;
+    if (AppEsp32JsonBool(g_rsp, "hopping", &v)) out->hopping = v;
+    if (AppEsp32JsonBool(g_rsp, "stream", &v)) out->stream = v;
+    if (AppEsp32JsonBool(g_rsp, "csi", &v)) out->csi = v;
+    if (AppEsp32JsonBool(g_rsp, "decode", &v)) out->decode = v;
+    if (AppEsp32JsonBool(g_rsp, "armed", &v)) out->armed = v;
+    if (AppEsp32JsonBool(g_rsp, "beacon_active", &v)) out->beacon_active = v;
+    (void)AppEsp32JsonInt(g_rsp, "channel", &out->channel);
+    (void)AppEsp32JsonInt(g_rsp, "dwell_ms", &out->dwell_ms);
+    (void)AppEsp32JsonInt(g_rsp, "maxlen", &out->maxlen);
+    (void)AppEsp32JsonInt(g_rsp, "filter_mask", &out->filter_mask);
+    (void)AppEsp32JsonInt(g_rsp, "total", &out->total);
+    (void)AppEsp32JsonInt(g_rsp, "mgmt", &out->mgmt);
+    (void)AppEsp32JsonInt(g_rsp, "ctrl", &out->ctrl);
+    (void)AppEsp32JsonInt(g_rsp, "data", &out->data);
+    (void)AppEsp32JsonInt(g_rsp, "misc", &out->misc);
+    (void)AppEsp32JsonInt(g_rsp, "dropped", &out->dropped);
+    (void)AppEsp32JsonInt(g_rsp, "beacon_seen", &out->beacon_seen);
+    (void)AppEsp32JsonInt(g_rsp, "probe_req_seen", &out->probe_req_seen);
+    (void)AppEsp32JsonInt(g_rsp, "probe_resp_seen", &out->probe_resp_seen);
+    (void)AppEsp32JsonInt(g_rsp, "auth_seen", &out->auth_seen);
+    (void)AppEsp32JsonInt(g_rsp, "deauth_seen", &out->deauth_seen);
+    (void)AppEsp32JsonInt(g_rsp, "disassoc_seen", &out->disassoc_seen);
+    (void)AppEsp32JsonInt(g_rsp, "aps", &out->aps);
+    (void)AppEsp32JsonInt(g_rsp, "clients", &out->clients);
+    return APP_ESP32_OK;
+}
+
+int AppEsp32MonArm(void)
+{
+    int o = CmdReset();
+    CAT("wifi mon arm");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MonDisarm(void)
+{
+    int o = CmdReset();
+    CAT("wifi mon disarm");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MonDecode(int on)
+{
+    int o = CmdReset();
+    CAT("wifi mon decode ");
+    CAT(on ? "on" : "off");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MonAps(AppEsp32MonAp* out, int max)
+{
+    if (!out || max <= 0) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("wifi mon aps");
+    int r = RunTyped(3000u);
+    if (r) return r;
+
+    const char* p = AppEsp32ProtoFind(g_rsp, "aps");
+    if (!p || *p != '[') return APP_ESP32_ERR_PARSE;
+    p++;
+    int count = 0;
+    while (*p)
+    {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p == ']') return count;
+        if (*p == ',') { p++; continue; }
+        if (*p != '{') return APP_ESP32_ERR_PARSE;
+
+        if (count < max)
+        {
+            AppEsp32MonAp* a = &out[count];
+            ZeroMem(a, (u32)sizeof(*a));
+            if (AppEsp32JsonStr(p, "bssid", a->bssid, (int)sizeof(a->bssid)) < 0)
+                a->bssid[0] = 0;
+            if (AppEsp32JsonStr(p, "ssid", a->ssid, (int)sizeof(a->ssid)) < 0)
+                a->ssid[0] = 0;
+            (void)AppEsp32JsonInt(p, "channel", &a->channel);
+            (void)AppEsp32JsonInt(p, "rssi", &a->rssi);
+            (void)AppEsp32JsonInt(p, "last_seen_ms", &a->last_seen_ms);
+            (void)AppEsp32JsonInt(p, "age_ms", &a->age_ms);
+            (void)AppEsp32JsonInt(p, "beacons", &a->beacons);
+            (void)AppEsp32JsonInt(p, "deauths", &a->deauths);
+            count++;
+        }
+        p = AppEsp32ProtoSkipValue(p);
+        if (!p || !*p) return APP_ESP32_ERR_PARSE;
+    }
+    return APP_ESP32_ERR_PARSE;
+}
+
+int AppEsp32MonClients(const char* bssid, AppEsp32MonClient* out, int max)
+{
+    if (!out || max <= 0) return APP_ESP32_ERR_PARSE;
+    int o = CmdReset();
+    CAT("wifi mon clients");
+    if (bssid && bssid[0]) { CATC(' '); CATQ(bssid); }
+    int r = RunTyped(3000u);
+    if (r) return r;
+
+    const char* p = AppEsp32ProtoFind(g_rsp, "clients");
+    if (!p || *p != '[') return APP_ESP32_ERR_PARSE;
+    p++;
+    int count = 0;
+    while (*p)
+    {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p == ']') return count;
+        if (*p == ',') { p++; continue; }
+        if (*p != '{') return APP_ESP32_ERR_PARSE;
+
+        if (count < max)
+        {
+            AppEsp32MonClient* c = &out[count];
+            ZeroMem(c, (u32)sizeof(*c));
+            if (AppEsp32JsonStr(p, "mac", c->mac, (int)sizeof(c->mac)) < 0)
+                c->mac[0] = 0;
+            if (AppEsp32JsonStr(p, "bssid", c->bssid, (int)sizeof(c->bssid)) < 0)
+                c->bssid[0] = 0;
+            (void)AppEsp32JsonInt(p, "rssi", &c->rssi);
+            (void)AppEsp32JsonInt(p, "last_seen_ms", &c->last_seen_ms);
+            (void)AppEsp32JsonInt(p, "age_ms", &c->age_ms);
+            (void)AppEsp32JsonInt(p, "packets", &c->packets);
+            (void)AppEsp32JsonInt(p, "deauths", &c->deauths);
+            count++;
+        }
+        p = AppEsp32ProtoSkipValue(p);
+        if (!p || !*p) return APP_ESP32_ERR_PARSE;
+    }
+    return APP_ESP32_ERR_PARSE;
+}
+
+int AppEsp32MonClear(void)
+{
+    int o = CmdReset();
+    CAT("wifi mon clear");
+    return RunTyped(3000u);
+}
+
+int AppEsp32MonDeauth(const char* bssid, const char* client, int count,
+                      int reason, int interval_ms, int channel,
+                      AppEsp32MonDeauthResult* out)
+{
+    if (!bssid || !client || !bssid[0] || !client[0])
+        return APP_ESP32_ERR_PARSE;
+    if (count <= 0) count = 1;
+    if (reason < 0) reason = 7;
+    if (interval_ms <= 0) interval_ms = 20;
+    if (count > 200 || reason > 65535 || interval_ms < 10 || interval_ms > 1000 ||
+        channel < 0 || channel > 14)
+        return APP_ESP32_ERR_PARSE;
+    if ((u32)(count - 1) * (u32)interval_ms > 10000u)
+        return APP_ESP32_ERR_PARSE;
+
+    int o = CmdReset();
+    CAT("wifi mon deauth "); CATQ(bssid); CATC(' '); CATQ(client);
+    CATC(' '); CATI(count); CATC(' '); CATI(reason);
+    CATC(' '); CATI(interval_ms);
+    if (channel > 0) { CATC(' '); CATI(channel); }
+
+    u32 timeout = (u32)(count - 1) * (u32)interval_ms + 5000u;
+    int n = AppEsp32Command(g_cmd, g_rsp, RSP_MAX, timeout);
+    if (n < 0) return n;
+    if (!AppEsp32Ok(g_rsp)) return APP_ESP32_ERR_REMOTE;
+
+    if (out)
+    {
+        ZeroMem(out, (u32)sizeof(*out));
+        FieldStrOpt("bssid", out->bssid, (int)sizeof(out->bssid));
+        FieldStrOpt("client", out->client, (int)sizeof(out->client));
+        (void)AppEsp32JsonInt(g_rsp, "count", &out->count);
+        (void)AppEsp32JsonInt(g_rsp, "sent", &out->sent);
+        (void)AppEsp32JsonInt(g_rsp, "failed", &out->failed);
+        (void)AppEsp32JsonInt(g_rsp, "reason", &out->reason);
+        (void)AppEsp32JsonInt(g_rsp, "channel", &out->channel);
+    }
+    return APP_ESP32_OK;
+}
+
+int AppEsp32MonBeaconStart(const char* ssid, const char* bssid,
+                           int interval_ms, int count,
+                           AppEsp32MonBeaconStatus* out)
+{
+    if (!ssid || !ssid[0] || count < 0) return APP_ESP32_ERR_PARSE;
+    if (interval_ms <= 0) interval_ms = 100;
+    if (interval_ms < 50 || interval_ms > 5000 || count > 100000)
+        return APP_ESP32_ERR_PARSE;
+
+    int o = CmdReset();
+    CAT("wifi mon beacon start "); CATQ(ssid); CATC(' ');
+    if (bssid && bssid[0] && !(bssid[0] == '-' && !bssid[1])) CATQ(bssid);
+    else CATC('-');
+    CATC(' '); CATI(interval_ms); CATC(' '); CATI(count);
+
+    int n = AppEsp32Command(g_cmd, g_rsp, RSP_MAX, 5000u);
+    if (n < 0) return n;
+    if (!AppEsp32Ok(g_rsp)) return APP_ESP32_ERR_REMOTE;
+
+    if (out)
+    {
+        ZeroMem(out, (u32)sizeof(*out));
+        out->running = 1;
+        out->remaining = (count == 0) ? -1 : count;
+        out->sent = 0;
+        FieldStrOpt("ssid", out->ssid, (int)sizeof(out->ssid));
+        FieldStrOpt("bssid", out->bssid, (int)sizeof(out->bssid));
+        (void)AppEsp32JsonInt(g_rsp, "interval_ms", &out->interval_ms);
+        (void)AppEsp32JsonInt(g_rsp, "channel", &out->channel);
+    }
+    return APP_ESP32_OK;
+}
+
+int AppEsp32MonBeaconStop(int* sent)
+{
+    int o = CmdReset();
+    CAT("wifi mon beacon stop");
+    int r = RunTyped(3000u);
+    if (r) return r;
+    if (sent)
+    {
+        *sent = 0;
+        (void)AppEsp32JsonInt(g_rsp, "sent", sent);
+    }
+    return APP_ESP32_OK;
+}
+
+int AppEsp32MonBeaconStatusGet(AppEsp32MonBeaconStatus* out)
+{
+    if (!out) return APP_ESP32_ERR_PARSE;
+    ZeroMem(out, (u32)sizeof(*out));
+    int o = CmdReset();
+    CAT("wifi mon beacon status");
+    int r = RunTyped(3000u);
+    if (r) return r;
+
+    int v = 0;
+    if (AppEsp32JsonBool(g_rsp, "running", &v)) out->running = v;
+    FieldStrOpt("ssid", out->ssid, (int)sizeof(out->ssid));
+    FieldStrOpt("bssid", out->bssid, (int)sizeof(out->bssid));
+    (void)AppEsp32JsonInt(g_rsp, "interval_ms", &out->interval_ms);
+    (void)AppEsp32JsonInt(g_rsp, "remaining", &out->remaining);
+    (void)AppEsp32JsonInt(g_rsp, "sent", &out->sent);
+    (void)AppEsp32JsonInt(g_rsp, "channel", &out->channel);
+    return APP_ESP32_OK;
+}

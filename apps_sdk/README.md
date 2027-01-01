@@ -136,11 +136,19 @@ ESP32 control link (martinsuii/esp32-ctrl over UART0 GP0/GP1, 115200):
 - ESP32 UART1/2: `AppEsp32UartInit/Write/Read/End`
 - Peripherals: `AppEsp32Rgb/Tone/ToneStop/Servo/ServoStop`
 - ESP32 WiFi: `AppEsp32WifiGetStatus/Scan/Connect/Disconnect/Mode`
+- ESP32 monitor + sniffer (esp32-ctrl 1.1.1+): `AppEsp32MonStart/Stop/StatsGet`,
+  `AppEsp32MonArm/Disarm/Decode`, `AppEsp32MonAps`, `AppEsp32MonClients`,
+  `AppEsp32MonClear`, `AppEsp32MonDeauth`, and
+  `AppEsp32MonBeaconStart/Stop/StatusGet`. Raw `wifi.mgmt`/`wifi.pkt` events
+  arrive through the event handler or `AppEsp32PollEvent`; parse their fields
+  with `AppEsp32JsonStr/Int`. Active TX (`deauth`, beacon simulation) needs
+  `AppEsp32MonArm()` in the current session and authorized networks only.
 - ESP32 mDNS (esp32-ctrl 1.1.0+): `AppEsp32MdnsStart/Stop/Reset/SetInstance/GetStatus/ServiceAdd/ServiceTxt/Query/Resolve`
 - Credits (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet`; full `built_with` and
   `credits` text via `AppEsp32Command("credits", ...)`
-- BLE, ESP-NOW, TWAI/CAN, net/TCP/UDP/HTTP/MQTT, LittleFS, NVS, monitor mode,
-  OTA: use `AppEsp32Command()` with the syntax from esp32-ctrl `docs.md`.
+- BLE, ESP-NOW, TWAI/CAN, net/TCP/UDP/HTTP/MQTT, LittleFS, NVS, monitor
+  hop/filter/stream/CSI/inject, OTA: use `AppEsp32Command()` with the syntax
+  from esp32-ctrl `docs.md`.
 - See `examples/esp32ctl/` and `docs_src/making-apps.md` for wiring and an
   example. The API owns UART0/GP0/GP1 once initialized.
 

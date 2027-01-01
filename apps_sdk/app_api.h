@@ -261,6 +261,119 @@ int AppEsp32WifiConnect(const char* ssid, const char* pass,
 int AppEsp32WifiDisconnect(void);
 int AppEsp32WifiMode(const char* mode);
 
+// --- ESP32 WiFi monitor + sniffer (esp32-ctrl >= 1.1.1) -------------------
+// Monitor mode requires STA disconnected and no AP with clients; starting it
+// disconnects STA. `wifi mon deauth` and beacon simulation additionally need
+// AppEsp32MonArm() each monitor session (stopping monitor mode disarms).
+// Active 802.11 TX is for networks you own or are explicitly authorized to
+// test. Raw wifi.pkt/wifi.mgmt events arrive through the event handler or
+// AppEsp32PollEvent; parse top-level fields with AppEsp32JsonStr/Int.
+typedef struct {
+    char bssid[18];
+    char ssid[33];
+    int  channel;
+    int  rssi;
+    int  last_seen_ms;
+    int  age_ms;
+    int  beacons;
+    int  deauths;
+} AppEsp32MonAp;
+
+typedef struct {
+    char mac[18];
+    char bssid[18];      // empty when the BSSID is unknown
+    int  rssi;
+    int  last_seen_ms;
+    int  age_ms;
+    int  packets;
+    int  deauths;
+} AppEsp32MonClient;
+
+typedef struct {
+    int  active;
+    int  channel;
+    int  hopping;
+    int  dwell_ms;
+    int  stream;
+    int  maxlen;
+    int  filter_mask;
+    int  csi;
+    int  decode;
+    int  armed;
+    int  beacon_active;
+    int  total;
+    int  mgmt;
+    int  ctrl;
+    int  data;
+    int  misc;
+    int  dropped;
+    int  beacon_seen;
+    int  probe_req_seen;
+    int  probe_resp_seen;
+    int  auth_seen;
+    int  deauth_seen;
+    int  disassoc_seen;
+    int  aps;
+    int  clients;
+} AppEsp32MonStats;
+
+typedef struct {
+    char bssid[18];
+    char client[18];
+    int  count;
+    int  sent;
+    int  failed;
+    int  reason;
+    int  channel;
+} AppEsp32MonDeauthResult;
+
+typedef struct {
+    int  running;
+    char ssid[33];
+    char bssid[18];
+    int  interval_ms;
+    int  remaining;      // -1 = infinite
+    int  sent;
+    int  channel;
+} AppEsp32MonBeaconStatus;
+
+// Start monitor mode on channel 1..14; channel <= 0 uses the firmware
+// default (1). Stop also disables CSI and disarms active TX.
+int AppEsp32MonStart(int channel);
+int AppEsp32MonStop(void);
+// Packet counters, sniffer table sizes and flags from `wifi mon stats`.
+int AppEsp32MonStatsGet(AppEsp32MonStats* out);
+// Consent gate for active TX (deauth/beacon) in this monitor session.
+int AppEsp32MonArm(void);
+int AppEsp32MonDisarm(void);
+// Emit decoded wifi.mgmt events (on=1) or suppress them (on=0).
+int AppEsp32MonDecode(int on);
+// Sniffer tables (up to 64 APs); returns count (>=0) or APP_ESP32_ERR_*.
+int AppEsp32MonAps(AppEsp32MonAp* out, int max);
+// Observed clients (up to 128); bssid NULL/empty lists all, otherwise only
+// clients seen under that BSSID. Returns count (>=0) or APP_ESP32_ERR_*.
+int AppEsp32MonClients(const char* bssid, AppEsp32MonClient* out, int max);
+// Clear sniffer tables, management counters and monitor totals.
+int AppEsp32MonClear(void);
+// Send deauth frames: bssid and client (MAC or "broadcast"); count 1..200,
+// reason 0..65535, interval_ms 10..1000, channel 0 keeps current (1..14
+// switches and stops hopping). count/interval_ms <= 0 use firmware defaults
+// (1 / 20 ms); reason < 0 uses 7. out may be NULL. Blocking; duration is
+// (count-1)*interval_ms plus serial overhead.
+int AppEsp32MonDeauth(const char* bssid, const char* client, int count,
+                      int reason, int interval_ms, int channel,
+                      AppEsp32MonDeauthResult* out);
+// Start/stop/query the non-blocking beacon simulator. ssid is 1..32 bytes;
+// bssid NULL/empty/"-" picks a random locally administered address;
+// interval_ms 50..5000 (<=0 uses 100); count 0..100000, 0 = infinite.
+// Start fills out with running=1 (out may be NULL).
+int AppEsp32MonBeaconStart(const char* ssid, const char* bssid,
+                           int interval_ms, int count,
+                           AppEsp32MonBeaconStatus* out);
+// Stop the beacon job; *sent (optional) receives frames sent so far.
+int AppEsp32MonBeaconStop(int* sent);
+int AppEsp32MonBeaconStatusGet(AppEsp32MonBeaconStatus* out);
+
 // --- ESP32 mDNS responder and discovery (esp32-ctrl >= 1.1.0) -------------
 // The ESP32 must have a WiFi IP (STA connected or SoftAP up). Start the
 // responder before service/query commands. All return APP_ESP32_OK or
