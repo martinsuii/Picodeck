@@ -486,6 +486,46 @@ int main(void)
     mock_suffix = "\"ok\":true}";
     CHECK(AppEsp32MonStop() == APP_ESP32_OK);
 
+    mock_suffix =
+        "\"ok\":true,\"insecure\":false,\"mode\":\"ca\","
+        "\"ca_path\":\"/ca.pem\",\"ca_loaded\":true}";
+    AppEsp32TlsStatus ts;
+    CHECK(AppEsp32TlsGetStatus(&ts) == APP_ESP32_OK);
+    CHECK(ts.insecure == 0 && ts.ca_loaded == 1);
+    CHECK(strcmp(ts.mode, "ca") == 0 && strcmp(ts.ca_path, "/ca.pem") == 0);
+    CHECK(strstr(last_req, "net tls status") != 0);
+
+    mock_suffix =
+        "\"ok\":true,\"insecure\":false,\"mode\":\"ca_error\","
+        "\"ca_path\":\"/bad.pem\",\"ca_loaded\":false,"
+        "\"ca_error\":\"CA file does not look like a PEM certificate\"}";
+    CHECK(AppEsp32TlsGetStatus(&ts) == APP_ESP32_OK);
+    CHECK(ts.ca_loaded == 0 && strcmp(ts.mode, "ca_error") == 0);
+    CHECK(strstr(ts.ca_error, "PEM certificate") != 0);
+
+    mock_suffix = "\"ok\":true,\"path\":\"/ca.pem\",\"bytes\":1200}";
+    int ca_bytes = 0;
+    CHECK(AppEsp32TlsSetCa("/ca.pem", &ca_bytes) == APP_ESP32_OK);
+    CHECK(ca_bytes == 1200);
+    CHECK(strstr(last_req, "net tls ca \\\"/ca.pem\\\"") != 0);
+
+    mock_suffix = "\"ok\":true,\"cleared\":true}";
+    CHECK(AppEsp32TlsClear() == APP_ESP32_OK);
+    CHECK(strstr(last_req, "net tls clear") != 0);
+
+    mock_suffix = "\"ok\":true,\"cleared\":true}";
+    ca_bytes = 5;
+    CHECK(AppEsp32TlsSetCa("-", &ca_bytes) == APP_ESP32_OK);
+    CHECK(ca_bytes == 0);
+    CHECK(strstr(last_req, "net tls ca -") != 0);
+
+    mock_suffix = "\"ok\":true,\"insecure\":true}";
+    CHECK(AppEsp32TlsSetInsecure(1) == APP_ESP32_OK);
+    CHECK(strstr(last_req, "net tls insecure on") != 0);
+    mock_suffix = "\"ok\":true,\"insecure\":false}";
+    CHECK(AppEsp32TlsSetInsecure(0) == APP_ESP32_OK);
+    CHECK(strstr(last_req, "net tls insecure off") != 0);
+
     // Timeout with an empty UART and no handler.
     mock_suffix = "\"ok\":true}";
     mock_event = 0;

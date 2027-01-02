@@ -406,6 +406,16 @@ if (AppEsp32Init() == APP_ESP32_OK && AppEsp32Ping(2000))
   `AppEsp32MdnsQuery(service, proto, results, max)` (returns count),
   `AppEsp32MdnsResolve(hostname, timeout_ms, ip, sizeof(ip))`. Services are not
   removed individually; use `Reset` to clear all advertised services/TXT.
+- **ESP32 TLS** (esp32-ctrl 1.1.2+): HTTPS (`net http get/post`), `sys ota`,
+  `net tcp connect ... tls` and `net mqtt connect ... tls` use
+  `WiFiClientSecure`. `AppEsp32TlsGetStatus(&st)` reports `insecure`, `mode`
+  (`ca`/`insecure`/`unconfigured`/`ca_error`/`error`), `ca_path`, `ca_loaded`
+  and `ca_error`; `AppEsp32TlsSetCa(path, &bytes)` validates and saves a PEM CA
+  already written to LittleFS (NULL/empty/`"-"` clears),
+  `AppEsp32TlsClear()` clears the saved path, and
+  `AppEsp32TlsSetInsecure(1)` disables verification (testing/self-signed
+  only; `0` re-enables). Verification is on by default and requires a CA.
+  Settings persist in NVS; DTLS is not supported.
 - **Credits** (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet(&credits)` fills
   `name`, `version`, `author` and `repo`; use `AppEsp32Command("credits", ...)`
   for the full `built_with`/`credits` text.

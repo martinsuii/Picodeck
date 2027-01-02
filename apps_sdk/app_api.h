@@ -424,6 +424,27 @@ typedef struct {
 // the longer built_with and credits fields.
 int AppEsp32CreditsGet(AppEsp32Credits* out);
 
+// --- ESP32 TLS settings (esp32-ctrl >= 1.1.2) ------------------------------
+// Configures certificate verification for HTTPS (net http*, sys ota),
+// net tcp ... tls and net mqtt ... tls. Verification is on by default and
+// needs a PEM CA on the ESP32's LittleFS; insecure mode disables it. Settings
+// persist in NVS. DTLS (UDP TLS) is not supported.
+typedef struct {
+    int  insecure;
+    char mode[16];       // "ca", "insecure", "unconfigured", "ca_error", "error"
+    char ca_path[64];
+    int  ca_loaded;
+    char ca_error[80];   // populated when the CA file cannot be read
+} AppEsp32TlsStatus;
+
+int AppEsp32TlsGetStatus(AppEsp32TlsStatus* out);
+// Validate and save a PEM CA file already written to LittleFS; path NULL/empty
+// or "-" clears the saved path. bytes_out (optional) receives the CA size.
+int AppEsp32TlsSetCa(const char* path, int* bytes_out);
+int AppEsp32TlsClear(void);
+// 1 disables certificate verification (testing/self-signed only), 0 re-enables.
+int AppEsp32TlsSetInsecure(int on);
+
 // --- hotspot (module >= 1.4.0) --------------------------------------------
 // Starts the module's SoftAP. The hotspot is AP-only: the station link is
 // dropped until AppHotspotStop() is called. Requires APP_PERM_NETWORK.

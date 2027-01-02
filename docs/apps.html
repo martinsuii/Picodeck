@@ -444,6 +444,16 @@ pins directly at the same time. The first call asks for <code>APP_PERM_ESP32</co
   <code>AppEsp32MdnsQuery(service, proto, results, max)</code> (returns count),
   <code>AppEsp32MdnsResolve(hostname, timeout_ms, ip, sizeof(ip))</code>. Services are not
   removed individually; use <code>Reset</code> to clear all advertised services/TXT.</li>
+<li><strong>ESP32 TLS</strong> (esp32-ctrl 1.1.2+): HTTPS (<code>net http get/post</code>), <code>sys ota</code>,
+  <code>net tcp connect ... tls</code> and <code>net mqtt connect ... tls</code> use
+  <code>WiFiClientSecure</code>. <code>AppEsp32TlsGetStatus(&amp;st)</code> reports <code>insecure</code>, <code>mode</code>
+  (<code>ca</code>/<code>insecure</code>/<code>unconfigured</code>/<code>ca_error</code>/<code>error</code>), <code>ca_path</code>, <code>ca_loaded</code>
+  and <code>ca_error</code>; <code>AppEsp32TlsSetCa(path, &amp;bytes)</code> validates and saves a PEM CA
+  already written to LittleFS (NULL/empty/<code>"-"</code> clears),
+  <code>AppEsp32TlsClear()</code> clears the saved path, and
+  <code>AppEsp32TlsSetInsecure(1)</code> disables verification (testing/self-signed
+  only; <code>0</code> re-enables). Verification is on by default and requires a CA.
+  Settings persist in NVS; DTLS is not supported.</li>
 <li><strong>Credits</strong> (esp32-ctrl 1.1.0+): <code>AppEsp32CreditsGet(&amp;credits)</code> fills
   <code>name</code>, <code>version</code>, <code>author</code> and <code>repo</code>; use <code>AppEsp32Command("credits", ...)</code>
   for the full <code>built_with</code>/<code>credits</code> text.</li>

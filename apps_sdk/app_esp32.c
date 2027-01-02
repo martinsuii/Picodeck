@@ -1247,3 +1247,71 @@ int AppEsp32MonBeaconStatusGet(AppEsp32MonBeaconStatus* out)
     (void)AppEsp32JsonInt(g_rsp, "channel", &out->channel);
     return APP_ESP32_OK;
 }
+
+// ---------------------------------------------------------------------------
+// ESP32 TLS settings (esp32-ctrl >= 1.1.2)
+// ---------------------------------------------------------------------------
+
+int AppEsp32TlsGetStatus(AppEsp32TlsStatus* out)
+{
+    if (!out) return APP_ESP32_ERR_PARSE;
+    ZeroMem(out, (u32)sizeof(*out));
+    int o = CmdReset();
+    CAT("net tls status");
+    int r = RunTyped(3000u);
+    if (r) return r;
+
+    int v = 0;
+    if (AppEsp32JsonBool(g_rsp, "insecure", &v)) out->insecure = v;
+    if (AppEsp32JsonBool(g_rsp, "ca_loaded", &v)) out->ca_loaded = v;
+    FieldStrOpt("mode", out->mode, (int)sizeof(out->mode));
+    FieldStrOpt("ca_path", out->ca_path, (int)sizeof(out->ca_path));
+    FieldStrOpt("ca_error", out->ca_error, (int)sizeof(out->ca_error));
+    return APP_ESP32_OK;
+}
+
+int AppEsp32TlsSetCa(const char* path, int* bytes_out)
+{
+    int o = CmdReset();
+    if (!path || !path[0])
+    {
+        CAT("net tls clear");
+        int r = RunTyped(3000u);
+        if (r) return r;
+        if (bytes_out) *bytes_out = 0;
+        return APP_ESP32_OK;
+    }
+    if (path[0] == '-' && !path[1])
+    {
+        CAT("net tls ca -");
+        int r = RunTyped(3000u);
+        if (r) return r;
+        if (bytes_out) *bytes_out = 0;
+        return APP_ESP32_OK;
+    }
+
+    CAT("net tls ca "); CATQ(path);
+    int r = RunTyped(3000u);
+    if (r) return r;
+    if (bytes_out)
+    {
+        *bytes_out = 0;
+        (void)AppEsp32JsonInt(g_rsp, "bytes", bytes_out);
+    }
+    return APP_ESP32_OK;
+}
+
+int AppEsp32TlsClear(void)
+{
+    int o = CmdReset();
+    CAT("net tls clear");
+    return RunTyped(3000u);
+}
+
+int AppEsp32TlsSetInsecure(int on)
+{
+    int o = CmdReset();
+    CAT("net tls insecure ");
+    CAT(on ? "on" : "off");
+    return RunTyped(3000u);
+}

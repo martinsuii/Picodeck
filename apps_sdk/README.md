@@ -143,6 +143,13 @@ ESP32 control link (martinsuii/esp32-ctrl over UART0 GP0/GP1, 115200):
   arrive through the event handler or `AppEsp32PollEvent`; parse their fields
   with `AppEsp32JsonStr/Int`. Active TX (`deauth`, beacon simulation) needs
   `AppEsp32MonArm()` in the current session and authorized networks only.
+- ESP32 TLS (esp32-ctrl 1.1.2+): `AppEsp32TlsGetStatus`,
+  `AppEsp32TlsSetCa(path, &bytes)`, `AppEsp32TlsClear`,
+  `AppEsp32TlsSetInsecure(on)` configure verification for HTTPS, OTA, TCP and
+  MQTT TLS. Verification is on by default and needs a CA PEM on LittleFS;
+  insecure mode is for testing/self-signed setups. Issue the actual
+  `net http*`, `sys ota`, `net tcp ... tls` and `net mqtt ... tls` commands
+  with `AppEsp32Command()`.
 - ESP32 mDNS (esp32-ctrl 1.1.0+): `AppEsp32MdnsStart/Stop/Reset/SetInstance/GetStatus/ServiceAdd/ServiceTxt/Query/Resolve`
 - Credits (esp32-ctrl 1.1.0+): `AppEsp32CreditsGet`; full `built_with` and
   `credits` text via `AppEsp32Command("credits", ...)`
